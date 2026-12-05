@@ -563,6 +563,34 @@ def is_overlay_root(save_path: str | Path) -> bool:
 
 
 CHECK_START_GRACE_S = 30.0  # max wait for a requested recheck to begin
+REGISTER_GRACE_S = 30.0  # max wait for a just-added torrent to be listed with a piece map
+
+
+def wait_registered(infohash: str, timeout: float = REGISTER_GRACE_S,
+                    sleep: Callable[[float], None] = time.sleep) -> dict:
+    """Poll until qBittorrent lists a torrent with its files and piece map.
+
+    Right after an add the client may not list the torrent yet, or list it
+    without metadata; judging it then reads "nothing to lock" (2026-11-28,
+    LB-14877 was passed as safe while still unregistered).
+
+    Args:
+        infohash: Hex infohash of the torrent.
+        timeout: Seconds to wait before giving up.
+        sleep: Injected for tests.
+
+    Returns:
+        The last layout seen (see :func:`backend.qbittorrent.get_torrent_layout`);
+        check ``present`` and ``piece_states`` to tell whether it registered.
+    """
+    conn = _qbt_connection()
+    deadline = time.monotonic() + timeout
+    while True:
+        layout = qbittorrent.get_torrent_layout(infohash, **conn)
+        ready = layout["present"] and layout["files"] and layout["piece_states"]
+        if not layout["ok"] or ready or time.monotonic() >= deadline:
+            return layout
+        sleep(2)
 
 
 def wait_checked(infohash: str, timeout: float = 600.0,
@@ -628,12 +656,17 @@ def make_resume_safe(infohash: str, dry_run: bool = False, recheck: bool = True)
     out: dict = {"ok": False, "isolated": [], "bytes": 0, "interior": [], "frozen": 0,
                  "in_place": False, "error": ""}
     conn = _qbt_connection()
-    layout = qbittorrent.get_torrent_layout(infohash, **conn)
+    layout = wait_registered(infohash)
     if not layout["ok"]:
         out["error"] = layout["error"] or "could not query qBittorrent"
         return out
+    # Every caller is about to start the torrent: one the client does not list,
+    # or lists without files/piece map, cannot be judged — never call it safe.
     if not layout["present"]:
-        out["ok"] = True
+        out["error"] = "not listed by qBittorrent — cannot lock it, left as is"
+        return out
+    if not layout["files"] or not layout["piece_states"]:
+        out["error"] = "qBittorrent has no file list or piece map yet — left as is"
         return out
     states = layout["piece_states"]
     if states and 2 not in states:

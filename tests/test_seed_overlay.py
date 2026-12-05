@@ -1100,6 +1100,49 @@ class TestMakeResumeSafe:
         assert (overlay / "a.flac").stat().st_nlink == 1
         assert calls["prio"] == []
 
+    def test_a_torrent_not_yet_listed_is_never_called_safe(self, monkeypatch):
+        """LB-14877, 2026-11-28: checked before the client listed it, passed as safe."""
+        self._layout(monkeypatch, present=False)
+        monkeypatch.setattr(tracker_seed, "wait_registered",
+                            lambda ih: tracker_seed.qbittorrent.get_torrent_layout(ih))
+        out = tracker_seed.make_resume_safe("ab" * 20)
+        assert out["ok"] is False and "not listed" in out["error"]
+
+    def test_a_torrent_without_a_piece_map_is_refused(self, monkeypatch):
+        calls = self._layout(monkeypatch, save_path="/mnt/DYLAN2/Concerts/2019",
+                             files=[], piece_states=[])
+        monkeypatch.setattr(tracker_seed, "wait_registered",
+                            lambda ih: tracker_seed.qbittorrent.get_torrent_layout(ih))
+        out = tracker_seed.make_resume_safe("ab" * 20)
+        assert out["ok"] is False and "piece map" in out["error"]
+        assert calls["recheck"] == 0 and calls["prio"] == []
+
+
+class TestWaitRegistered:
+    def _rig(self, monkeypatch, layouts):
+        seq = iter(layouts)
+        monkeypatch.setattr(tracker_seed, "_qbt_connection", lambda: {})
+        monkeypatch.setattr(tracker_seed.qbittorrent, "get_torrent_layout",
+                            lambda ih, **kw: next(seq))
+
+    @staticmethod
+    def _l(present=True, files=True, pieces=True):
+        return {"ok": True, "present": present, "error": "",
+                "files": [{"name": "a"}] if files else [],
+                "piece_states": [0] if pieces else []}
+
+    def test_waits_for_a_late_listing(self, monkeypatch):
+        self._rig(monkeypatch, [self._l(present=False, files=False, pieces=False),
+                                self._l(pieces=False), self._l()])
+        slept: list = []
+        out = tracker_seed.wait_registered("ab" * 20, timeout=60, sleep=slept.append)
+        assert out["present"] and out["piece_states"] and len(slept) == 2
+
+    def test_gives_up_and_returns_the_last_layout(self, monkeypatch):
+        self._rig(monkeypatch, [self._l(present=False, files=False, pieces=False)] * 5)
+        out = tracker_seed.wait_registered("ab" * 20, timeout=0, sleep=lambda s: None)
+        assert out["present"] is False
+
 
 class TestQbtSeedLocksBeforeStart:
     """The cron paths (wtrf.sh, tuit.sh) all add through qbt_seed (BUG-387)."""

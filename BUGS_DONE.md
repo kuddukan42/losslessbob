@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-395: make_resume_safe passed a just-added torrent as safe before qBittorrent listed it
+Status: Fixed
+File(s): backend/tracker_seed.py:636
+Reported: 2026-12-05
+Fixed: 2026-12-05
+Root cause: make_resume_safe treated a torrent qBittorrent did not list (or listed without files/piece map) as safe to start; called straight after add_torrent_for_seeding it could run before the client registered the torrent
+Fix: wait_registered() polls up to 30 s for the torrent with its files and piece map; make_resume_safe refuses (ok=False) one still unlisted or without a piece map. Oslo LB-14877 rechecked stopped (100%) and locked; overlay_isolate --apply locked 2,986 complete files in 304 torrents
+
 BUG-394: wtrf_retire deleted overlay folders still used by a second live torrent (23 folders)
 Status: Fixed
 File(s): backend/wtrf_repost.py
