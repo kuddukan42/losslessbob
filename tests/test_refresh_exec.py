@@ -648,3 +648,75 @@ def test_step_bucket_rules() -> None:
     assert step_bucket({**base, "step_id": "master_publish", "human_gate": True}) == "needs_you"
     assert step_bucket({**base, "step_id": "olof_parse", "state": "fresh"}) == "fresh"
     assert step_bucket({**base, "step_id": "olof_parse", "state": "unknown"}) == "untracked"
+
+
+def test_small_scrape_backlog_is_ready_not_long() -> None:
+    """A few new LBs from a site release scrape in the Update chain (2026-12-05)."""
+    base = {"state": "stale", "human_gate": False, "cost": "very_slow",
+            "step_id": "scrape_entries"}
+    assert step_bucket({**base, "backlog": 16}) == "ready"
+    assert step_bucket({**base, "backlog": 100}) == "ready"
+    assert step_bucket({**base, "backlog": 101}) == "long"
+    assert step_bucket({**base, "backlog": None}) == "long"
+    # Steps with no small-backlog limit stay long whatever their backlog.
+    assert step_bucket({**base, "step_id": "ranker_scan", "backlog": 1}) == "long"
+
+
+def test_plan_chain_runs_scrape_entries_when_backlog_is_small(monkeypatch) -> None:
+    db_path = _make_db_path()
+    real = refresh_mod.compute_plan
+
+    def fake_plan(*args, **kwargs):
+        plan = real(*args, **kwargs)
+        for info in plan["steps"]:
+            if info["step_id"] == "scrape_entries":
+                info.update(state="stale", backlog=16)
+        return plan
+
+    monkeypatch.setattr(refresh_mod, "compute_plan", fake_plan)
+    plan = plan_chain(all_steps=True, db_path=db_path)
+    assert "scrape_entries" in {s["step_id"] for s in plan["runnable"]}
+    assert "scrape_entries" not in {s["step_id"] for s in plan["excluded"]}
+
+
+def test_chain_rerank_executor_does_not_record_its_own_run(monkeypatch) -> None:
+    """The chain records ranker_rerank once; run_rerank must not add a second row."""
+    import backend.ranker_jobs as ranker_jobs
+
+    seen: dict = {}
+
+    def fake_run_rerank(**kwargs):
+        seen.update(kwargs)
+        return {"ok": True, "rows": 0}
+
+    monkeypatch.setattr(ranker_jobs, "run_rerank", fake_run_rerank)
+    EXECUTORS["ranker_rerank"].run()
+    assert seen.get("record") is False
+
+
+def test_rerank_backlog_ignores_recordings_rerank_skips_by_design() -> None:
+    """Non-concert, non-public and short metrics never count as unprocessed (2026-12-05)."""
+    from concert_ranker.cli import count_unscored_rankable
+    from concert_ranker.lb import repo
+
+    db_path = _make_db_path()
+    conn = repo.connect(db_path)
+    repo.ensure_schema(conn)
+    long_s, short_s = 7200.0, 600.0
+    rows = [  # lb, duration, category, status
+        (1, long_s, "concert", "public"),     # counts
+        (2, long_s, "studio", "public"),      # non-concert
+        (3, long_s, "concert", "private"),    # non-public
+        (4, short_s, "concert", "public"),    # short
+        (5, long_s, "concert", "public"),     # already scored
+    ]
+    for lb, dur, cat, status in rows:
+        conn.execute("INSERT INTO entries (lb_number, lb_category) VALUES (?, ?)", (lb, cat))
+        conn.execute("INSERT INTO lb_master (lb_number, lb_status) VALUES (?, ?)", (lb, status))
+        conn.execute(
+            "INSERT INTO quality_recording_metrics (lb_number, scan_id, metric_json, duration_sec)"
+            " VALUES (?, 1, '{}', ?)", (lb, dur),
+        )
+    conn.execute("INSERT INTO quality_recording_scores (lb_number, scan_id) VALUES (5, 1)")
+    conn.commit()
+    assert count_unscored_rankable(conn, 1) == 1

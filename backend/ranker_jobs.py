@@ -22,7 +22,12 @@ from backend import config_version
 from backend.db import record_step_run
 from backend.job_progress import JobState, JobStopped
 from concert_ranker import config as cr_config
-from concert_ranker.cli import collection_backlog_count, collection_worklist, rerank
+from concert_ranker.cli import (
+    collection_backlog_count,
+    collection_worklist,
+    count_unscored_rankable,
+    rerank,
+)
 from concert_ranker.lb import repo
 
 logger = logging.getLogger(__name__)
@@ -111,17 +116,16 @@ def count_scan_backlog(conn) -> int:
 
 
 def count_rerank_backlog(conn) -> int:
-    """LBs measured under the active scan but not yet scored under it. Read-only."""
+    """LBs rerank would score under the active scan but has not yet. Read-only.
+
+    Counts only what rerank scores (``count_unscored_rankable``): non-concert,
+    non-public and short recordings are skipped by design, so counting them
+    left a backlog no rerank could clear (2026-12-05: 1,971 after a run).
+    """
     scan_id = active_scan_id(conn)
     if scan_id is None:
         return 0
-    row = conn.execute(
-        "SELECT COUNT(*) FROM quality_recording_metrics m WHERE m.scan_id=? "
-        "AND NOT EXISTS (SELECT 1 FROM quality_recording_scores s "
-        "WHERE s.lb_number=m.lb_number AND s.scan_id=m.scan_id)",
-        (scan_id,),
-    ).fetchone()
-    return int(row[0])
+    return count_unscored_rankable(conn, scan_id)
 
 
 def plan_scan(
@@ -285,7 +289,9 @@ def run_scan_claimed(
         _JOB.finish(stage="done")
 
 
-def run_rerank(scan_id: int | None = None, db_path: str | None = None) -> dict:
+def run_rerank(
+    scan_id: int | None = None, db_path: str | None = None, record: bool = True,
+) -> dict:
     """Re-band/rank from stored metrics only (no audio). Synchronous, pure-DB.
 
     The route calls this inline (not via a thread) and 409s while a scan is
@@ -296,6 +302,8 @@ def run_rerank(scan_id: int | None = None, db_path: str | None = None) -> dict:
             scans append to), falling back to the latest — reranking the
             newest scan_id would score an empty fork.
         db_path: Optional database path override.
+        record: Write the ``refresh_step_runs`` row and stamp the version.
+            The refresh chain passes False -- it records and stamps itself.
 
     Returns:
         ``{"ok": True, "scan_id", "rows"}``.
@@ -320,11 +328,12 @@ def run_rerank(scan_id: int | None = None, db_path: str | None = None) -> dict:
         status = "error"
         raise
     finally:
-        record_step_run(
-            "ranker_rerank", status=status, started_at=started_at,
-            counters={"rows": n}, trigger_source="route", db_path=db_path,
-        )
-        if status == "ok":
-            config_version.stamp_for_step("ranker_rerank", db_path)
+        if record:
+            record_step_run(
+                "ranker_rerank", status=status, started_at=started_at,
+                counters={"rows": n}, trigger_source="route", db_path=db_path,
+            )
+            if status == "ok":
+                config_version.stamp_for_step("ranker_rerank", db_path)
 
     return {"ok": True, "scan_id": resolved_scan_id, "rows": n}

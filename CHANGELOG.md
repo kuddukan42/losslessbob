@@ -1,3 +1,9 @@
+[2026-12-05] — Update button no longer stalls after an LB site release (BUG-396/397/398)
+Fixed: backend/refresh_exec.py: the Update chain skipped scrape_entries as very_slow whatever its backlog, so new LBs never scraped and everything downstream re-showed blocked; is_long_running() makes a scrape backlog <= 100 ready (BUG-396)
+Fixed: backend/ranker_jobs.py, backend/refresh_exec.py: ranker_rerank wrote two refresh_step_runs rows per chain run; run_rerank(record=False) from the chain (BUG-397)
+Fixed: backend/ranker_jobs.py, concert_ranker/cli.py: rerank backlog counted recordings rerank skips by design (1,971 stuck); new count_unscored_rankable() mirrors its filters (BUG-398)
+Live: DB backup data/backups/losslessbob_pre_scrape_20261205.db (quick_check ok); scraped LB-16770..16785 (16 ok, 0 errors); Update chain run twice, all ok. Still stale by design: ranker_scan (47 folders + config change, long job), setlist_fingerprint (needs you)
+Changed: tests/test_refresh_exec.py: +4 tests
 [2026-12-05] — Resume guard waits for qBittorrent to list a torrent (BUG-395)
 Fixed: backend/tracker_seed.py: make_resume_safe answered "safe" for a torrent qBittorrent did not list yet, so a qbt_seed add (TUIT/WTRF cron) could skip the recheck + lock — LB-14877 Oslo (in place in the collection) sat stopped, never checked and unlocked since 11-28. New wait_registered() polls up to 30 s for the torrent's files and piece map; an unlisted torrent or one without a piece map is now refused
 Live: tools/overlay_isolate.py --apply --recheck --hash dd3b74 (Oslo hashed 100% while stopped, 24 files locked, left stopped; log data/logs/overlay_isolate_oslo_20261205.log), then --apply over all 12,595 torrents: 2,986 complete files locked in 304 torrents, 0 hardlinks needed copying out (data/logs/overlay_isolate_20261205.log). Only in-place unfinished torrent left: JimCroce in hopper-bob (intake, not collection)

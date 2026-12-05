@@ -2,6 +2,30 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-398: ranker_rerank backlog never clears (1,971 after a rerank), keeping compute_show_picks blocked
+Status: Fixed
+File(s): backend/ranker_jobs.py,concert_ranker/cli.py
+Reported: 2026-12-05
+Fixed: 2026-12-05
+Root cause: count_rerank_backlog counted every metrics row without a score, but rerank skips non-concert, non-public and <30-min recordings by design
+Fix: count_unscored_rankable(): SQL twin of rerank's three filters; live backlog 1971 -> 0 in 0.14 s
+
+BUG-397: ranker_rerank recorded twice per chain run
+Status: Fixed
+File(s): backend/ranker_jobs.py,backend/refresh_exec.py
+Reported: 2026-12-05
+Fixed: 2026-12-05
+Root cause: run_rerank wrote its own refresh_step_runs row (route) and the chain wrote a second (chain)
+Fix: run_rerank(record=False) from the chain executor; the chain records and stamps once
+
+BUG-396: Update chain never runs scrape_entries, so a new LB release leaves downstream steps blocked forever
+Status: Fixed
+File(s): backend/refresh_exec.py
+Reported: 2026-12-05
+Fixed: 2026-12-05
+Root cause: plan_chain excluded every cost='very_slow' step unless include_expensive, regardless of backlog; 16 new LBs (16770-16785) stayed unscraped and parse_lineage/attribute_tapers/compute_show_picks re-reported blocked after every Update
+Fix: is_long_running(): scrape_entries with a known backlog <= 100 (SMALL_BACKLOG_LIMITS) is ready, so step_bucket and plan_chain both run it in the Update chain
+
 BUG-395: make_resume_safe passed a just-added torrent as safe before qBittorrent listed it
 Status: Fixed
 File(s): backend/tracker_seed.py:636

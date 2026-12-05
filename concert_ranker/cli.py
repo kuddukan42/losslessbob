@@ -288,6 +288,36 @@ def _filter_non_public(conn, metrics: dict) -> int:
     return removed
 
 
+def count_unscored_rankable(conn, scan_id: int) -> int:
+    """Recordings :func:`rerank` would score under *scan_id* but has not. Read-only.
+
+    The SQL twin of rerank's three filters (``_filter_non_concerts``,
+    ``_filter_non_public``, ``_filter_short_recordings``) -- keep them in step.
+    Recordings rerank skips by design are never counted as unprocessed.
+
+    Args:
+        conn: An open ranker connection.
+        scan_id: The scan to count against.
+
+    Returns:
+        Count of concert, public, >=30-min metrics rows with no score row.
+    """
+    cats = sorted(_NON_CONCERT_CATEGORIES)
+    cats_ph = ",".join("?" * len(cats))
+    row = conn.execute(
+        "SELECT COUNT(*) FROM quality_recording_metrics m WHERE m.scan_id=? "
+        "AND COALESCE(m.duration_sec, 0) >= ? "
+        f"AND NOT EXISTS (SELECT 1 FROM entries e WHERE e.lb_number=m.lb_number "
+        f"AND e.lb_category IN ({cats_ph})) "
+        "AND NOT EXISTS (SELECT 1 FROM lb_master x WHERE x.lb_number=m.lb_number "
+        "AND x.lb_status != 'public') "
+        "AND NOT EXISTS (SELECT 1 FROM quality_recording_scores s "
+        "WHERE s.lb_number=m.lb_number AND s.scan_id=m.scan_id)",
+        [scan_id, _MIN_CONCERT_DURATION_SEC, *cats],
+    ).fetchone()
+    return int(row[0])
+
+
 def rerank(conn, scan_id: int) -> int:
     """Re-band/rank from stored metrics only (no audio). Returns row count.
 

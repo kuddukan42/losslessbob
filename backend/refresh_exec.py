@@ -104,7 +104,9 @@ def _run_song_index(**kwargs) -> dict:
 
 def _run_ranker_rerank(**kwargs) -> dict:
     from backend import ranker_jobs
-    return ranker_jobs.run_rerank(**kwargs)
+    # The chain records this step's run itself; a second row from run_rerank
+    # would double-count it.
+    return ranker_jobs.run_rerank(record=False, **kwargs)
 
 
 # ── job wrappers ─────────────────────────────────────────────────────────
@@ -419,6 +421,32 @@ def _pull_stale_ancestors(seed_ids, steps_by_id: dict[str, dict]) -> set[str]:
     return work
 
 
+# A very_slow step is long because of its usual backlog, not every backlog: a
+# flat-file release adds a handful of new LBs, which scrape in about a minute.
+# At or under its limit such a step is ready -- the Update chain runs it -- so
+# its downstream steps stop reporting blocked. Steps not listed stay long.
+SMALL_BACKLOG_LIMITS: dict[str, int] = {"scrape_entries": 100}
+
+
+def is_long_running(info: dict) -> bool:
+    """Whether a step is too slow for the whole-pipeline Update chain right now.
+
+    Args:
+        info: One entry of ``refresh.compute_plan()["steps"]``.
+
+    Returns:
+        True for a ``very_slow`` step, unless its current backlog is known and
+        within its ``SMALL_BACKLOG_LIMITS`` entry.
+    """
+    if info["cost"] != "very_slow":
+        return False
+    limit = SMALL_BACKLOG_LIMITS.get(info["step_id"])
+    backlog = info.get("backlog")
+    if limit is None or not isinstance(backlog, int):
+        return True
+    return backlog > limit
+
+
 def step_bucket(info: dict) -> str:
     """Sort one ``compute_plan()`` step into the Updates card's bucket.
 
@@ -444,7 +472,7 @@ def step_bucket(info: dict) -> str:
     executor = EXECUTORS.get(info["step_id"])
     if executor is None or executor.mode == "manual" or info["human_gate"]:
         return "needs_you"
-    if info["cost"] == "very_slow":
+    if is_long_running(info):
         return "long"
     return "ready"
 
@@ -489,9 +517,9 @@ def plan_chain(
             ``step_id`` and ``all_steps``.
         all_steps: Whole-pipeline scope -- every stale/blocked step, the
             Updates card's single Update button.
-        include_expensive: When False (the default), ``cost='very_slow'`` and
-            ``human_gate=True`` steps are moved from ``runnable`` to
-            ``excluded`` rather than executed.
+        include_expensive: When False (the default), long-running steps
+            (``is_long_running``) and ``human_gate=True`` steps are moved
+            from ``runnable`` to ``excluded`` rather than executed.
         db_path: Optional DB path override, forwarded to ``compute_plan()``.
 
     Returns:
@@ -547,8 +575,8 @@ def plan_chain(
             manual.append({"step_id": sid, "why": why})
             continue
 
-        if not include_expensive and (info["cost"] == "very_slow" or info["human_gate"]):
-            why = "very_slow" if info["cost"] == "very_slow" else "human_gate"
+        if not include_expensive and (is_long_running(info) or info["human_gate"]):
+            why = "very_slow" if is_long_running(info) else "human_gate"
             excluded.append({"step_id": sid, "why": why})
             continue
 
