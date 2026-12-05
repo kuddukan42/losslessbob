@@ -1818,7 +1818,8 @@ the collection folders go straight to `pdupload-gui.sh upload <remote> <folders�
 | share_requested | INTEGER | 1 = make a link after the upload |
 | status | TEXT | `uploading`, `sharing`, `done`, `failed`, `cancelled`, `share_failed`, `interrupted` (backend restarted mid-run) |
 | share_url | TEXT | Public link; its `#fragment` is the decryption key — never logged |
-| error | TEXT | Last error tail |
+| error | TEXT | First error line from the uploader log (e.g. `EIO: i/o error, read`) |
+| log_path | TEXT | Uploader's kept `logs/gui-*.log` for a failed/cancelled run (added by `ensure_columns()`) |
 | started_at / finished_at | TIMESTAMP | |
 
 ### `collection_mounts` — User-defined collection storage mounts (USER table)

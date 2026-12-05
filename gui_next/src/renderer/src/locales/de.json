@@ -3022,7 +3022,10 @@
       "shareFailed": "Der Freigabelink konnte nicht erstellt werden",
       "pastePlaceholder": "Je eine pro Zeile – LB-Nummern, Torrent- oder Ordnernamen:\nLB-01234\nThe Witmark Demos (LB-08050).torrent",
       "unmatched_one": "Zeile „{{count}}“ ohne LB-Nummer (nicht hochgeladen)",
-      "unmatched_other": "{{count}} Zeilen ohne LB-Nummer (nicht hochgeladen)"
+      "unmatched_other": "{{count}} Zeilen ohne LB-Nummer (nicht hochgeladen)",
+      "log": "Protokoll:",
+      "copy": "Kopieren",
+      "logCopied": "Protokollpfad kopiert"
     }
   }
 }

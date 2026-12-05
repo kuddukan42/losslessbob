@@ -38,6 +38,7 @@ PDUPLOAD_DIR = Path(
 )
 PDUPLOAD_SH = PDUPLOAD_DIR / "pdupload.sh"
 PDUPLOAD_GUI_SH = PDUPLOAD_DIR / "nemo" / "pdupload-gui.sh"
+PDUPLOAD_LOG_DIR = PDUPLOAD_DIR / "logs"
 PROTON_REMOTE_ROOT = os.environ.get("LB_PROTON_REMOTE_ROOT", "/my-files/LosslessBob")
 EXPIRY_CHOICES = ("none", "24h", "7d", "30d")
 SHARE_TIMEOUT_S = 300
@@ -49,6 +50,10 @@ MAX_NAME_LEN = 120
 _LB_ANY_RE = re.compile(r"(?<![A-Za-z])LB[-_ ]?0*(\d{1,5})(?!\d)", re.IGNORECASE)
 _BARE_RE = re.compile(r"^0*(\d{1,5})$")
 _SPLIT_RE = re.compile(r"[\s,;]+")
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+# The first line worth showing from a failed upload's log: a Node errno error
+# ("EIO: i/o error, read"), or pdupload.sh's own "[pdupload] ERROR: ...".
+_LOG_ERROR_RE = re.compile(r"^\s*(E[A-Z0-9]{2,}: .+|\[pdupload\] ERROR: .+)$", re.MULTILINE)
 _URL_RE = re.compile(r"https://[A-Za-z0-9.-]+/urls/[A-Za-z0-9_-]+(#[A-Za-z0-9_-]+)?")
 
 
@@ -204,12 +209,12 @@ def _insert(name: str, remote: str, lbs: list[int], expiry: str, share: bool) ->
 
 
 def _finish(bundle_id: int, status: str, error: str | None = None,
-            share_url: str | None = None) -> None:
+            share_url: str | None = None, log_path: str | None = None) -> None:
     def _run(c):
         c.execute(
-            "UPDATE proton_bundles SET status=?, error=?, "
-            "share_url=COALESCE(?, share_url), finished_at=datetime('now') WHERE id=?",
-            (status, error, share_url, bundle_id),
+            "UPDATE proton_bundles SET status=?, error=?, share_url=COALESCE(?, share_url), "
+            "log_path=COALESCE(?, log_path), finished_at=datetime('now') WHERE id=?",
+            (status, error, share_url, log_path, bundle_id),
         )
 
     get_write_queue().execute(_run)
@@ -223,8 +228,20 @@ def list_bundles(limit: int = 50) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
+def ensure_columns() -> None:
+    """Add columns newer than the first proton_bundles schema (idempotent)."""
+    def _run(c):
+        cols = {r[1] for r in c.execute("PRAGMA table_info(proton_bundles)").fetchall()}
+        if "log_path" not in cols:
+            c.execute("ALTER TABLE proton_bundles ADD COLUMN log_path TEXT")
+
+    get_write_queue().execute(_run)
+
+
 def mark_interrupted() -> None:
     """Rows left 'uploading'/'sharing' by a backend that died are not running."""
+    ensure_columns()
+
     def _run(c):
         c.execute(
             "UPDATE proton_bundles SET status='interrupted', finished_at=datetime('now') "
@@ -279,6 +296,7 @@ def _run_bundle(bundle_id: int, remote: str, paths: list[str], expiry: str,
     try:
         _log.info("proton bundle %d: uploading %d folder(s) to %s",
                   bundle_id, len(paths), remote)
+        logs_before = _gui_logs()
         proc = subprocess.run(
             [str(PDUPLOAD_GUI_SH), "upload", remote, *paths],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -286,10 +304,15 @@ def _run_bundle(bundle_id: int, remote: str, paths: list[str], expiry: str,
         )
         if proc.returncode != 0:
             status = "cancelled" if proc.returncode == 130 else "failed"
-            tail = (proc.stderr or "").strip().splitlines()[-3:]
-            _finish(bundle_id, status, f"upload exit {proc.returncode}: {' | '.join(tail)}")
-            _log.warning("proton bundle %d: upload %s (rc %d)",
-                         bundle_id, status, proc.returncode)
+            log_path = _new_gui_log(logs_before)
+            reason = _log_error(log_path) if log_path else None
+            if not reason:
+                tail = (proc.stderr or "").strip().splitlines()[-3:]
+                reason = " | ".join(tail)
+            _finish(bundle_id, status, f"upload exit {proc.returncode}: {reason}".rstrip(": "),
+                    log_path=log_path)
+            _log.warning("proton bundle %d: upload %s (rc %d), log %s",
+                         bundle_id, status, proc.returncode, log_path)
             return
         if not share:
             _finish(bundle_id, "done")
@@ -304,6 +327,36 @@ def _run_bundle(bundle_id: int, remote: str, paths: list[str], expiry: str,
     except Exception as exc:  # noqa: BLE001 — a thread must record its own failure
         _log.exception("proton bundle %d failed", bundle_id)
         _finish(bundle_id, "failed", str(exc))
+
+
+def _gui_logs() -> set[Path]:
+    """The uploader's per-upload GUI logs present right now."""
+    try:
+        return set(PDUPLOAD_LOG_DIR.glob("gui-*.log"))
+    except OSError:
+        return set()
+
+
+def _new_gui_log(before: set[Path]) -> str | None:
+    """The GUI log this upload wrote: kept by the uploader only when it fails.
+
+    Several bundles can queue in one window, so of the logs that appeared during
+    this run the newest is taken; on a clash the error text still names the cause.
+    """
+    new = [p for p in _gui_logs() - before if p.is_file()]
+    if not new:
+        return None
+    return str(max(new, key=lambda p: p.stat().st_mtime))
+
+
+def _log_error(log_path: str) -> str | None:
+    """The first error line in an uploader log, colour codes stripped."""
+    try:
+        text = Path(log_path).read_text(errors="replace")
+    except OSError:
+        return None
+    m = _LOG_ERROR_RE.search(_ANSI_RE.sub("", text))
+    return m.group(1).strip()[:300] if m else None
 
 
 def _finish_status_only(bundle_id: int, status: str) -> None:

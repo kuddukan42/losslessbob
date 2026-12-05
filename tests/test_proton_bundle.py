@@ -177,16 +177,42 @@ def test_upload_failure_records_status(monkeypatch):
         _seed(tmp)
         gui = Path(tmp) / "pd" / "nemo" / "pdupload-gui.sh"
         sh = Path(tmp) / "pd" / "pdupload.sh"
-        _stub(gui, 'echo "boom" >&2\nexit 130\n')
+        logs = Path(tmp) / "pd" / "logs"
+        logs.mkdir(parents=True)
+        (logs / "gui-old.log").write_text("EOLD: not this run\n")
+        _stub(gui, f"""printf '\\033[1;90mDEBUG x\\033[0m\\nEIO: i/o error, read\\n' \\
+> "{logs}/gui-new.log"
+: > "{logs}/gui-new.log.window"
+echo "boom" >&2
+exit 1
+""")
         _stub(sh, "exit 1\n")
         monkeypatch.setattr(pb, "PDUPLOAD_DIR", Path(tmp) / "pd")
         monkeypatch.setattr(pb, "PDUPLOAD_GUI_SH", gui)
         monkeypatch.setattr(pb, "PDUPLOAD_SH", sh)
+        monkeypatch.setattr(pb, "PDUPLOAD_LOG_DIR", logs)
         assert client.post("/api/proton/bundle", json={"text": "101"}).status_code == 202
         for _ in range(100):
             rows = client.get("/api/proton/bundles").get_json()
             if rows[0]["status"] != "uploading":
                 break
             time.sleep(0.05)
-        assert rows[0]["status"] == "cancelled"
+        assert rows[0]["status"] == "failed"
         assert rows[0]["share_url"] is None
+        assert rows[0]["log_path"] == str(logs / "gui-new.log")
+        assert rows[0]["error"] == "upload exit 1: EIO: i/o error, read"
+
+
+def test_ensure_columns_adds_log_path_to_old_table():
+    db_path, _tmp = _make_db()
+    with _AppClient(db_path):
+        def _drop(c):
+            c.execute("DROP TABLE proton_bundles")
+            c.execute("CREATE TABLE proton_bundles (id INTEGER PRIMARY KEY, name TEXT)")
+
+        get_write_queue().execute(_drop)
+        pb.ensure_columns()
+        pb.ensure_columns()
+        cols = {r[1] for r in db.get_connection().execute(
+            "PRAGMA table_info(proton_bundles)").fetchall()}
+        assert "log_path" in cols

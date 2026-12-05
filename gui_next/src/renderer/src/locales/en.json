@@ -3013,7 +3013,10 @@
       "linkCopied": "Share link copied",
       "shareFailed": "Could not create the share link",
       "unmatched_one": "{{count}} line with no LB number (not uploaded)",
-      "unmatched_other": "{{count}} lines with no LB number (not uploaded)"
+      "unmatched_other": "{{count}} lines with no LB number (not uploaded)",
+      "log": "Log:",
+      "copy": "Copy",
+      "logCopied": "Log path copied"
     }
   }
 }

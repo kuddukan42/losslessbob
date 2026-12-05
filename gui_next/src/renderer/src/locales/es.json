@@ -3022,7 +3022,10 @@
       "shareFailed": "No se ha podido crear el enlace para compartir",
       "pastePlaceholder": "Uno por línea: números LB, nombres de torrents o carpetas:\nLB-01234\nThe Witmark Demos (LB-08050).torrent",
       "unmatched_one": "Línea {{count}} sin número LB (no subida)",
-      "unmatched_other": "Líneas {{count}} sin número LB (no subidas)"
+      "unmatched_other": "Líneas {{count}} sin número LB (no subidas)",
+      "log": "Registro:",
+      "copy": "Copiar",
+      "logCopied": "Ruta de registro copiada"
     }
   }
 }

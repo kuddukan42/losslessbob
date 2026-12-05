@@ -1004,6 +1004,7 @@ CREATE TABLE IF NOT EXISTS proton_bundles (
     status          TEXT NOT NULL DEFAULT 'uploading',
     share_url       TEXT,
     error           TEXT,
+    log_path        TEXT,
     started_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     finished_at     TIMESTAMP
 );

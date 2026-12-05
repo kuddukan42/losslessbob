@@ -34,6 +34,7 @@ interface Bundle {
   status: string
   share_url: string | null
   error: string | null
+  log_path: string | null
   started_at: string
 }
 
@@ -268,6 +269,18 @@ export function ProtonBundleSection({ showToast }: {
                   {t('sharing.proton.lbCount', { count: b.lb_count })} · {b.started_at}
                   {b.error && <span style={{ color: 'var(--lbb-err-fg)' }}> · {b.error}</span>}
                 </div>
+                {b.log_path && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-fg3)' }}>
+                    <span>{t('sharing.proton.log')}</span>
+                    <code style={{ userSelect: 'text', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.log_path}</code>
+                    <button
+                      style={{ border: 'none', background: 'none', color: 'var(--lbb-accent-mid)', cursor: 'pointer', fontSize: 'var(--lbb-fs-12)', padding: 0 }}
+                      onClick={async () => { await copyText(b.log_path ?? ''); showToast(t('sharing.proton.logCopied'), 'ok') }}
+                    >
+                      {t('sharing.proton.copy')}
+                    </button>
+                  </div>
+                )}
               </div>
               <span style={{ color: statusColor(b.status), fontWeight: 600 }}>
                 {t(`sharing.proton.status.${b.status}`, { defaultValue: b.status })}

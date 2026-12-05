@@ -3,6 +3,7 @@ Added: backend/proton_bundle.py, backend/routes/proton.py: parse a pasted LB lis
 Added: backend/db/schema.py: proton_bundles USER table (history + share link); rows left running by a dead backend are marked interrupted at startup
 Added: gui_next ProtonBundleSection in ScreenSharing (paste, check list, name/expiry, upload, bundle history with Copy link / Create link); sharing.proton.* keys in all 6 locales
 Added: tests/test_proton_bundle.py: 6 tests (stub uploader, collection folders unchanged, torrent-name parsing)
+Changed: backend/proton_bundle.py: a failed bundle records the uploader's kept GUI log (new log_path column, added by PRAGMA check at startup) and its first real error line (e.g. "EIO: i/o error, read") instead of an empty "upload exit 1:"; GUI shows the log path with Copy
 Changed: backend/proton_bundle.py: parse_lb_list reads line by line — an LB marker anywhere in a torrent/folder name ((LB-07837).torrent, _lb3286-2, LB 2892) wins and the line's dates/vol/xref numbers are ignored; bare numbers only on number-only lines; other lines listed as unmatched
 [2026-12-05] — Update button no longer stalls after an LB site release (BUG-396/397/398)
 Fixed: backend/refresh_exec.py: the Update chain skipped scrape_entries as very_slow whatever its backlog, so new LBs never scraped and everything downstream re-showed blocked; is_long_running() makes a scrape backlog <= 100 ready (BUG-396)

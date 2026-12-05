@@ -3022,7 +3022,10 @@
       "shareFailed": "De deel-link kon niet worden aangemaakt",
       "pastePlaceholder": "Eén per regel — LB-nummers, torrent- of mapnamen:\nLB-01234\nThe Witmark Demos (LB-08050).torrent",
       "unmatched_one": "{{count}} regel zonder LB-nummer (niet geüpload)",
-      "unmatched_other": "{{count}} regels zonder LB-nummer (niet geüpload)"
+      "unmatched_other": "{{count}} regels zonder LB-nummer (niet geüpload)",
+      "log": "Logboek:",
+      "copy": "Kopiëren",
+      "logCopied": "Logpad gekopieerd"
     }
   }
 }
