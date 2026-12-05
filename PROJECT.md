@@ -2450,7 +2450,7 @@ Uploader location: `LB_PDUPLOAD_DIR` (default `~/Documents/projects/protondrive_
 | Method | Route | Description |
 |--------|-------|-------------|
 | GET | `/api/proton/status` | `{available, dir, remote_root}` — whether the uploader scripts exist. |
-| POST | `/api/proton/resolve` | Read-only preview. Body `{text, include_private?}`. Parses LB-01234 / bare numbers; returns `{items:[{lb_number, folder_name, disk_path, lb_status, ok, reason, bytes}], ignored, ignored_count, ok_count, total_bytes, default_name}`. Reasons: `not_in_collection`, `folder_missing`, `duplicate_folder`, `not_public`, `not_public_included`. |
+| POST | `/api/proton/resolve` | Read-only preview. Body `{text, include_private?}`. Line-based: an LB marker anywhere in a line (torrent/folder names) wins, bare numbers only on number-only lines; returns `{items:[{lb_number, folder_name, disk_path, lb_status, ok, reason, bytes}], unmatched, unmatched_count, ok_count, total_bytes, default_name}`. Reasons: `not_in_collection`, `folder_missing`, `duplicate_folder`, `not_public`, `not_public_included`. |
 | POST | `/api/proton/bundle` | Body `{text, name?, include_private?, expiry?, share?}`. Starts a background upload of the OK folders into one Drive folder through the uploader's window, then `pdupload.sh share --apply`. 202 `{id, remote_path, count}`; 400 on nothing to upload / bad expiry / uploader missing. |
 | GET | `/api/proton/bundles` | `proton_bundles` rows, newest first (with `share_url`). |
 | POST | `/api/proton/bundle/<id>/share` | (Re)create the link for a `done`/`share_failed`/`interrupted` bundle. `{ok, share_url}` or `{ok:false, error}`. |

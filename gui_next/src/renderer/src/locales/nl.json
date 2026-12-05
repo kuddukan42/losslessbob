@@ -2977,7 +2977,6 @@
       "intro": "Plak de LB-nummers. Hun verzamelingsmappen worden ongewijzigd geüpload naar één Proton Drive-map via het uploadvenster van protondrive_uploader, waarna er één deelkoppeling wordt aangemaakt voor de hele map.",
       "notFound": "protondrive_uploader niet gevonden in {{dir}}.",
       "pasteLabel": "LB-nummers",
-      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
       "nameLabel": "Naam van de map op de schijf",
       "namePlaceholder": "LB-bundel …",
       "expiryLabel": "Link verloopt",
@@ -2990,12 +2989,10 @@
       "includePrivate": "Voeg niet-openbare LB's toe",
       "check": "Checklist",
       "upload_one": "Map {{count}} uploaden en delen",
-      "upload_other": "{{count}}-mappen uploaden en delen",
+      "upload_other": "{{count}} mappen uploaden en delen",
       "summary": "{{ok}} van {{total}} LB's gereed · {{size}}",
       "privateWarning_one": "{{count}} niet-openbare LB is inbegrepen — iedereen met de link kan het downloaden.",
       "privateWarning_other": "{{count}} niet-openbare LB's zijn inbegrepen — iedereen met de link kan ze downloaden.",
-      "ignored_one": "{{count}}-token genegeerd",
-      "ignored_other": "{{count}}-tokens genegeerd",
       "skipped_one": "{{count}} LB overgeslagen",
       "skipped_other": "{{count}} LB's overgeslagen",
       "reason": {
@@ -3006,7 +3003,7 @@
         "not_public_included": "niet-openbaar, inbegrepen"
       },
       "started_one": "Het uploaden van de map {{count}} is gestart — houd het Proton Drive-venster in de gaten",
-      "started_other": "Het uploaden van {{count}}-mappen is gestart — houd het Proton Drive-venster in de gaten",
+      "started_other": "Het uploaden van {{count}} mappen is gestart — houd het Proton Drive-venster in de gaten",
       "history": "Bundels",
       "lbCount_one": "{{count}} LB",
       "lbCount_other": "{{count}} LB's",
@@ -3022,7 +3019,10 @@
       "copyLink": "Link kopiëren",
       "makeLink": "Link aanmaken",
       "linkCopied": "Deel-link gekopieerd",
-      "shareFailed": "De deel-link kon niet worden aangemaakt"
+      "shareFailed": "De deel-link kon niet worden aangemaakt",
+      "pastePlaceholder": "Eén per regel — LB-nummers, torrent- of mapnamen:\nLB-01234\nThe Witmark Demos (LB-08050).torrent",
+      "unmatched_one": "{{count}} regel zonder LB-nummer (niet geüpload)",
+      "unmatched_other": "{{count}} regels zonder LB-nummer (niet geüpload)"
     }
   }
 }

@@ -2977,7 +2977,6 @@
       "intro": "Fügen Sie die LB-Nummern ein. Die Sammlungsordner werden unverändert über das Upload-Fenster von „protondrive_uploader“ in einen Proton Drive-Ordner hochgeladen, anschließend wird ein Freigabelink für den gesamten Ordner erstellt.",
       "notFound": "protondrive_uploader wurde unter {{dir}} nicht gefunden.",
       "pasteLabel": "LB-Nummern",
-      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
       "nameLabel": "Name des Laufwerksordners",
       "namePlaceholder": "LB-Bundle …",
       "expiryLabel": "Link läuft ab",
@@ -2990,12 +2989,10 @@
       "includePrivate": "Nicht-öffentliche LBs einbeziehen",
       "check": "Checkliste",
       "upload_one": "Ordner „{{count}}“ hochladen und freigeben",
-      "upload_other": "{{count}}-Ordner hochladen und freigeben",
+      "upload_other": "{{count}} Ordner hochladen und freigeben",
       "summary": "{{ok}} von {{total}} LBs bereit · {{size}}",
       "privateWarning_one": "{{count}} (nicht öffentlich) ist enthalten – jeder, der den Link hat, kann es herunterladen.",
       "privateWarning_other": "{{count}} nicht-öffentliche LBs sind enthalten – jeder, der über den Link verfügt, kann sie herunterladen.",
-      "ignored_one": "{{count}}-Token wird ignoriert",
-      "ignored_other": "{{count}}-Token werden ignoriert",
       "skipped_one": "{{count}} LB übersprungen",
       "skipped_other": "{{count}} LBs übersprungen",
       "reason": {
@@ -3006,7 +3003,7 @@
         "not_public_included": "nicht öffentlich, enthalten"
       },
       "started_one": "Upload für den Ordner „{{count}}“ gestartet – beobachten Sie das Proton Drive-Fenster",
-      "started_other": "Der Upload für {{count}}-Ordner wurde gestartet – beobachten Sie das Proton Drive-Fenster",
+      "started_other": "Der Upload für {{count}} Ordner wurde gestartet – beobachten Sie das Proton Drive-Fenster",
       "history": "Pakete",
       "lbCount_one": "{{count}} LB",
       "lbCount_other": "{{count}} LBs",
@@ -3022,7 +3019,10 @@
       "copyLink": "Link kopieren",
       "makeLink": "Link erstellen",
       "linkCopied": "Link zum Teilen kopiert",
-      "shareFailed": "Der Freigabelink konnte nicht erstellt werden"
+      "shareFailed": "Der Freigabelink konnte nicht erstellt werden",
+      "pastePlaceholder": "Je eine pro Zeile – LB-Nummern, Torrent- oder Ordnernamen:\nLB-01234\nThe Witmark Demos (LB-08050).torrent",
+      "unmatched_one": "Zeile „{{count}}“ ohne LB-Nummer (nicht hochgeladen)",
+      "unmatched_other": "{{count}} Zeilen ohne LB-Nummer (nicht hochgeladen)"
     }
   }
 }

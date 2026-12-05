@@ -18,8 +18,8 @@ interface ResolvedItem {
 
 interface ResolveResult {
   items: ResolvedItem[]
-  ignored: string[]
-  ignored_count: number
+  unmatched: string[]
+  unmatched_count: number
   ok_count: number
   total_bytes: number
   default_name: string
@@ -171,7 +171,8 @@ export function ProtonBundleSection({ showToast }: {
             value={text}
             onChange={e => setText(e.target.value)}
             placeholder={t('sharing.proton.pastePlaceholder')}
-            rows={6}
+            rows={8}
+            wrap="off"
             style={{ ...input, height: 'auto', padding: 10, resize: 'vertical', fontFamily: 'var(--lbb-mono)' }}
           />
         </div>
@@ -220,9 +221,16 @@ export function ProtonBundleSection({ showToast }: {
             {privateIncluded > 0 && (
               <div style={{ color: 'var(--lbb-warn-fg)' }}>{t('sharing.proton.privateWarning', { count: privateIncluded })}</div>
             )}
-            {resolved.ignored_count > 0 && (
-              <div style={{ color: 'var(--lbb-fg3)' }}>
-                {t('sharing.proton.ignored', { count: resolved.ignored_count })}: {resolved.ignored.slice(0, 10).join(' ')}
+            {resolved.unmatched_count > 0 && (
+              <div style={{ maxHeight: 120, overflowY: 'auto', border: '1px solid var(--lbb-border)', borderRadius: 6, padding: '6px 10px' }}>
+                <div style={{ fontWeight: 600, color: 'var(--lbb-fg3)', marginBottom: 4 }}>
+                  {t('sharing.proton.unmatched', { count: resolved.unmatched_count })}
+                </div>
+                {resolved.unmatched.map((line, i) => (
+                  <div key={i} style={{ fontFamily: 'var(--lbb-mono)', fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-fg3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {line}
+                  </div>
+                ))}
               </div>
             )}
             {skipped.length > 0 && (

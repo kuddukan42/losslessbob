@@ -2977,7 +2977,6 @@
       "intro": "Collez les numéros LB. Leurs dossiers de collection sont téléchargés, tels quels, dans un dossier Proton Drive via la fenêtre de téléchargement de protondrive_uploader, puis un lien de partage est créé pour l'ensemble du dossier.",
       "notFound": "protondrive_uploader introuvable dans {{dir}}.",
       "pasteLabel": "Numéros LB",
-      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
       "nameLabel": "Nom du dossier sur le disque dur",
       "namePlaceholder": "Pack LB …",
       "expiryLabel": "Le lien expire",
@@ -2994,8 +2993,6 @@
       "summary": "{{ok}} de {{total}} LB prêts · {{size}}",
       "privateWarning_one": "La version {{count}} (LB non publique) est incluse — toute personne disposant du lien peut la télécharger.",
       "privateWarning_other": "Des bibliothèques {{count}} non publiques sont incluses — toute personne disposant du lien peut les télécharger.",
-      "ignored_one": "Le jeton {{count}} est ignoré",
-      "ignored_other": "Les jetons {{count}} sont ignorés",
       "skipped_one": "{{count}} LB ignoré",
       "skipped_other": "{{count}} LBs ignorés",
       "reason": {
@@ -3022,7 +3019,10 @@
       "copyLink": "Copier le lien",
       "makeLink": "Créer un lien",
       "linkCopied": "Lien de partage copié",
-      "shareFailed": "Impossible de créer le lien de partage"
+      "shareFailed": "Impossible de créer le lien de partage",
+      "pastePlaceholder": "Un par ligne — numéros LB, noms de torrents ou de dossiers :\nLB-01234\nThe Witmark Demos (LB-08050).torrent",
+      "unmatched_one": "Ligne {{count}} sans numéro LB (non téléchargée)",
+      "unmatched_other": "Lignes {{count}} sans numéro LB (non téléchargées)"
     }
   }
 }

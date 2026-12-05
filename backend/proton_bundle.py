@@ -43,7 +43,10 @@ EXPIRY_CHOICES = ("none", "24h", "7d", "30d")
 SHARE_TIMEOUT_S = 300
 MAX_NAME_LEN = 120
 
-_LB_TOKEN_RE = re.compile(r"^LB[-_]?0*(\d{1,5})$", re.IGNORECASE)
+# "LB" marker anywhere in a line: not after a letter (so "dolb12" never counts), optional
+# -, _ or space, then 1-5 digits. Matches (LB-07837).torrent, _lb3286-2, -LB-6624_x,
+# "LB 2892". In "LB-2909-xref-331" only 2909 is taken — the xref number is not an LB.
+_LB_ANY_RE = re.compile(r"(?<![A-Za-z])LB[-_ ]?0*(\d{1,5})(?!\d)", re.IGNORECASE)
 _BARE_RE = re.compile(r"^0*(\d{1,5})$")
 _SPLIT_RE = re.compile(r"[\s,;]+")
 _URL_RE = re.compile(r"https://[A-Za-z0-9.-]+/urls/[A-Za-z0-9_-]+(#[A-Za-z0-9_-]+)?")
@@ -52,32 +55,39 @@ _URL_RE = re.compile(r"https://[A-Za-z0-9.-]+/urls/[A-Za-z0-9_-]+(#[A-Za-z0-9_-]
 # ── Parsing & resolution ──────────────────────────────────────────────────────
 
 def parse_lb_list(text: str) -> tuple[list[int], list[str]]:
-    """Parse a pasted list of LB numbers.
+    """Parse a pasted list of LB numbers, line by line.
 
-    Accepts ``LB-01234``, ``LB01234``, ``lb_1234`` or a bare ``1234`` per token,
-    separated by whitespace, commas or semicolons. ``LB 1234`` (with a space) is
-    joined first. Anything else (dates, words) is ignored rather than guessed at.
+    A line that carries an ``LB`` marker anywhere (``LB-01234``, ``lb3286``,
+    ``LB 2892``, inside a torrent or folder name) yields those LBs and nothing
+    else, so dates, volume numbers and xref numbers on it are never read as LBs.
+    A line with no marker counts only if it is nothing but bare numbers
+    (``1234, 1235``). Every other line is returned as unmatched.
 
     Args:
         text: The pasted text.
 
     Returns:
-        ``(lb_numbers, ignored_tokens)`` — LBs de-duplicated in paste order, and
-        the tokens that were not LB numbers.
+        ``(lb_numbers, unmatched_lines)`` — LBs de-duplicated in paste order, and
+        the non-blank lines no LB was taken from.
     """
-    text = re.sub(r"(?i)\bLB\s+(?=\d)", "LB-", text or "")
     seen: dict[int, None] = {}
-    ignored: list[str] = []
-    for raw in _SPLIT_RE.split(text):
-        tok = raw.strip("()[]{}<>.:#\"'")
-        if not tok:
+    unmatched: list[str] = []
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line:
             continue
-        m = _LB_TOKEN_RE.match(tok) or _BARE_RE.match(tok)
-        if m and int(m.group(1)) > 0:
-            seen.setdefault(int(m.group(1)), None)
-        else:
-            ignored.append(raw)
-    return list(seen), ignored
+        nums = [int(m.group(1)) for m in _LB_ANY_RE.finditer(line)]
+        if not nums:
+            toks = [t for t in _SPLIT_RE.split(line) if t]
+            bare = [_BARE_RE.match(t) for t in toks]
+            if toks and all(bare):
+                nums = [int(m.group(1)) for m in bare if m]
+        nums = [n for n in nums if n > 0]
+        if not nums:
+            unmatched.append(line)
+        for n in nums:
+            seen.setdefault(n, None)
+    return list(seen), unmatched
 
 
 def _folder_bytes(path: str) -> int:

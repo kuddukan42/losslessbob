@@ -24,16 +24,16 @@ def proton_resolve():
     Request JSON: {text: str, include_private?: bool}
 
     Returns:
-        JSON: {items, ignored, ok_count, total_bytes, default_name}
+        JSON: {items, unmatched, unmatched_count, ok_count, total_bytes, default_name}
     """
     data = request.get_json(force=True) or {}
-    lbs, ignored = proton_bundle.parse_lb_list(str(data.get("text", "")))
+    lbs, unmatched = proton_bundle.parse_lb_list(str(data.get("text", "")))
     items = proton_bundle.resolve(lbs, bool(data.get("include_private", False)))
     ok = [i for i in items if i["ok"]]
     return jsonify({
         "items": items,
-        "ignored": ignored[:50],
-        "ignored_count": len(ignored),
+        "unmatched": unmatched[:200],
+        "unmatched_count": len(unmatched),
         "ok_count": len(ok),
         "total_bytes": sum(i["bytes"] for i in ok),
         "default_name": proton_bundle.default_name(len(ok)),

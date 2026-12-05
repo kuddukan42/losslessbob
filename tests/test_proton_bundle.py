@@ -79,11 +79,28 @@ def _snapshot(root: Path) -> dict[str, tuple[int, float]]:
 
 
 def test_parse_lb_list():
-    lbs, ignored = pb.parse_lb_list(
-        "LB-00101, lb102\n103; LB 104 (LB-00105) 1966-05-17 hello LB-00101 0"
+    lbs, unmatched = pb.parse_lb_list(
+        "LB-00101, lb102\n103; 104\n"
+        "1958-xx-xx Pre-Columbia Volume 1 to 4 (LB-07837).torrent (downloaded 90%)\n"
+        "bd_ten of swords_lb3286-2.torrent\nbd_ten of swords_lb3286.torrent\n"
+        "bd1960-xx-xx-LB-6624_CrossingTheGreatDivide-gbs4.flacf.torrent\n"
+        "Carnegie Hall LK upgrade LB 2892.torrent\n"
+        "Candy Man Live 2019 Web 16bit Eichbaum LB-15037.torrent\n"
+        "Hollow Horn Outtakes Vol 5 LB-2909-xref-331.torrent\n"
+        "Vol 2 Like Marlon Brando LB-4916-xef-300.torrent\n"
+        "Bob Dylan 1962-12-xx (Unidentified Folkclub, New York).torrent\n"
+        "dolb12 hello 5\n\n0\n"
     )
-    assert lbs == [101, 102, 103, 104, 105]
-    assert "1966-05-17" in ignored and "hello" in ignored and "0" in ignored
+    assert lbs == [101, 102, 103, 104, 7837, 3286, 6624, 2892, 15037, 2909, 4916]
+    assert unmatched == [
+        "Bob Dylan 1962-12-xx (Unidentified Folkclub, New York).torrent",
+        "dolb12 hello 5", "0",
+    ]
+
+
+def test_parse_bare_number_lines():
+    lbs, unmatched = pb.parse_lb_list("103; 104\n105 106,107")
+    assert lbs == [103, 104, 105, 106, 107] and unmatched == []
 
 
 def test_clean_name():

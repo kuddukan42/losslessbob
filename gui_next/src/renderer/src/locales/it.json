@@ -2977,7 +2977,6 @@
       "intro": "Inserisci i numeri LB. Le loro cartelle di raccolta vengono caricate, senza alcuna modifica, in un'unica cartella su Proton Drive tramite la finestra di caricamento di protondrive_uploader, dopodiché viene generato un unico link di condivisione per l'intera cartella.",
       "notFound": "protondrive_uploader non trovato in {{dir}}.",
       "pasteLabel": "Numeri LB",
-      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
       "nameLabel": "Nome della cartella sul disco",
       "namePlaceholder": "Pacchetto LB …",
       "expiryLabel": "Il link scade",
@@ -2994,8 +2993,6 @@
       "summary": "{{ok}} di {{total}} LB pronti · {{size}}",
       "privateWarning_one": "È inclusa la versione {{count}} non pubblica di LB: chiunque disponga del link può scaricarla.",
       "privateWarning_other": "Sono inclusi i librari {{count}} non pubblici: chiunque disponga del link può scaricarli.",
-      "ignored_one": "Token {{count}} ignorato",
-      "ignored_other": "Token {{count}} ignorati",
       "skipped_one": "{{count}} LB saltato",
       "skipped_other": "{{count}} LB saltati",
       "reason": {
@@ -3022,7 +3019,10 @@
       "copyLink": "Copia link",
       "makeLink": "Crea collegamento",
       "linkCopied": "Link di condivisione copiato",
-      "shareFailed": "Impossibile creare il link di condivisione"
+      "shareFailed": "Impossibile creare il link di condivisione",
+      "pastePlaceholder": "Uno per riga — numeri LB, nomi di torrent o cartelle:\nLB-01234\nThe Witmark Demos (LB-08050).torrent",
+      "unmatched_one": "Riga {{count}} senza numero LB (non caricata)",
+      "unmatched_other": "Righe {{count}} prive di numero LB (non caricate)"
     }
   }
 }

@@ -2968,7 +2968,7 @@
       "intro": "Paste LB numbers. Their collection folders are uploaded, untouched, into one Proton Drive folder through protondrive_uploader's upload window, then one share link is made for the whole folder.",
       "notFound": "protondrive_uploader not found at {{dir}}.",
       "pasteLabel": "LB numbers",
-      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
+      "pastePlaceholder": "One per line — LB numbers, torrent or folder names:\nLB-01234\nThe Witmark Demos (LB-08050).torrent",
       "nameLabel": "Drive folder name",
       "namePlaceholder": "LB bundle …",
       "expiryLabel": "Link expires",
@@ -2985,8 +2985,6 @@
       "summary": "{{ok}} of {{total}} LBs ready · {{size}}",
       "privateWarning_one": "{{count}} non-public LB is included — anyone with the link can download it.",
       "privateWarning_other": "{{count}} non-public LBs are included — anyone with the link can download them.",
-      "ignored_one": "{{count}} token ignored",
-      "ignored_other": "{{count}} tokens ignored",
       "skipped_one": "{{count}} LB skipped",
       "skipped_other": "{{count}} LBs skipped",
       "reason": {
@@ -3013,7 +3011,9 @@
       "copyLink": "Copy link",
       "makeLink": "Create link",
       "linkCopied": "Share link copied",
-      "shareFailed": "Could not create the share link"
+      "shareFailed": "Could not create the share link",
+      "unmatched_one": "{{count}} line with no LB number (not uploaded)",
+      "unmatched_other": "{{count}} lines with no LB number (not uploaded)"
     }
   }
 }
