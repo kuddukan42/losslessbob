@@ -2970,5 +2970,59 @@
     "empty": "In dieser Ansicht sind keine Zeilen vorhanden.",
     "error": "Die Überprüfungsliste konnte nicht geladen werden. Überprüfen Sie, ob das Backend läuft, und laden Sie die Seite anschließend neu.",
     "total": "{{count}} Zeilen"
+  },
+  "sharing": {
+    "proton": {
+      "title": "Proton Drive-Paket",
+      "intro": "Fügen Sie die LB-Nummern ein. Die Sammlungsordner werden unverändert über das Upload-Fenster von „protondrive_uploader“ in einen Proton Drive-Ordner hochgeladen, anschließend wird ein Freigabelink für den gesamten Ordner erstellt.",
+      "notFound": "protondrive_uploader wurde unter {{dir}} nicht gefunden.",
+      "pasteLabel": "LB-Nummern",
+      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
+      "nameLabel": "Name des Laufwerksordners",
+      "namePlaceholder": "LB-Bundle …",
+      "expiryLabel": "Link läuft ab",
+      "expiry": {
+        "none": "Niemals",
+        "24h": "24 Stunden",
+        "7d": "7 Tage",
+        "30d": "30 Tage"
+      },
+      "includePrivate": "Nicht-öffentliche LBs einbeziehen",
+      "check": "Checkliste",
+      "upload_one": "Ordner „{{count}}“ hochladen und freigeben",
+      "upload_other": "{{count}}-Ordner hochladen und freigeben",
+      "summary": "{{ok}} von {{total}} LBs bereit · {{size}}",
+      "privateWarning_one": "{{count}} (nicht öffentlich) ist enthalten – jeder, der den Link hat, kann es herunterladen.",
+      "privateWarning_other": "{{count}} nicht-öffentliche LBs sind enthalten – jeder, der über den Link verfügt, kann sie herunterladen.",
+      "ignored_one": "{{count}}-Token wird ignoriert",
+      "ignored_other": "{{count}}-Token werden ignoriert",
+      "skipped_one": "{{count}} LB übersprungen",
+      "skipped_other": "{{count}} LBs übersprungen",
+      "reason": {
+        "not_in_collection": "Nicht in Ihrer Sammlung",
+        "folder_missing": "Ordner auf der Festplatte nicht gefunden",
+        "duplicate_folder": "im selben Ordner wie ein früherer LB",
+        "not_public": "nicht öffentlich (Häkchen bei „Nicht-öffentliche LBs einbeziehen“)",
+        "not_public_included": "nicht öffentlich, enthalten"
+      },
+      "started_one": "Upload für den Ordner „{{count}}“ gestartet – beobachten Sie das Proton Drive-Fenster",
+      "started_other": "Der Upload für {{count}}-Ordner wurde gestartet – beobachten Sie das Proton Drive-Fenster",
+      "history": "Pakete",
+      "lbCount_one": "{{count}} LB",
+      "lbCount_other": "{{count}} LBs",
+      "status": {
+        "uploading": "Hochladen",
+        "sharing": "Link erstellen",
+        "done": "Erledigt",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen",
+        "interrupted": "Unterbrochen",
+        "share_failed": "Link fehlgeschlagen"
+      },
+      "copyLink": "Link kopieren",
+      "makeLink": "Link erstellen",
+      "linkCopied": "Link zum Teilen kopiert",
+      "shareFailed": "Der Freigabelink konnte nicht erstellt werden"
+    }
   }
 }

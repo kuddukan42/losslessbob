@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { copyText } from '../lib/clipboard'
 import { BASE } from '../lib/api'
+import { useTranslation } from 'react-i18next'
+import { ProtonBundleSection } from '../components/ProtonBundleSection'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -687,6 +689,7 @@ function ArchiveOrgSection({ showToast }: { showToast: (msg: string, tone: 'ok' 
 
 export function ScreenSharing() {
   const [shares, setShares] = useState<ActiveShare[]>([])
+  const { t } = useTranslation()
   const [tunnelStatus, setTunnelStatus] = useState<TunnelStatus | null>(null)
   const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'bad' | 'info' } | null>(null)
 
@@ -760,6 +763,19 @@ export function ScreenSharing() {
         </div>
 
         {/* Divider */}
+        <div style={{ height: 1, background: 'var(--lbb-border)', margin: '4px 0' }} />
+
+        {/* Proton Drive bundle section */}
+        <div>
+          <div style={{ fontSize: 'var(--lbb-fs-16)', fontWeight: 700, color: 'var(--lbb-fg)', marginBottom: 4 }}>
+            {t('sharing.proton.title')}
+          </div>
+          <div style={{ fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-fg3)', marginBottom: 14 }}>
+            {t('sharing.proton.intro')}
+          </div>
+          <ProtonBundleSection showToast={showToast} />
+        </div>
+
         <div style={{ height: 1, background: 'var(--lbb-border)', margin: '4px 0' }} />
 
         {/* Archive.org section */}

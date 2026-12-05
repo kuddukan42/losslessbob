@@ -2970,5 +2970,59 @@
     "empty": "Nessuna riga in questa vista.",
     "error": "Impossibile caricare l'elenco delle revisioni. Verificare che il backend sia in esecuzione, quindi ricaricare.",
     "total": "Righe {{count}}"
+  },
+  "sharing": {
+    "proton": {
+      "title": "Pacchetto Proton Drive",
+      "intro": "Inserisci i numeri LB. Le loro cartelle di raccolta vengono caricate, senza alcuna modifica, in un'unica cartella su Proton Drive tramite la finestra di caricamento di protondrive_uploader, dopodiché viene generato un unico link di condivisione per l'intera cartella.",
+      "notFound": "protondrive_uploader non trovato in {{dir}}.",
+      "pasteLabel": "Numeri LB",
+      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
+      "nameLabel": "Nome della cartella sul disco",
+      "namePlaceholder": "Pacchetto LB …",
+      "expiryLabel": "Il link scade",
+      "expiry": {
+        "none": "Mai",
+        "24h": "24 ore",
+        "7d": "7 giorni",
+        "30d": "30 giorni"
+      },
+      "includePrivate": "Includere le librerie non pubbliche",
+      "check": "Lista di controllo",
+      "upload_one": "Carica la cartella {{count}} e condividila",
+      "upload_other": "Carica le cartelle {{count}} e condividile",
+      "summary": "{{ok}} di {{total}} LB pronti · {{size}}",
+      "privateWarning_one": "È inclusa la versione {{count}} non pubblica di LB: chiunque disponga del link può scaricarla.",
+      "privateWarning_other": "Sono inclusi i librari {{count}} non pubblici: chiunque disponga del link può scaricarli.",
+      "ignored_one": "Token {{count}} ignorato",
+      "ignored_other": "Token {{count}} ignorati",
+      "skipped_one": "{{count}} LB saltato",
+      "skipped_other": "{{count}} LB saltati",
+      "reason": {
+        "not_in_collection": "non presente nella tua raccolta",
+        "folder_missing": "cartella non trovata sul disco",
+        "duplicate_folder": "stessa cartella di un LB precedente",
+        "not_public": "non pubblico (spuntare “Includi LB non pubbliche”)",
+        "not_public_included": "non pubblico, incluso"
+      },
+      "started_one": "Caricamento avviato per la cartella {{count}} — tieni d'occhio la finestra di Proton Drive",
+      "started_other": "Caricamento avviato per le cartelle {{count}} — tieni d'occhio la finestra di Proton Drive",
+      "history": "Pacchetti",
+      "lbCount_one": "{{count}} LB",
+      "lbCount_other": "{{count}} LBs",
+      "status": {
+        "uploading": "Caricamento",
+        "sharing": "Creazione di un collegamento",
+        "done": "Fatto",
+        "failed": "Non riuscito",
+        "cancelled": "Annullato",
+        "interrupted": "Interrotto",
+        "share_failed": "Collegamento non funzionante"
+      },
+      "copyLink": "Copia link",
+      "makeLink": "Crea collegamento",
+      "linkCopied": "Link di condivisione copiato",
+      "shareFailed": "Impossibile creare il link di condivisione"
+    }
   }
 }

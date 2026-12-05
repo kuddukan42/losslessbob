@@ -2970,5 +2970,59 @@
     "empty": "Cette vue ne contient aucune ligne.",
     "error": "La liste de révision n'a pas pu être chargée. Vérifiez que le serveur est en cours d'exécution, puis rechargez la page.",
     "total": "Lignes {{count}}"
+  },
+  "sharing": {
+    "proton": {
+      "title": "Pack Proton Drive",
+      "intro": "Collez les numéros LB. Leurs dossiers de collection sont téléchargés, tels quels, dans un dossier Proton Drive via la fenêtre de téléchargement de protondrive_uploader, puis un lien de partage est créé pour l'ensemble du dossier.",
+      "notFound": "protondrive_uploader introuvable dans {{dir}}.",
+      "pasteLabel": "Numéros LB",
+      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
+      "nameLabel": "Nom du dossier sur le disque dur",
+      "namePlaceholder": "Pack LB …",
+      "expiryLabel": "Le lien expire",
+      "expiry": {
+        "none": "Jamais",
+        "24h": "24 heures",
+        "7d": "7 jours",
+        "30d": "30 jours"
+      },
+      "includePrivate": "Inclure les libellés non publics",
+      "check": "Liste de contrôle",
+      "upload_one": "Téléverser le dossier {{count}} et le partager",
+      "upload_other": "Importer des dossiers {{count}} et partager",
+      "summary": "{{ok}} de {{total}} LB prêts · {{size}}",
+      "privateWarning_one": "La version {{count}} (LB non publique) est incluse — toute personne disposant du lien peut la télécharger.",
+      "privateWarning_other": "Des bibliothèques {{count}} non publiques sont incluses — toute personne disposant du lien peut les télécharger.",
+      "ignored_one": "Le jeton {{count}} est ignoré",
+      "ignored_other": "Les jetons {{count}} sont ignorés",
+      "skipped_one": "{{count}} LB ignoré",
+      "skipped_other": "{{count}} LBs ignorés",
+      "reason": {
+        "not_in_collection": "ne figure pas dans votre collection",
+        "folder_missing": "Dossier introuvable sur le disque",
+        "duplicate_folder": "même dossier qu'un LB précédent",
+        "not_public": "non public (cochez « Inclure les libellés non publics »)",
+        "not_public_included": "non public, inclus"
+      },
+      "started_one": "Le téléchargement du dossier {{count}} a commencé — surveillez la fenêtre Proton Drive",
+      "started_other": "Le téléchargement des dossiers {{count}} a commencé — surveillez la fenêtre Proton Drive",
+      "history": "Ensembles",
+      "lbCount_one": "{{count}} LB",
+      "lbCount_other": "{{count}} LBs",
+      "status": {
+        "uploading": "Téléchargement",
+        "sharing": "Création d'un lien",
+        "done": "Terminé",
+        "failed": "Échec",
+        "cancelled": "Annulé",
+        "interrupted": "Interrompu",
+        "share_failed": "Lien indisponible"
+      },
+      "copyLink": "Copier le lien",
+      "makeLink": "Créer un lien",
+      "linkCopied": "Lien de partage copié",
+      "shareFailed": "Impossible de créer le lien de partage"
+    }
   }
 }

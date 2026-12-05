@@ -178,6 +178,7 @@ losslessbob/
 │   ├── bobtalk.py            # Locates Olof's curated bobtalk quotes in our audio; scoring, confidence, persistence (TODO-303)
 │   ├── bobtalk_decodes.py    # Discardable cache of raw ASR window decodes, so re-scoring costs no CPU (TODO-303, BUG-314)
 │   ├── archive_org.py        # Internet Archive (archive.org) S3-like upload integration
+│   ├── proton_bundle.py      # Pasted LB list -> one Proton Drive folder + share link (via ../protondrive_uploader)
 │   ├── sharing.py            # File-sharing: ephemeral token-based share state, streaming, Cloudflare Tunnel
 │   ├── tapematch_autoflag.py # Rule-based clear/attention triage per date, from observations.db
 │   ├── tapematch_sync.py     # Syncs TapeMatch family clustering from tools/tapematch/observations.db
@@ -1803,6 +1804,23 @@ Unique constraint: `(friend_id, lb_number)`.
 
 Indexes: `idx_archive_uploads_lb(lb_number)`, `idx_archive_uploads_status(status, started_at DESC)`.
 
+### `proton_bundles` — Proton Drive bundle history (USER table)
+One row per pasted-LB upload (`backend/proton_bundle.py`). Nothing is staged on disk:
+the collection folders go straight to `pdupload-gui.sh upload <remote> <folders…>`.
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER PK | Auto-increment |
+| name | TEXT NOT NULL | Drive folder name (one path component) |
+| remote_path | TEXT NOT NULL | `<LB_PROTON_REMOTE_ROOT>/<name>`, default root `/my-files/LosslessBob` |
+| lb_numbers | TEXT NOT NULL | Comma list of the LBs actually uploaded |
+| lb_count | INTEGER | Count of the above |
+| expiry | TEXT | Share-link expiry: `none`, `24h`, `7d`, `30d` |
+| share_requested | INTEGER | 1 = make a link after the upload |
+| status | TEXT | `uploading`, `sharing`, `done`, `failed`, `cancelled`, `share_failed`, `interrupted` (backend restarted mid-run) |
+| share_url | TEXT | Public link; its `#fragment` is the decryption key — never logged |
+| error | TEXT | Last error tail |
+| started_at / finished_at | TIMESTAMP | |
+
 ### `collection_mounts` — User-defined collection storage mounts (USER table)
 Named root paths where filed recordings are stored. Referenced by `collection_routes`.
 | Column | Type | Notes |
@@ -2426,6 +2444,16 @@ The latter two are always read-only (`_DBEDIT_READONLY_DBS` in `app.py`) — wri
 | GET | `/api/archive_org/status` | Poll upload progress. Returns `{running, lb_number, identifier, current_file, files_done, files_total, bytes_done, bytes_total, status, error, stop_requested}`. |
 | POST | `/api/archive_org/stop` | Request running upload to stop after current file. Returns `{ok}`. |
 | GET | `/api/archive_org/uploads` | List upload history rows, newest first. Query param: `lb=<int>`. Returns `[{id, lb_number, identifier, folder_path, files_total, files_uploaded, status, started_at, finished_at, error, date_str?, location?}]`. |
+
+### Proton Drive bundles (`backend/routes/proton.py`)
+Uploader location: `LB_PDUPLOAD_DIR` (default `~/Documents/projects/protondrive_uploader`).
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/proton/status` | `{available, dir, remote_root}` — whether the uploader scripts exist. |
+| POST | `/api/proton/resolve` | Read-only preview. Body `{text, include_private?}`. Parses LB-01234 / bare numbers; returns `{items:[{lb_number, folder_name, disk_path, lb_status, ok, reason, bytes}], ignored, ignored_count, ok_count, total_bytes, default_name}`. Reasons: `not_in_collection`, `folder_missing`, `duplicate_folder`, `not_public`, `not_public_included`. |
+| POST | `/api/proton/bundle` | Body `{text, name?, include_private?, expiry?, share?}`. Starts a background upload of the OK folders into one Drive folder through the uploader's window, then `pdupload.sh share --apply`. 202 `{id, remote_path, count}`; 400 on nothing to upload / bad expiry / uploader missing. |
+| GET | `/api/proton/bundles` | `proton_bundles` rows, newest first (with `share_url`). |
+| POST | `/api/proton/bundle/<id>/share` | (Re)create the link for a `done`/`share_failed`/`interrupted` bundle. `{ok, share_url}` or `{ok:false, error}`. |
 
 ### Trading / Friend Collections (`friend_collections`/`friend_collection_entries`)
 | Method | Route | Description |

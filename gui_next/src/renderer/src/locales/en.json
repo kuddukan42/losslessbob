@@ -2961,5 +2961,59 @@
     "next": "Next",
     "error": "Batch compare failed.",
     "bestHint": "Best partner = the friend with the most two-way trade potential."
+  },
+  "sharing": {
+    "proton": {
+      "title": "Proton Drive Bundle",
+      "intro": "Paste LB numbers. Their collection folders are uploaded, untouched, into one Proton Drive folder through protondrive_uploader's upload window, then one share link is made for the whole folder.",
+      "notFound": "protondrive_uploader not found at {{dir}}.",
+      "pasteLabel": "LB numbers",
+      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
+      "nameLabel": "Drive folder name",
+      "namePlaceholder": "LB bundle …",
+      "expiryLabel": "Link expires",
+      "expiry": {
+        "none": "Never",
+        "24h": "24 hours",
+        "7d": "7 days",
+        "30d": "30 days"
+      },
+      "includePrivate": "Include non-public LBs",
+      "check": "Check list",
+      "upload_one": "Upload {{count}} folder & share",
+      "upload_other": "Upload {{count}} folders & share",
+      "summary": "{{ok}} of {{total}} LBs ready · {{size}}",
+      "privateWarning_one": "{{count}} non-public LB is included — anyone with the link can download it.",
+      "privateWarning_other": "{{count}} non-public LBs are included — anyone with the link can download them.",
+      "ignored_one": "{{count}} token ignored",
+      "ignored_other": "{{count}} tokens ignored",
+      "skipped_one": "{{count}} LB skipped",
+      "skipped_other": "{{count}} LBs skipped",
+      "reason": {
+        "not_in_collection": "not in your collection",
+        "folder_missing": "folder not found on disk",
+        "duplicate_folder": "same folder as an earlier LB",
+        "not_public": "not public (tick “Include non-public LBs”)",
+        "not_public_included": "non-public, included"
+      },
+      "started_one": "Upload started for {{count}} folder — watch the Proton Drive window",
+      "started_other": "Upload started for {{count}} folders — watch the Proton Drive window",
+      "history": "Bundles",
+      "lbCount_one": "{{count}} LB",
+      "lbCount_other": "{{count}} LBs",
+      "status": {
+        "uploading": "Uploading",
+        "sharing": "Creating link",
+        "done": "Done",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "interrupted": "Interrupted",
+        "share_failed": "Link failed"
+      },
+      "copyLink": "Copy link",
+      "makeLink": "Create link",
+      "linkCopied": "Share link copied",
+      "shareFailed": "Could not create the share link"
+    }
   }
 }

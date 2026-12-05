@@ -216,6 +216,14 @@ def create_app() -> Flask:
     from backend.routes.archive_org import bp as _archive_org_bp
     app.register_blueprint(_archive_org_bp)
 
+    from backend.routes.proton import bp as _proton_bp
+    app.register_blueprint(_proton_bp)
+    try:
+        from backend import proton_bundle as _proton_bundle
+        _proton_bundle.mark_interrupted()
+    except Exception:  # noqa: BLE001 — a stale-row sweep must never block startup
+        _log.warning("proton_bundles: interrupted-row sweep failed", exc_info=True)
+
     _slog.t("Flask: create_app done")
     return app
 

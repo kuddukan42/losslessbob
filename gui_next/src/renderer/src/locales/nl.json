@@ -2970,5 +2970,59 @@
     "empty": "Er zijn geen rijen in deze weergave.",
     "error": "De beoordelingslijst kon niet worden geladen. Controleer of de backend actief is en laad de pagina vervolgens opnieuw.",
     "total": "{{count}} rijen"
+  },
+  "sharing": {
+    "proton": {
+      "title": "Proton Drive-bundel",
+      "intro": "Plak de LB-nummers. Hun verzamelingsmappen worden ongewijzigd geüpload naar één Proton Drive-map via het uploadvenster van protondrive_uploader, waarna er één deelkoppeling wordt aangemaakt voor de hele map.",
+      "notFound": "protondrive_uploader niet gevonden in {{dir}}.",
+      "pasteLabel": "LB-nummers",
+      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
+      "nameLabel": "Naam van de map op de schijf",
+      "namePlaceholder": "LB-bundel …",
+      "expiryLabel": "Link verloopt",
+      "expiry": {
+        "none": "Nooit",
+        "24h": "24 uur",
+        "7d": "7 dagen",
+        "30d": "30 dagen"
+      },
+      "includePrivate": "Voeg niet-openbare LB's toe",
+      "check": "Checklist",
+      "upload_one": "Map {{count}} uploaden en delen",
+      "upload_other": "{{count}}-mappen uploaden en delen",
+      "summary": "{{ok}} van {{total}} LB's gereed · {{size}}",
+      "privateWarning_one": "{{count}} niet-openbare LB is inbegrepen — iedereen met de link kan het downloaden.",
+      "privateWarning_other": "{{count}} niet-openbare LB's zijn inbegrepen — iedereen met de link kan ze downloaden.",
+      "ignored_one": "{{count}}-token genegeerd",
+      "ignored_other": "{{count}}-tokens genegeerd",
+      "skipped_one": "{{count}} LB overgeslagen",
+      "skipped_other": "{{count}} LB's overgeslagen",
+      "reason": {
+        "not_in_collection": "niet in je collectie",
+        "folder_missing": "map niet gevonden op schijf",
+        "duplicate_folder": "in dezelfde map als een eerdere LB",
+        "not_public": "niet openbaar (vink ‘Niet-openbare LB’s opnemen’ aan)",
+        "not_public_included": "niet-openbaar, inbegrepen"
+      },
+      "started_one": "Het uploaden van de map {{count}} is gestart — houd het Proton Drive-venster in de gaten",
+      "started_other": "Het uploaden van {{count}}-mappen is gestart — houd het Proton Drive-venster in de gaten",
+      "history": "Bundels",
+      "lbCount_one": "{{count}} LB",
+      "lbCount_other": "{{count}} LB's",
+      "status": {
+        "uploading": "Uploaden",
+        "sharing": "Een link maken",
+        "done": "Klaar",
+        "failed": "Mislukt",
+        "cancelled": "Geannuleerd",
+        "interrupted": "Onderbroken",
+        "share_failed": "Link werkt niet"
+      },
+      "copyLink": "Link kopiëren",
+      "makeLink": "Link aanmaken",
+      "linkCopied": "Deel-link gekopieerd",
+      "shareFailed": "De deel-link kon niet worden aangemaakt"
+    }
   }
 }

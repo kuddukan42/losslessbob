@@ -992,6 +992,22 @@ CREATE TABLE IF NOT EXISTS archive_org_uploads (
 CREATE INDEX IF NOT EXISTS idx_archive_uploads_lb ON archive_org_uploads(lb_number);
 CREATE INDEX IF NOT EXISTS idx_archive_uploads_status ON archive_org_uploads(status, started_at DESC);
 
+-- ── Proton Drive bundles (USER — pasted LB list -> one Drive folder + link) ───
+CREATE TABLE IF NOT EXISTS proton_bundles (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT NOT NULL,
+    remote_path     TEXT NOT NULL,
+    lb_numbers      TEXT NOT NULL,
+    lb_count        INTEGER NOT NULL DEFAULT 0,
+    expiry          TEXT NOT NULL DEFAULT 'none',
+    share_requested INTEGER NOT NULL DEFAULT 1,
+    status          TEXT NOT NULL DEFAULT 'uploading',
+    share_url       TEXT,
+    error           TEXT,
+    started_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    finished_at     TIMESTAMP
+);
+
 -- ── Collection Mounts & Routes (USER — named storage roots + year routing) ────
 CREATE TABLE IF NOT EXISTS collection_mounts (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,

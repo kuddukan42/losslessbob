@@ -1,3 +1,8 @@
+[2026-12-05] — Proton Drive bundle: paste LB numbers, upload them as one Drive folder, get a share link
+Added: backend/proton_bundle.py, backend/routes/proton.py: parse a pasted LB list, resolve to my_collection folders (non-public LBs skipped unless opted in), hand them unmodified to protondrive_uploader's pdupload-gui.sh (one queued upload window) into /my-files/LosslessBob/<name>, then pdupload.sh share --apply for one link to the folder; 5 /api/proton/* routes; nothing is staged or written near the collection
+Added: backend/db/schema.py: proton_bundles USER table (history + share link); rows left running by a dead backend are marked interrupted at startup
+Added: gui_next ProtonBundleSection in ScreenSharing (paste, check list, name/expiry, upload, bundle history with Copy link / Create link); sharing.proton.* keys in all 6 locales
+Added: tests/test_proton_bundle.py: 5 tests (stub uploader, collection folders unchanged)
 [2026-12-05] — Update button no longer stalls after an LB site release (BUG-396/397/398)
 Fixed: backend/refresh_exec.py: the Update chain skipped scrape_entries as very_slow whatever its backlog, so new LBs never scraped and everything downstream re-showed blocked; is_long_running() makes a scrape backlog <= 100 ready (BUG-396)
 Fixed: backend/ranker_jobs.py, backend/refresh_exec.py: ranker_rerank wrote two refresh_step_runs rows per chain run; run_rerank(record=False) from the chain (BUG-397)

@@ -2970,5 +2970,59 @@
     "empty": "No hay filas en esta vista.",
     "error": "No se ha podido cargar la lista de revisión. Comprueba que el servidor esté en funcionamiento y vuelve a cargar la página.",
     "total": "{{count}} filas"
+  },
+  "sharing": {
+    "proton": {
+      "title": "Paquete Proton Drive",
+      "intro": "Pega los números LB. Sus carpetas de colecciones se suben, sin modificar, a una carpeta de Proton Drive a través de la ventana de subida de protondrive_uploader; a continuación, se crea un enlace para compartir toda la carpeta.",
+      "notFound": "No se ha encontrado «protondrive_uploader» en {{dir}}.",
+      "pasteLabel": "Números LB",
+      "pastePlaceholder": "LB-01234, 1235\nLB-01236 …",
+      "nameLabel": "Nombre de la carpeta en la unidad",
+      "namePlaceholder": "Paquete LB…",
+      "expiryLabel": "El enlace caduca",
+      "expiry": {
+        "none": "Nunca",
+        "24h": "24 horas",
+        "7d": "7 días",
+        "30d": "30 días"
+      },
+      "includePrivate": "Incluir LB no públicas",
+      "check": "Lista de comprobación",
+      "upload_one": "Sube la carpeta {{count}} y compártela",
+      "upload_other": "Subir carpetas {{count}} y compartir",
+      "summary": "{{ok}} de {{total}} LBs listos · {{size}}",
+      "privateWarning_one": "Se incluye el LB no público {{count}}: cualquier persona que tenga el enlace puede descargarlo.",
+      "privateWarning_other": "Se incluyen los LB no públicos {{count}}: cualquiera que tenga el enlace puede descargarlos.",
+      "ignored_one": "Se ha ignorado el token {{count}}",
+      "ignored_other": "Se ignoran los tokens {{count}}",
+      "skipped_one": "{{count}} LB omitido",
+      "skipped_other": "{{count}} LB omitidos",
+      "reason": {
+        "not_in_collection": "no está en tu colección",
+        "folder_missing": "Carpeta no encontrada en el disco",
+        "duplicate_folder": "En la misma carpeta que un LB anterior",
+        "not_public": "No público (marca la casilla «Incluir LB no públicos»)",
+        "not_public_included": "no público, incluido"
+      },
+      "started_one": "Se ha iniciado la subida de la carpeta {{count}}: observa la ventana de Proton Drive",
+      "started_other": "Se ha iniciado la subida de las carpetas {{count}}; observa la ventana de Proton Drive.",
+      "history": "Paquetes",
+      "lbCount_one": "{{count}} LB",
+      "lbCount_other": "{{count}} LBs",
+      "status": {
+        "uploading": "Subida",
+        "sharing": "Creación de un enlace",
+        "done": "Hecho",
+        "failed": "Fallido",
+        "cancelled": "Cancelado",
+        "interrupted": "Interrumpido",
+        "share_failed": "Enlace no válido"
+      },
+      "copyLink": "Copiar enlace",
+      "makeLink": "Crear enlace",
+      "linkCopied": "Enlace para compartir copiado",
+      "shareFailed": "No se ha podido crear el enlace para compartir"
+    }
   }
 }
