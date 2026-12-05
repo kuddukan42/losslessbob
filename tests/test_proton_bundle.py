@@ -148,7 +148,7 @@ def test_resolve_and_bundle_end_to_end(monkeypatch):
 
         for _ in range(100):
             rows = client.get("/api/proton/bundles").get_json()
-            if rows and rows[0]["status"] not in ("uploading", "sharing"):
+            if rows and rows[0]["status"] not in ("uploading", "checking", "sharing"):
                 break
             time.sleep(0.05)
         row = rows[0]
@@ -194,7 +194,7 @@ exit 1
         assert client.post("/api/proton/bundle", json={"text": "101"}).status_code == 202
         for _ in range(100):
             rows = client.get("/api/proton/bundles").get_json()
-            if rows[0]["status"] != "uploading":
+            if rows[0]["status"] not in ("uploading", "checking"):
                 break
             time.sleep(0.05)
         assert rows[0]["status"] == "failed"
@@ -216,3 +216,53 @@ def test_ensure_columns_adds_log_path_to_old_table():
         cols = {r[1] for r in db.get_connection().execute(
             "PRAGMA table_info(proton_bundles)").fetchall()}
         assert "log_path" in cols
+
+
+def test_unreadable_file_is_skipped_and_folder_marked_incomplete(monkeypatch):
+    db_path, tmp = _make_db()
+    with _AppClient(db_path) as client:
+        folders = _seed(tmp)
+        f101 = folders[101]
+        (f101 / "cd2").mkdir()
+        (f101 / "cd2" / "01.flac").write_bytes(b"ok")
+        bad_top = f101 / "02.flac"
+        bad_sub = f101 / "cd2" / "02.flac"
+        for b in (bad_top, bad_sub):
+            b.write_bytes(b"x")
+            b.chmod(0)
+        before = _snapshot(Path(tmp) / "coll")
+        try:
+            argv_log = Path(tmp) / "argv.log"
+            gui = Path(tmp) / "pd" / "nemo" / "pdupload-gui.sh"
+            sh = Path(tmp) / "pd" / "pdupload.sh"
+            _stub(gui, f'echo "$*" >> "{argv_log}"\nexit 0\n')
+            _stub(sh, 'echo "https://drive.proton.me/urls/ABC123#key456"\n')
+            monkeypatch.setattr(pb, "PDUPLOAD_DIR", Path(tmp) / "pd")
+            monkeypatch.setattr(pb, "PDUPLOAD_GUI_SH", gui)
+            monkeypatch.setattr(pb, "PDUPLOAD_SH", sh)
+            r = client.post("/api/proton/bundle", json={
+                "text": "101 102", "name": "B", "include_private": True})
+            assert r.status_code == 202
+            for _ in range(100):
+                row = client.get("/api/proton/bundles").get_json()[0]
+                if row["status"] not in ("uploading", "checking", "sharing"):
+                    break
+                time.sleep(0.05)
+            assert row["status"] == "incomplete", row
+            assert row["share_url"]
+            assert "2 unreadable file(s) skipped in 1 folder(s)" in row["error"]
+
+            remote = f"{pb.PROTON_REMOTE_ROOT}/B"
+            inc = f"{remote}/show 101{pb.INCOMPLETE_SUFFIX}"
+            calls = argv_log.read_text().splitlines()
+            assert calls[0] == f"upload {remote} {folders[102]}"
+            note = Path(tmp) / "proton_bundles" / str(row["id"]) / "1" / pb.INCOMPLETE_NOTE
+            assert calls[1] == (f"upload {inc} {f101 / '01.flac'} {f101 / 'LB-00101.lbdir'} "
+                                f"{note}")
+            assert calls[2] == f"upload {inc}/cd2 {f101 / 'cd2' / '01.flac'}"
+            text = note.read_text()
+            assert "02.flac" in text and "cd2/02.flac" in text
+        finally:
+            for b in (bad_top, bad_sub):
+                b.chmod(0o644)
+        assert _snapshot(Path(tmp) / "coll") == before

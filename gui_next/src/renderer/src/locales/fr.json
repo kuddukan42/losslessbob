@@ -2974,7 +2974,6 @@
   "sharing": {
     "proton": {
       "title": "Pack Proton Drive",
-      "intro": "Collez les numéros LB. Leurs dossiers de collection sont téléchargés, tels quels, dans un dossier Proton Drive via la fenêtre de téléchargement de protondrive_uploader, puis un lien de partage est créé pour l'ensemble du dossier.",
       "notFound": "protondrive_uploader introuvable dans {{dir}}.",
       "pasteLabel": "Numéros LB",
       "nameLabel": "Nom du dossier sur le disque dur",
@@ -3014,7 +3013,9 @@
         "failed": "Échec",
         "cancelled": "Annulé",
         "interrupted": "Interrompu",
-        "share_failed": "Lien indisponible"
+        "share_failed": "Lien indisponible",
+        "checking": "Vérification des fichiers",
+        "incomplete": "Terminé — incomplet"
       },
       "copyLink": "Copier le lien",
       "makeLink": "Créer un lien",
@@ -3025,7 +3026,8 @@
       "unmatched_other": "Lignes {{count}} sans numéro LB (non téléchargées)",
       "log": "Journal :",
       "copy": "Copier",
-      "logCopied": "Chemin d'accès au fichier journal copié"
+      "logCopied": "Chemin d'accès au fichier journal copié",
+      "intro": "Coller les numéros de ligne de base (LB). Chaque fichier est d’abord lu ; un dossier contenant un fichier illisible est ajouté sans ce dernier, renommé « … - INCOMPLET - VOIR JOURNAL » avec une note indiquant ce qui manque. Les dossiers sont transférés, tels quels, vers un dossier Proton Drive via la fenêtre de transfert de protondrive_uploader, puis un lien de partage est généré pour l’ensemble du dossier."
     }
   }
 }

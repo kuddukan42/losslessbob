@@ -2974,7 +2974,6 @@
   "sharing": {
     "proton": {
       "title": "Proton Drive-Paket",
-      "intro": "Fügen Sie die LB-Nummern ein. Die Sammlungsordner werden unverändert über das Upload-Fenster von „protondrive_uploader“ in einen Proton Drive-Ordner hochgeladen, anschließend wird ein Freigabelink für den gesamten Ordner erstellt.",
       "notFound": "protondrive_uploader wurde unter {{dir}} nicht gefunden.",
       "pasteLabel": "LB-Nummern",
       "nameLabel": "Name des Laufwerksordners",
@@ -3014,7 +3013,9 @@
         "failed": "Fehlgeschlagen",
         "cancelled": "Abgebrochen",
         "interrupted": "Unterbrochen",
-        "share_failed": "Link fehlgeschlagen"
+        "share_failed": "Link fehlgeschlagen",
+        "checking": "Dateien prüfen",
+        "incomplete": "Fertig — unvollständig"
       },
       "copyLink": "Link kopieren",
       "makeLink": "Link erstellen",
@@ -3025,7 +3026,8 @@
       "unmatched_other": "{{count}} Zeilen ohne LB-Nummer (nicht hochgeladen)",
       "log": "Protokoll:",
       "copy": "Kopieren",
-      "logCopied": "Protokollpfad kopiert"
+      "logCopied": "Protokollpfad kopiert",
+      "intro": "LB-Nummern einfügen. Jede Datei wird zunächst gelesen; ein Ordner mit einer unlesbaren Datei wird ohne diese hochgeladen und in „… – UNVOLLSTÄNDIG – SIEHE PROTOKOLL“ umbenannt, wobei in einer Notiz aufgeführt wird, was fehlt. Die Ordner werden unverändert über das Upload-Fenster von „protondrive_uploader“ in einen Proton-Drive-Ordner hochgeladen; anschließend wird ein Freigabelink für den gesamten Ordner erstellt."
     }
   }
 }

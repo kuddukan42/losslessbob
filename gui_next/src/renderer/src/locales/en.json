@@ -2965,7 +2965,7 @@
   "sharing": {
     "proton": {
       "title": "Proton Drive Bundle",
-      "intro": "Paste LB numbers. Their collection folders are uploaded, untouched, into one Proton Drive folder through protondrive_uploader's upload window, then one share link is made for the whole folder.",
+      "intro": "Paste LB numbers. Every file is read first; a folder with an unreadable file goes up without it, renamed “… - INCOMPLETE - SEE LOG” with a note listing what is missing. The folders are uploaded, untouched, into one Proton Drive folder through protondrive_uploader's upload window, then one share link is made for the whole folder.",
       "notFound": "protondrive_uploader not found at {{dir}}.",
       "pasteLabel": "LB numbers",
       "pastePlaceholder": "One per line — LB numbers, torrent or folder names:\nLB-01234\nThe Witmark Demos (LB-08050).torrent",
@@ -3006,7 +3006,9 @@
         "failed": "Failed",
         "cancelled": "Cancelled",
         "interrupted": "Interrupted",
-        "share_failed": "Link failed"
+        "share_failed": "Link failed",
+        "checking": "Checking files",
+        "incomplete": "Done — incomplete"
       },
       "copyLink": "Copy link",
       "makeLink": "Create link",

@@ -2974,7 +2974,6 @@
   "sharing": {
     "proton": {
       "title": "Proton Drive-bundel",
-      "intro": "Plak de LB-nummers. Hun verzamelingsmappen worden ongewijzigd geüpload naar één Proton Drive-map via het uploadvenster van protondrive_uploader, waarna er één deelkoppeling wordt aangemaakt voor de hele map.",
       "notFound": "protondrive_uploader niet gevonden in {{dir}}.",
       "pasteLabel": "LB-nummers",
       "nameLabel": "Naam van de map op de schijf",
@@ -3014,7 +3013,9 @@
         "failed": "Mislukt",
         "cancelled": "Geannuleerd",
         "interrupted": "Onderbroken",
-        "share_failed": "Link werkt niet"
+        "share_failed": "Link werkt niet",
+        "checking": "Bestanden controleren",
+        "incomplete": "Klaar — onvolledig"
       },
       "copyLink": "Link kopiëren",
       "makeLink": "Link aanmaken",
@@ -3025,7 +3026,8 @@
       "unmatched_other": "{{count}} regels zonder LB-nummer (niet geüpload)",
       "log": "Logboek:",
       "copy": "Kopiëren",
-      "logCopied": "Logpad gekopieerd"
+      "logCopied": "Logpad gekopieerd",
+      "intro": "Plak de LB-nummers. Elk bestand wordt eerst gelezen; een map met een onleesbaar bestand wordt zonder dat bestand geüpload, hernoemd naar “… - ONVOLLEDIG - ZIE LOG” met een opmerking waarin wordt vermeld wat er ontbreekt. De mappen worden ongewijzigd geüpload naar één Proton Drive-map via het uploadvenster van protondrive_uploader, waarna er één deelbare link wordt aangemaakt voor de hele map."
     }
   }
 }

@@ -43,6 +43,9 @@ PROTON_REMOTE_ROOT = os.environ.get("LB_PROTON_REMOTE_ROOT", "/my-files/Lossless
 EXPIRY_CHOICES = ("none", "24h", "7d", "30d")
 SHARE_TIMEOUT_S = 300
 MAX_NAME_LEN = 120
+READ_CHUNK = 4 << 20
+INCOMPLETE_SUFFIX = " - INCOMPLETE - SEE LOG"
+INCOMPLETE_NOTE = "INCOMPLETE - SEE LOG.txt"
 
 # "LB" marker anywhere in a line: not after a letter (so "dolb12" never counts), optional
 # -, _ or space, then 1-5 digits. Matches (LB-07837).torrent, _lb3286-2, -LB-6624_x,
@@ -245,7 +248,7 @@ def mark_interrupted() -> None:
     def _run(c):
         c.execute(
             "UPDATE proton_bundles SET status='interrupted', finished_at=datetime('now') "
-            "WHERE status IN ('uploading','sharing')"
+            "WHERE status IN ('checking','uploading','sharing')"
         )
 
     get_write_queue().execute(_run)
@@ -290,40 +293,157 @@ def start_bundle(items: list[dict[str, Any]], name: str, expiry: str = "none",
     return {"id": bundle_id, "remote_path": remote, "count": len(paths)}
 
 
+def check_readable(root: str) -> list[tuple[str, str]]:
+    """Read every file under *root* once, read-only; return the ones that fail.
+
+    The uploader dies on the first unreadable file (EIO from a bad sector) and
+    takes the whole bundle with it, so the bundle is read through first. Disk
+    reads are far faster than the uplink, so this costs little next to the upload.
+
+    Args:
+        root: A collection folder.
+
+    Returns:
+        ``[(path, error)]`` for every file or directory that could not be read.
+    """
+    bad: list[tuple[str, str]] = []
+    buf = bytearray(READ_CHUNK)
+
+    def _walk_err(exc: OSError) -> None:
+        bad.append((str(exc.filename or root), exc.strerror or str(exc)))
+
+    for dirpath, dirnames, filenames in os.walk(root, onerror=_walk_err):
+        dirnames.sort()
+        for name in sorted(filenames):
+            path = os.path.join(dirpath, name)
+            if os.path.islink(path):
+                continue
+            try:
+                with open(path, "rb", buffering=0) as fh:
+                    while fh.readinto(buf):
+                        pass
+            except OSError as exc:
+                bad.append((path, exc.strerror or str(exc)))
+    return bad
+
+
+def _split_folder(folder: str, target: str, bad: set[str]) -> list[tuple[str, list[str]]]:
+    """Upload jobs for *folder* into *target* that leave out the *bad* paths.
+
+    Clean children go up as they are; a subdirectory holding a bad file is split
+    the same way into ``target/<subdir>``. The first job is always *target* itself.
+    """
+    keep: list[str] = []
+    jobs: list[tuple[str, list[str]]] = [(target, keep)]
+    try:
+        children = sorted(os.listdir(folder))
+    except OSError:
+        return jobs
+    for name in children:
+        path = os.path.join(folder, name)
+        if path in bad:
+            continue
+        if os.path.isdir(path) and not os.path.islink(path) \
+                and any(b.startswith(path + os.sep) for b in bad):
+            jobs += _split_folder(path, f"{target}/{name}", bad)
+        else:
+            keep.append(path)
+    return jobs
+
+
+def _incomplete_note(bundle_id: int, index: int, folder: str,
+                     bad: list[tuple[str, str]]) -> str:
+    """Write the INCOMPLETE - SEE LOG file for one folder under data/; return its path."""
+    from backend import paths as _paths
+
+    out_dir = Path(_paths.DATA_DIR) / "proton_bundles" / str(bundle_id) / str(index)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    note = out_dir / INCOMPLETE_NOTE
+    lines = [
+        f"This folder is INCOMPLETE: {len(bad)} file(s) could not be read from the source",
+        "disk when it was uploaded, and were left out.",
+        "",
+        f"Source folder: {os.path.basename(folder)}",
+        f"Checked: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
+        "",
+        "Missing files:",
+    ]
+    lines += [f"  {os.path.relpath(p, folder)}  ({err})" for p, err in bad]
+    note.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(note)
+
+
+def _upload(remote: str, locals_: list[str]) -> tuple[int, str | None, str | None]:
+    """One queued upload through the GUI window. Returns ``(rc, log_path, reason)``."""
+    logs_before = _gui_logs()
+    proc = subprocess.run(
+        [str(PDUPLOAD_GUI_SH), "upload", remote, *locals_],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE, text=True, check=False,
+    )
+    if proc.returncode == 0:
+        return 0, None, None
+    log_path = _new_gui_log(logs_before)
+    reason = _log_error(log_path) if log_path else None
+    if not reason:
+        reason = " | ".join((proc.stderr or "").strip().splitlines()[-3:])
+    return proc.returncode, log_path, reason
+
+
 def _run_bundle(bundle_id: int, remote: str, paths: list[str], expiry: str,
                 share: bool) -> None:
-    """Upload through the GUI window (blocks until this upload ends), then share."""
+    """Read-check, upload through the GUI window (one job per target), then share."""
     try:
-        _log.info("proton bundle %d: uploading %d folder(s) to %s",
-                  bundle_id, len(paths), remote)
-        logs_before = _gui_logs()
-        proc = subprocess.run(
-            [str(PDUPLOAD_GUI_SH), "upload", remote, *paths],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE, text=True, check=False,
-        )
-        if proc.returncode != 0:
-            status = "cancelled" if proc.returncode == 130 else "failed"
-            log_path = _new_gui_log(logs_before)
-            reason = _log_error(log_path) if log_path else None
-            if not reason:
-                tail = (proc.stderr or "").strip().splitlines()[-3:]
-                reason = " | ".join(tail)
-            _finish(bundle_id, status, f"upload exit {proc.returncode}: {reason}".rstrip(": "),
-                    log_path=log_path)
-            _log.warning("proton bundle %d: upload %s (rc %d), log %s",
-                         bundle_id, status, proc.returncode, log_path)
-            return
+        _finish_status_only(bundle_id, "checking")
+        bad_by_folder: dict[str, list[tuple[str, str]]] = {}
+        for folder in paths:
+            bad = check_readable(folder)
+            if bad:
+                bad_by_folder[folder] = bad
+                _log.warning("proton bundle %d: %d unreadable file(s) in %s",
+                             bundle_id, len(bad), folder)
+
+        jobs: list[tuple[str, list[str]]] = []
+        clean = [p for p in paths if p not in bad_by_folder]
+        if clean:
+            jobs.append((remote, clean))
+        for index, (folder, bad) in enumerate(bad_by_folder.items(), start=1):
+            target = f"{remote}/{os.path.basename(folder)}{INCOMPLETE_SUFFIX}"
+            folder_jobs = _split_folder(folder, target, {p for p, _e in bad})
+            folder_jobs[0][1].append(_incomplete_note(bundle_id, index, folder, bad))
+            jobs += [(t, loc) for t, loc in folder_jobs if loc]
+
+        skipped = [p for bad in bad_by_folder.values() for p, _e in bad]
+        note = None
+        if skipped:
+            names = "; ".join(os.path.basename(p) for p in skipped[:5])
+            note = (f"{len(skipped)} unreadable file(s) skipped in {len(bad_by_folder)} "
+                    f"folder(s), marked INCOMPLETE - SEE LOG: {names}")
+
+        _finish_status_only(bundle_id, "uploading")
+        _log.info("proton bundle %d: %d upload job(s) into %s", bundle_id, len(jobs), remote)
+        for target, locals_ in jobs:
+            rc, log_path, reason = _upload(target, locals_)
+            if rc != 0:
+                status = "cancelled" if rc == 130 else "failed"
+                msg = f"upload exit {rc}: {reason}".rstrip(": ")
+                _finish(bundle_id, status, f"{msg} — {note}" if note else msg,
+                        log_path=log_path)
+                _log.warning("proton bundle %d: upload %s (rc %d), log %s",
+                             bundle_id, status, rc, log_path)
+                return
+
+        final = "incomplete" if skipped else "done"
         if not share:
-            _finish(bundle_id, "done")
+            _finish(bundle_id, final, note)
             return
         _finish_status_only(bundle_id, "sharing")
         url, err = create_share_link(remote, expiry)
         if url:
-            _finish(bundle_id, "done", share_url=url)
-            _log.info("proton bundle %d: done, share link created", bundle_id)
+            _finish(bundle_id, final, note, share_url=url)
+            _log.info("proton bundle %d: %s, share link created", bundle_id, final)
         else:
-            _finish(bundle_id, "share_failed", err)
+            _finish(bundle_id, "share_failed", f"{err} — {note}" if note else err)
     except Exception as exc:  # noqa: BLE001 — a thread must record its own failure
         _log.exception("proton bundle %d failed", bundle_id)
         _finish(bundle_id, "failed", str(exc))
@@ -398,11 +518,13 @@ def retry_share(bundle_id: int) -> dict[str, Any]:
     ).fetchone()
     if not row:
         raise ValueError("unknown bundle")
-    if row["status"] not in ("done", "share_failed", "interrupted"):
+    if row["status"] not in ("done", "incomplete", "share_failed", "interrupted"):
         raise ValueError(f"bundle is {row['status']}; share needs a finished upload")
     url, err = create_share_link(row["remote_path"], row["expiry"] or "none")
     if url:
-        _finish(bundle_id, "done", share_url=url)
+        final = "incomplete" if (row["error"] or "").find("INCOMPLETE") >= 0 else "done"
+        _finish(bundle_id, final, row["error"] if final == "incomplete" else None,
+                share_url=url)
         return {"ok": True, "share_url": url}
     _finish(bundle_id, "share_failed", err)
     return {"ok": False, "error": err}

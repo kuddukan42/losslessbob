@@ -2974,7 +2974,6 @@
   "sharing": {
     "proton": {
       "title": "Paquete Proton Drive",
-      "intro": "Pega los números LB. Sus carpetas de colecciones se suben, sin modificar, a una carpeta de Proton Drive a través de la ventana de subida de protondrive_uploader; a continuación, se crea un enlace para compartir toda la carpeta.",
       "notFound": "No se ha encontrado «protondrive_uploader» en {{dir}}.",
       "pasteLabel": "Números LB",
       "nameLabel": "Nombre de la carpeta en la unidad",
@@ -3014,7 +3013,9 @@
         "failed": "Fallido",
         "cancelled": "Cancelado",
         "interrupted": "Interrumpido",
-        "share_failed": "Enlace no válido"
+        "share_failed": "Enlace no válido",
+        "checking": "Comprobación de archivos",
+        "incomplete": "Hecho — incompleto"
       },
       "copyLink": "Copiar enlace",
       "makeLink": "Crear enlace",
@@ -3025,7 +3026,8 @@
       "unmatched_other": "Líneas {{count}} sin número LB (no subidas)",
       "log": "Registro:",
       "copy": "Copiar",
-      "logCopied": "Ruta de registro copiada"
+      "logCopied": "Ruta de registro copiada",
+      "intro": "Pegar números de LB. Primero se lee cada archivo; si hay una carpeta con un archivo ilegible, se sube sin él, renombrándose como «… - INCOMPLETO - VER REGISTRO» con una nota en la que se indica lo que falta. Las carpetas se suben, sin modificar, a una carpeta de Proton Drive a través de la ventana de subida de protondrive_uploader; a continuación, se crea un enlace compartido para toda la carpeta."
     }
   }
 }

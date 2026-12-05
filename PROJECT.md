@@ -1816,7 +1816,7 @@ the collection folders go straight to `pdupload-gui.sh upload <remote> <foldersâ
 | lb_count | INTEGER | Count of the above |
 | expiry | TEXT | Share-link expiry: `none`, `24h`, `7d`, `30d` |
 | share_requested | INTEGER | 1 = make a link after the upload |
-| status | TEXT | `uploading`, `sharing`, `done`, `failed`, `cancelled`, `share_failed`, `interrupted` (backend restarted mid-run) |
+| status | TEXT | `checking` (read-through of every file), `uploading`, `sharing`, `done`, `incomplete` (done, but unreadable files were skipped and their folders uploaded as `<folder> - INCOMPLETE - SEE LOG` with an `INCOMPLETE - SEE LOG.txt` from `data/proton_bundles/<id>/`), `failed`, `cancelled`, `share_failed`, `interrupted` (backend restarted mid-run) |
 | share_url | TEXT | Public link; its `#fragment` is the decryption key â€” never logged |
 | error | TEXT | First error line from the uploader log (e.g. `EIO: i/o error, read`) |
 | log_path | TEXT | Uploader's kept `logs/gui-*.log` for a failed/cancelled run (added by `ensure_columns()`) |
