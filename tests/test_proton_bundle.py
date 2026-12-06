@@ -6,6 +6,7 @@ asserts they are byte-for-byte unchanged afterwards.
 """
 import os
 import stat
+import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -201,6 +202,31 @@ exit 1
         assert rows[0]["share_url"] is None
         assert rows[0]["log_path"] == str(logs / "gui-new.log")
         assert rows[0]["error"] == "upload exit 1: EIO: i/o error, read"
+
+
+def test_log_error_reads_cli_error_line():
+    """The CLI's own `error:` line (an unhandled rejection) is what gets recorded."""
+    with tempfile.TemporaryDirectory() as tmp:
+        log = Path(tmp) / "gui-x.log"
+        log.write_text(
+            "2026-12-06T01:10:49Z DEBUG [cli] Disposing events manager\n"
+            "error: Image: unrecognised format (expected JPEG, PNG)\n"
+            ' code: "ERR_IMAGE_UNKNOWN_FORMAT"\n'
+        )
+        assert pb._log_error(str(log)) == "error: Image: unrecognised format (expected JPEG, PNG)"
+
+
+def test_upload_skips_thumbnails(monkeypatch):
+    """Bundle uploads always ask the launcher to skip Drive thumbnails."""
+    seen = {}
+
+    def _run(cmd, **kw):
+        seen["env"] = kw.get("env") or {}
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(pb.subprocess, "run", _run)
+    assert pb._upload("/my-files/x", ["/a"])[0] == 0
+    assert seen["env"].get("PD_SKIP_THUMBNAILS") == "1"
 
 
 def test_ensure_columns_adds_log_path_to_old_table():

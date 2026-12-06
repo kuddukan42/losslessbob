@@ -56,7 +56,9 @@ _SPLIT_RE = re.compile(r"[\s,;]+")
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # The first line worth showing from a failed upload's log: a Node errno error
 # ("EIO: i/o error, read"), or pdupload.sh's own "[pdupload] ERROR: ...".
-_LOG_ERROR_RE = re.compile(r"^\s*(E[A-Z0-9]{2,}: .+|\[pdupload\] ERROR: .+)$", re.MULTILINE)
+_LOG_ERROR_RE = re.compile(
+    r"^\s*(E[A-Z0-9]{2,}: .+|error: .+|\[pdupload\] ERROR: .+)$", re.MULTILINE
+)
 _URL_RE = re.compile(r"https://[A-Za-z0-9.-]+/urls/[A-Za-z0-9_-]+(#[A-Za-z0-9_-]+)?")
 
 
@@ -378,6 +380,9 @@ def _upload(remote: str, locals_: list[str]) -> tuple[int, str | None, str | Non
     logs_before = _gui_logs()
     proc = subprocess.run(
         [str(PDUPLOAD_GUI_SH), "upload", remote, *locals_],
+        # Archive folders need no Drive thumbnails, and an image the CLI's
+        # thumbnailer cannot read aborts the whole run (ERR_IMAGE_UNKNOWN_FORMAT).
+        env={**os.environ, "PD_SKIP_THUMBNAILS": "1"},
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE, text=True, check=False,
     )
