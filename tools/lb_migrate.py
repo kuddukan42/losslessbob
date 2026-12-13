@@ -1,0 +1,347 @@
+#!/usr/bin/env python3
+"""Plan moving the LB collection, its seed overlays and torrents to one drive.
+
+READ-ONLY. This step lists what must move together and what would break; it never
+writes to a collection drive, the app DB or qBittorrent. Copy, verify and switch
+steps follow once the plan is clean.
+
+Usage:
+  .venv/bin/python3 tools/lb_migrate.py plan --dest /mnt/NEWDRIVE
+      [--source /mnt/DYLAN1 ...] [--no-qbt]
+
+Only these move; everything else on the old drives stays where it is:
+  * every folder in ``my_collection``
+  * the TUIT/WTRF seed overlays recorded for those LB numbers, and any other
+    overlay that shares hardlinked files with a moved folder
+  * the qBittorrent torrents whose content is one of those folders
+
+Overlays hardlink collection files, so each source drive must be copied in one
+hardlink-preserving pass or the shared audio would be stored twice.
+
+Output: a summary on stdout, and in data/exports/lb_migrate/ ``plan.json``,
+``problems.csv`` and ``torrents.csv`` (every torrent's old and new save path).
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import shutil
+import sqlite3
+import stat
+import sys
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+
+DB = REPO / "data" / "losslessbob.db"
+OUT = REPO / "data" / "exports" / "lb_migrate"
+SOURCES = ("/mnt/DYLAN1", "/mnt/DYLAN2", "/mnt/DYLAN3")
+SEEDS_SUFFIX = " Seeds"
+HEADROOM = 0.05          # share of the new drive to leave free
+
+# Columns holding live locations the switch must rewrite. History tables
+# (integrity_events, rename_history) keep the paths that were true at the time.
+PATH_COLUMNS = (
+    ("my_collection", "disk_path"), ("collection_mounts", "root_path"),
+    ("torrents", "source_folder"), ("tuit_downloads", "seed_folder"),
+    ("wtrf_downloads", "seed_folder"), ("tuit_uploads", "source_folder"),
+    ("wtrf_reposts", "old_folder"), ("folder_lb_link", "folder_path"),
+    ("pipeline_file_hash", "folder_path"), ("pipeline_folder_state", "folder_path"),
+)
+
+
+@dataclass
+class Scan:
+    """What a walk of the units found."""
+
+    files: int = 0
+    bytes_unique: int = 0             # each inode once: the real space needed
+    bytes_linked: int = 0             # space the hardlinks save
+    outside_links: list[str] = field(default_factory=list)
+    unreadable: list[str] = field(default_factory=list)
+    special: list[str] = field(default_factory=list)
+    by_top: Counter = field(default_factory=Counter)
+    collisions: list[tuple[str, str, str]] = field(default_factory=list)
+
+
+def split_mount(path: str, sources: list[str]) -> tuple[str, str] | None:
+    """Return ``(source, relative path)`` when *path* is on a source drive."""
+    for s in sources:
+        if path.startswith(s + "/"):
+            return s, path[len(s) + 1:].rstrip("/")
+    return None
+
+
+def map_path(path: str, sources: list[str], dest: str) -> str | None:
+    """Translate an old path to the new drive, or None when it does not move."""
+    hit = split_mount(path, sources)
+    return f"{dest}/{hit[1]}" if hit else None
+
+
+def db_paths(conn: sqlite3.Connection) -> dict[str, list[str]]:
+    """Return ``{"table.column": [paths]}`` for every live path column."""
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    return {f"{t}.{c}": [r[0] for r in conn.execute(
+        f'SELECT DISTINCT "{c}" FROM "{t}" WHERE "{c}" LIKE \'/%\'')]
+        for t, c in PATH_COLUMNS if t in tables}
+
+
+def qbt_torrents() -> list[dict]:
+    """List qBittorrent's torrents (one read-only API call)."""
+    from backend import qbittorrent as q
+    from backend.tracker_seed import _qbt_connection
+
+    cfg = _qbt_connection()
+    base = q._base_url(cfg["host"], cfg["port"])
+    session = q._make_session(base, cfg["api_key"])
+    if not cfg["api_key"]:
+        if err := q._login(session, base, cfg["username"], cfg["password"]):
+            raise RuntimeError(err["error"])
+    r = session.get(base + "/api/v2/torrents/info", timeout=60)
+    r.raise_for_status()
+    return r.json()
+
+
+def in_units(path: str, units: set[str]) -> bool:
+    """True when *path* is a moved folder or sits inside one."""
+    path = path.rstrip("/")
+    return path in units or any(str(p) in units for p in PurePosixPath(path).parents)
+
+
+def pick_units(conn: sqlite3.Connection, sources: list[str],
+               ) -> tuple[set[str], list[tuple[str, str, str]]]:
+    """Choose the folders to move: collection folders and their recorded overlays.
+
+    Args:
+        conn: Open (read-only) connection to the app DB.
+        sources: Source drive roots.
+
+    Returns:
+        ``(folders, problems)``; a folder nested in another is folded into it.
+    """
+    units: set[str] = set()
+    problems: list[tuple[str, str, str]] = []
+    queries = [("collection folder", "SELECT DISTINCT disk_path, lb_number FROM my_collection")]
+    tables = {t[0] for t in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    queries += [(f"{t} overlay", f"SELECT DISTINCT seed_folder, lb_number FROM {t} WHERE "
+                 "seed_folder LIKE '/%' AND lb_number IN (SELECT lb_number FROM my_collection)")
+                for t in ("tuit_downloads", "wtrf_downloads") if t in tables]
+    for kind, sql in queries:
+        for path, lb in conn.execute(sql).fetchall():
+            hit = split_mount(path or "", sources)
+            if not hit:
+                if kind == "collection folder":
+                    problems.append(("collection folder not on a source drive", path, f"LB-{lb}"))
+                continue
+            path, parts = path.rstrip("/"), hit[1].split("/")
+            is_seed = parts[0].endswith(SEEDS_SUFFIX)
+            if kind != "collection folder" and not is_seed:
+                continue        # seeded straight from a collection folder, or a stale record
+            if len(parts) < 2:
+                problems.append(("refused: would move a whole top-level folder", path, f"LB-{lb}"))
+            elif not os.path.isdir(path):
+                problems.append((f"missing {kind}", path, f"LB-{lb}"))
+            else:
+                units.add(path)
+    return {u for u in units if not any(str(p) in units for p in PurePosixPath(u).parents)}, problems
+
+
+def linked_overlays(sources: list[str], units: set[str],
+                    wanted: set[tuple[int, int]]) -> set[str]:
+    """Find unrecorded overlays that hardlink files of a moved folder.
+
+    Args:
+        sources: Source drive roots.
+        units: Folders already chosen.
+        wanted: ``(device, inode)`` of moved files with links not yet found.
+    """
+    found: set[str] = set()
+    for s in sources if wanted else []:
+        for top in os.scandir(s):
+            if not (top.name.endswith(SEEDS_SUFFIX) and top.is_dir(follow_symlinks=False)):
+                continue
+            for child in os.scandir(top.path):
+                if child.path in units or not child.is_dir(follow_symlinks=False):
+                    continue
+                if any((st.st_dev, st.st_ino) in wanted for d, _, names in os.walk(child.path)
+                       for n in names for st in [os.lstat(os.path.join(d, n))]):
+                    found.add(child.path)
+    return found
+
+
+def walk_units(sources: list[str], units: set[str]) -> tuple[Scan, set[tuple[int, int]]]:
+    """Walk every moved folder, counting space per inode and finding clashes.
+
+    Two drives merging into one tree collide when both hold a file at the same
+    relative path.
+
+    Returns:
+        ``(scan, inodes with hardlinks outside the moved folders)``.
+    """
+    scan = Scan()
+    seen: dict[str, tuple[str, int]] = {}
+    loose: set[tuple[int, int]] = set()
+    for source in sources:
+        inodes: dict[tuple[int, int], list] = {}
+        for root in sorted(u for u in units if u.startswith(source + "/")):
+            top = "/".join(root.split("/")[:len(source.split("/")) + 1])
+            for d, _, names in os.walk(root, onerror=lambda e: scan.unreadable.append(str(e))):
+                for n in names:
+                    full = os.path.join(d, n)
+                    try:
+                        st = os.lstat(full)
+                    except OSError as e:
+                        scan.unreadable.append(str(e))
+                        continue
+                    if not stat.S_ISREG(st.st_mode):
+                        scan.special.append(full)
+                        continue
+                    scan.files += 1
+                    if scan.files % 100_000 == 0:
+                        sys.stderr.write(f"walked {scan.files:,} files\n")
+                    rel = full[len(source) + 1:]
+                    if rel in seen:
+                        same = "same size" if seen[rel][1] == st.st_size else "DIFFERENT size"
+                        scan.collisions.append((rel, f"{seen[rel][0]} + {source}", same))
+                    seen[rel] = (source, st.st_size)
+                    key = (st.st_dev, st.st_ino)
+                    if key in inodes:
+                        inodes[key][0] += 1
+                        scan.bytes_linked += st.st_size
+                    else:
+                        scan.bytes_unique += st.st_size
+                        scan.by_top[top] += st.st_size
+                        if st.st_nlink > 1:
+                            inodes[key] = [1, st.st_nlink, full]
+        for key, (n, links, full) in inodes.items():
+            if n < links:
+                scan.outside_links.append(full)
+                loose.add(key)
+    return scan, loose
+
+
+def tib(n: float) -> str:
+    """Format bytes as TiB."""
+    return f"{n / 2**40:.2f} TiB"
+
+
+def plan(args: argparse.Namespace) -> int:
+    """Build and print the plan; returns 1 when something blocks the move."""
+    say = sys.stdout.write
+    sources = [str(PurePosixPath(s)) for s in (args.source or SOURCES)]
+    dest = str(PurePosixPath(args.dest))
+    conn = sqlite3.connect(f"{args.db.resolve().as_uri()}?mode=ro", uri=True)
+    paths = db_paths(conn)
+    if gone := [s for s in sources if not os.path.ismount(s)]:
+        say(f"BLOCKED: not mounted: {', '.join(gone)}\n")
+        return 1
+    units, problems = pick_units(conn, sources)
+    scan, loose = walk_units(sources, units)
+    if extra := linked_overlays(sources, units, loose):
+        units |= extra
+        scan, _ = walk_units(sources, units)
+    parents = {str(p) for u in units for p in PurePosixPath(u).parents}
+
+    torrents: list[dict] = []
+    if not args.no_qbt:
+        torrents = qbt_torrents()
+    rows, staying, unseen = [], 0, 0
+    for t in torrents:
+        content = (t.get("content_path") or t.get("save_path") or "").rstrip("/")
+        if not split_mount(content, sources):
+            continue
+        if not in_units(content, units):
+            # A torrent of several shows would be torn in two by the move.
+            if content in parents and len(split_mount(content, sources)[1].split("/")) > 1:
+                problems.append(("torrent only partly moved", content, t["hash"]))
+            else:
+                staying += 1
+            continue
+        there = os.path.lexists(content)
+        if not there:
+            unseen += 1
+            problems.append(("torrent content missing", content, t["hash"]))
+        rows.append({"hash": t["hash"], "name": t["name"], "state": t["state"],
+                     "progress": t["progress"], "old_save_path": t["save_path"],
+                     "new_save_path": map_path(t["save_path"].rstrip("/"), sources, dest),
+                     "content_on_disk": there})
+
+    problems += [("name clash", c[0], f"{c[1]}, {c[2]}") for c in scan.collisions]
+    problems += [("hardlink outside moved folders", p, "") for p in scan.outside_links]
+    problems += [("unreadable", p, "") for p in scan.unreadable]
+    problems += [("not a regular file", p, "") for p in scan.special]
+
+    n_seed = sum(split_mount(u, sources)[1].split("/")[0].endswith(SEEDS_SUFFIX) for u in units)
+    say(f"Moving {len(units) - n_seed:,} collection folders and {n_seed:,} seed overlays"
+        f" ({len(extra)} unrecorded, found by hardlink)\n")
+    for root, n in sorted(scan.by_top.items()):
+        say(f"  {tib(n):>10}  from {root}\n")
+    say(f"\nFiles                {scan.files:,}\nSpace needed         {tib(scan.bytes_unique)}\n"
+        f"Saved by hardlinks   {tib(scan.bytes_linked)}\n")
+    blocked = False
+    if os.path.ismount(dest):
+        usage = shutil.disk_usage(dest)
+        fits = scan.bytes_unique <= usage.free - usage.total * HEADROOM
+        say(f"Free on {dest}  {tib(usage.free)}  {'fits' if fits else 'TOO SMALL'}\n")
+        blocked |= not fits
+    else:
+        say(f"{dest} is not mounted: space not checked\n")
+    if args.no_qbt:
+        say("\nqBittorrent not checked\n")
+    else:
+        say(f"\nTorrents moving          {len(rows)}\n  content missing now    {unseen}\n"
+            f"Torrents staying put     {staying}\n")
+    say("\nDatabase paths to rewrite\n")
+    for col, ps in paths.items():
+        say(f"  {sum(in_units(p, units) for p in ps):>7}  {col}\n")
+    say("\nProblems\n")
+    for kind, n in Counter(p[0] for p in problems).most_common():
+        say(f"  {n:>7}  {kind}\n")
+    if not problems:
+        say("  none\n")
+    differ = sum(c[2].startswith("DIFF") for c in scan.collisions)
+    blocked |= bool(scan.collisions or scan.unreadable or scan.outside_links)
+    blocked |= any(p[0].startswith(
+        ("refused", "torrent only", "missing collection", "collection folder not")) for p in problems)
+    if differ:
+        say(f"  {differ} clashing files differ in size and need your decision\n")
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "plan.json").write_text(json.dumps({
+        "dest": dest, "units": sorted(units), "files": scan.files,
+        "bytes": scan.bytes_unique, "by_top": scan.by_top, "qbt_checked": not args.no_qbt, "blocked": blocked}, indent=2))
+    with (args.out / "problems.csv").open("w", newline="", encoding="utf-8",
+                                          errors="surrogateescape") as fh:
+        csv.writer(fh).writerows([("problem", "path", "detail"), *problems])
+    with (args.out / "torrents.csv").open("w", newline="", encoding="utf-8",
+                                          errors="surrogateescape") as fh:
+        w = csv.DictWriter(fh, ["hash", "name", "state", "progress", "old_save_path",
+                                "new_save_path", "content_on_disk"])
+        w.writeheader()
+        w.writerows(rows)
+    say(f"\n{'NOT READY: resolve the problems above' if blocked else 'READY'}"
+        f"  ({args.out})\n")
+    return int(blocked)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point."""
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan", help="read-only inventory and problem report")
+    p.add_argument("--dest", required=True)
+    p.add_argument("--source", action="append")
+    p.add_argument("--no-qbt", action="store_true")
+    p.add_argument("--db", type=Path, default=DB)
+    p.add_argument("--out", type=Path, default=OUT)
+    return plan(ap.parse_args(argv))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

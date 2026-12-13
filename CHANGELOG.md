@@ -1,3 +1,9 @@
+[2026-12-13] — Non-LB folder quality comparison, unique-tape search, LB move planner; 28 missing collection folders fixed (TODO-377)
+Added: tools/compare_folder_quality.py: grades a folder of non-LB recordings with the concert ranker, parses dates out of mixed folder-name formats, and compares each with LB's best score for that date (BETTER/MAYBE/SIMILAR/WORSE/NO_LB/IN_LB/...); resumable, report in data/exports/quality_compare/
+Added: tools/tape_identity.py, tools/find_unique_tapes.py: compare band envelopes of two recordings after alignment, and list only recordings that differ from every LB copy of the date; deliberately strict, so it misses many real differences; report in data/exports/unique_tapes/
+Added: tools/lb_migrate.py: read-only plan step for moving the LB collection, seed overlays and torrents to one drive (TODO-378); copy/verify/switch not written yet, plan not yet run on the real drives
+Added: tests/test_compare_folder_quality.py, tests/test_find_unique_tapes.py, tests/test_lb_migrate.py: 51 tests
+Live: my_collection paths corrected for 28 rows (21 moved folders, 7 copied back from chkdsk found.* folders under Windows-safe names), LB-16004 track 16 restored; 16,646 rows, 0 missing. Backup data/backups/pre_fix_missing28_20261213_133123.db, log data/logs/fix_missing28.log
 [2026-12-05] — Proton Drive bundle: paste LB numbers, upload them as one Drive folder, get a share link
 Added: backend/proton_bundle.py, backend/routes/proton.py: parse a pasted LB list, resolve to my_collection folders (non-public LBs skipped unless opted in), hand them unmodified to protondrive_uploader's pdupload-gui.sh (one queued upload window) into /my-files/LosslessBob/<name>, then pdupload.sh share --apply for one link to the folder; 5 /api/proton/* routes; nothing is staged or written near the collection
 Added: backend/db/schema.py: proton_bundles USER table (history + share link); rows left running by a dead backend are marked interrupted at startup

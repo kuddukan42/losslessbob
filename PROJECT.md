@@ -289,6 +289,9 @@ losslessbob/
 │   ├── test_tuit_olof_spine.py # tools/tuit_olof_spine.py (TODO-338)
 │   ├── test_venue_xref.py    # backend/venue_xref.py: date/name links, no transitive merge, tuit_longer_venue (TODO-338)
 │   ├── test_rarity_census.py # tools/tapematch/rarity_census.py (TODO-335)
+│   ├── test_compare_folder_quality.py # tools/compare_folder_quality.py: date parsing, recording discovery, verdicts
+│   ├── test_find_unique_tapes.py # tools/find_unique_tapes.py + tape_identity.py
+│   ├── test_lb_migrate.py    # tools/lb_migrate.py plan step (TODO-378)
 │   └── test_batch_verify.py  # tools/batch_verify.py helper functions
 ├── losslessbob_backend.spec  # PyInstaller onefile spec: backend-only; bundled inside Electron AppImage
 ├── tools/
@@ -337,6 +340,10 @@ losslessbob/
 │   ├── fit_aud_quality_model.py # CLI: fit the AUD quality regression model used by concert_ranker
 │   ├── refit_aud_model.py    # CLI: refit/recalibrate the AUD quality model against new labels
 │   ├── gui_next_locale_parity.py # CLI: check gui_next locales/*.json for missing/extra keys vs en.json
+│   ├── compare_folder_quality.py # CLI: grade a folder of non-LB recordings and compare with LB's best score per date (--list, --sample N, --workers, --margin); resumable; → data/exports/quality_compare/
+│   ├── tape_identity.py      # Shared: decode/features/compare — do two recordings come from the same tape? (aligned band-envelope correlation)
+│   ├── find_unique_tapes.py  # CLI: recordings that differ from every LB copy of their date, strict cutoffs; resumable; → data/exports/unique_tapes/
+│   ├── lb_migrate.py         # CLI: plan (read-only) the move of my_collection folders + seed overlays + torrents to one drive; → data/exports/lb_migrate/ (TODO-378)
 │   ├── ledger_dedup.py       # CLI: de-duplicate BUG/TODO ledger entries (tools/ledger.py helper)
 │   ├── wiki_staleness.py     # CLI: flag docs/wiki/ pages whose `> Sources:` paths have commits newer than their Status date; feeds the [wiki] session-briefing line + /wiki-update page picking
 │   ├── taper_aliases.py      # CLI: list/add/remove known-taper alias overrides (user_taper_aliases, TODO-241); --recompute reruns attribution

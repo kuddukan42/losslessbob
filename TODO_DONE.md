@@ -2,6 +2,44 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-377: Locate 28 collection folders missing at their recorded paths; update my_collection.disk_path
+Priority: Medium
+Status: Done
+Added: 2026-12-07
+Closed: 2026-12-13
+Description: A collection size walk on 2026-12-07 found 28 my_collection rows whose disk_path is not a directory (probably moved/refiled since recorded). Action: locate each folder on DYLAN1/2/3 and update my_collection.disk_path (live DB write: backup first). Clustered cases: 7 nested under the 1988-06-09 Sacramento (LB-00546) folder, 5 under 'Double LBs', 3 under 'PRIVATE LB/*NOTORRENT', 2 in the LB HOPPER Crystal Cat box, 3 in DYLAN3 multi-LB folders.
+
+Missing (LB | recorded disk_path):
+- LB-209 | /mnt/DYLAN1/Concerts/1988/1988-06-09 Sacramento, CA (LB-00546)/1988-09-10 Stanhope, NJ (LB-00209)
+- LB-238 | /mnt/DYLAN1/Concerts/1988/1988-06-09 Sacramento, CA (LB-00546)/1988-09-24 Gainesville (LB-00238)
+- LB-267 | /mnt/DYLAN1/Concerts/1988/1988-06-09 Sacramento, CA (LB-00546)/1988-09-23 Miami (LB-00267)
+- LB-293 | /mnt/DYLAN1/Concerts/1988/1988-06-09 Sacramento, CA (LB-00546)/1988-09-19 Charlottesville (LB-00293)
+- LB-309 | /mnt/DYLAN1/Double LBs/1980-05-20 columbus.shnf (mix of 2 tapes) LB-309 and LB-3230 (Track 208)
+- LB-598 | /mnt/DYLAN1/Concerts/1987/1987-09-30 Olympiahalle, Munich, West Germany (LB-00792)/bd1987-10-05 LB-598_Locarno-CB
+- LB-941 | /mnt/DYLAN1/Double LBs/2001-03-09-14 Nippon Twice II LB-00941-&-LB-03836-v
+- LB-1214 | /mnt/DYLAN1/Double LBs/2003-07-27-Wissen Costa Mesa LB-1214-LB-1410-v
+- LB-1410 | /mnt/DYLAN1/Double LBs/2003-07-27-Wissen Costa Mesa LB-1214-LB-1410-v
+- LB-4650 | /mnt/DYLAN2/Concerts/1985/1985-06-17 Chicago?, "Rockline Phone-In" (LB-04650)
+- LB-5329 | /mnt/DYLAN2/PRIVATE LB/1988 NOTORRENT/Mansfield 2-7-1988 -JF LB 5329 NO TORRENT
+- LB-5647 | /mnt/DYLAN2/PRIVATE LB/1988 NOTORRENT/Portland 3-7-1988-JF LB 5647 NO TORRENT
+- LB-6972 | /mnt/DYLAN2/Concerts/1986/1986-06-06 INGLEWOOD,CA:FORUM, AMNESTY INTERNATIONAL CONSPIRACY OF HOPE (LB-06972)
+- LB-7323 | /mnt/DYLAN2/Concerts/1985/1985-09-21 "Farm Aid" Champaign, Illinois (LB-07323)
+- LB-8547 | /mnt/DYLAN1/Double LBs/1980-11-22 San Francisco LB-8547
+- LB-9575 | /mnt/DYLAN2/Concerts/1986/1986-07-29 Portland, OR, Venue: Civic Auditorium (LB-09575)
+- LB-10994 | /mnt/DYLAN2/PRIVATE LB/1991 NOTORRENT/Nashua-6-7-1991-BW-CD No Torrent LB 10994
+- LB-12662 | /mnt/DYLAN2/Concerts/2017/2017-04-26 Hannover, Germany* (LB-12662)
+- LB-12680 | /mnt/DYLAN1/Concerts/1994/1994-05-20 The Great Music Experience", Todaiji Temple, Nara (LB-12680)
+- LB-14081 | /mnt/DYLAN2/Concerts/2019/2019-04-05 Germany, Town: Magdeburg (LB-14081)
+- LB-15006 | /mnt/DYLAN1/Concerts/1988/1988-06-09 Sacramento, CA (LB-00546)/1988-10-14 Upper Darby, PA (LB-15006)
+- LB-15011 | /mnt/DYLAN1/Concerts/1988/1988-06-09 Sacramento, CA (LB-00546)/1988-10-13 Upper Darby, PA (LB-15011)
+- LB-15031 | /mnt/DYLAN1/Concerts/1988/1988-06-09 Sacramento, CA (LB-00546)/1988-08-23 Calgary, AB (LB-15031)
+- LB-15671 | /mnt/DYLAN1/LB HOPPER/Bob Dylan, USA Box Volume 2, 2022 (Bootleg CD, Crystal Cat, CC 1139-1144)-LB-15670-15671-15672/Set 2 - 2022-05-31 Portland-LB-15671
+- LB-15672 | /mnt/DYLAN1/LB HOPPER/Bob Dylan, USA Box Volume 2, 2022 (Bootleg CD, Crystal Cat, CC 1139-1144)-LB-15670-15671-15672/Set 3 - 2022-06-11 Oakland-LB-15672
+- LB-16405 | /mnt/DYLAN3/Concerts/2025/2025-05-13 Phoenix, AZ (LB-16404+LB-16405+LB-16406)
+- LB-16406 | /mnt/DYLAN3/Concerts/2025/2025-05-13 Phoenix, AZ (LB-16404+LB-16405+LB-16406)
+- LB-16662 | /mnt/DYLAN3/Concerts/2021/2021-xx-xx gotta serve somebody ionic (LB-16635+LB-16662)
+All 28 rows resolve again; 16,646 collection rows, 0 missing. 21 folders had been moved: disk_path/folder_name corrected, no files touched (LB-1410 matched by folder name only, no checksums on file; eight SHN sets matched by checksum list, not audio). 7 had been displaced into chkdsk found.* folders because of characters Windows does not allow: copied back under safe names and hash-verified (LB-4650, 6972, 7323, 9575, 12662, 14081 on DYLAN2; LB-12680 on DYLAN1). Also restored track 16 of LB-16004. found.* originals left in place. Backup data/backups/pre_fix_missing28_20261213_133123.db; log data/logs/fix_missing28.log; rename_history rows carry the TODO-377 note.
+
 TODO-374: Show Dossier T3 anchors still null: D-06 venue enrichment (venue.district), D-12 catalog freshness
 Priority: Low
 Status: Done

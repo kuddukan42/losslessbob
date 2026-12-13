@@ -1,0 +1,98 @@
+"""Tests for tools/lb_migrate.py: nothing outside tmp_path is touched."""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from tools import lb_migrate as m
+
+
+@pytest.fixture
+def drives(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path, Path]:
+    d1, d2 = tmp_path / "D1", tmp_path / "D2"
+    show = d1 / "Concerts/1997/show (LB-00001)"
+    seed = d1 / "TUIT Seeds/show"
+    other = d2 / "Concerts/1998/other (LB-00002)"
+    for d in (show, seed, other, d1 / "Movies", d1 / "Concerts/1997/not in db"):
+        d.mkdir(parents=True)
+    (show / "1.flac").write_bytes(b"a" * 1000)
+    os.link(show / "1.flac", seed / "1.flac")
+    (other / "1.flac").write_bytes(b"b" * 500)
+    (d1 / "Movies/x.mkv").write_bytes(b"c" * 9999)
+    (d1 / "Concerts/1997/not in db/1.flac").write_bytes(b"d" * 7777)
+    db = tmp_path / "t.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE my_collection (disk_path TEXT, lb_number INT)")
+    c.execute("CREATE TABLE tuit_downloads (seed_folder TEXT, lb_number INT)")
+    c.executemany("INSERT INTO my_collection VALUES (?, ?)", [(str(show), 1), (str(other), 2)])
+    c.execute("INSERT INTO tuit_downloads VALUES (?, 1)", (str(seed),))
+    c.commit()
+    monkeypatch.setattr(m.os.path, "ismount", lambda p: str(p) in (str(d1), str(d2)))
+    monkeypatch.setattr(m, "qbt_torrents", lambda: [
+        {"hash": "h1", "name": "show", "state": "stalledUP", "progress": 1,
+         "save_path": str(d1 / "TUIT Seeds"), "content_path": str(seed)},
+        {"hash": "h2", "name": "film", "state": "stalledUP", "progress": 1,
+         "save_path": str(d1 / "Movies"), "content_path": str(d1 / "Movies/x.mkv")}])
+    return d1, d2, db
+
+
+def _plan(drives: tuple[Path, Path, Path], out: Path) -> tuple[int, dict, str]:
+    d1, d2, db = drives
+    rc = m.main(["plan", "--dest", "/mnt/NEW", "--source", str(d1), "--source", str(d2),
+                 "--db", str(db), "--out", str(out)])
+    return rc, json.loads((out / "plan.json").read_text()), (out / "torrents.csv").read_text()
+
+
+def test_plan_counts_hardlinks_once_and_maps_torrents(drives, tmp_path: Path) -> None:
+    rc, p, torrents = _plan(drives, tmp_path / "out")
+    assert rc == 0 and p["bytes"] == 1500 and p["files"] == 3
+    assert not any("not in db" in u or "Movies" in u for u in p["units"])
+    assert "/mnt/NEW/TUIT Seeds" in torrents and "film" not in torrents
+
+
+def test_unrecorded_overlay_is_found_by_hardlink(drives, tmp_path: Path) -> None:
+    d1 = drives[0]
+    extra = d1 / "WTRF Seeds/unrecorded"
+    extra.mkdir(parents=True)
+    os.link(d1 / "Concerts/1997/show (LB-00001)/1.flac", extra / "1.flac")
+    (d1 / "WTRF Seeds/unrelated").mkdir()
+    (d1 / "WTRF Seeds/unrelated/1.flac").write_bytes(b"q")
+    rc, p, _ = _plan(drives, tmp_path / "out")
+    assert rc == 0 and str(extra) in p["units"] and len(p["units"]) == 4
+
+
+def test_collection_row_naming_a_top_level_folder_is_refused(drives, tmp_path: Path) -> None:
+    c = sqlite3.connect(drives[2])
+    c.execute("INSERT INTO my_collection VALUES (?, 3)", (str(drives[0] / "Concerts"),))
+    c.commit()
+    rc, p, _ = _plan(drives, tmp_path / "out")
+    assert rc == 1 and str(drives[0] / "Concerts") not in p["units"]
+
+
+def test_plan_blocks_on_clash_between_drives(drives, tmp_path: Path) -> None:
+    twin = drives[1] / "Concerts/1997/show (LB-00001)"
+    twin.mkdir(parents=True)
+    (twin / "1.flac").write_bytes(b"z" * 10)
+    c = sqlite3.connect(drives[2])
+    c.execute("INSERT INTO my_collection VALUES (?, 1)", (str(twin),))
+    c.commit()
+    rc, p, _ = _plan(drives, tmp_path / "out")
+    assert rc == 1 and p["blocked"]
+    assert "DIFFERENT size" in (tmp_path / "out/problems.csv").read_text()
+
+
+def test_plan_blocks_on_link_left_behind(drives, tmp_path: Path) -> None:
+    d1 = drives[0]
+    os.link(d1 / "Concerts/1997/show (LB-00001)/1.flac", d1 / "Movies/1.flac")
+    assert _plan(drives, tmp_path / "out")[0] == 1
+
+
+def test_missing_collection_folder_blocks(drives, tmp_path: Path) -> None:
+    c = sqlite3.connect(drives[2])
+    c.execute("INSERT INTO my_collection VALUES (?, 4)", (str(drives[0] / "Concerts/gone"),))
+    c.commit()
+    assert _plan(drives, tmp_path / "out")[0] == 1
