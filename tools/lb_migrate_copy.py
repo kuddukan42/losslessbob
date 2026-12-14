@@ -372,8 +372,13 @@ class Copier:
         except OSError:
             return False
 
-    def link(self, row: sqlite3.Row) -> None:
-        """Make a name a hardlink of its target on the new drive."""
+    def link(self, row: sqlite3.Row, mtime: int | None = None) -> None:
+        """Make a name a hardlink of its target on the new drive.
+
+        Args:
+            row: The name to link.
+            mtime: Of the original, when it was a separate file compared just now.
+        """
         target = os.path.join(self.dest, row["target"])
         if not os.path.exists(target):
             self.state.update(row["rel"], status="error", verified=0,
@@ -386,7 +391,7 @@ class Copier:
                 os.link(target, path)
             except OSError as e:
                 raise DestError(f"cannot link on the new drive: {e}") from e
-        self.state.update(row["rel"], status="linked", error=None, verified=0)
+        self.state.update(row["rel"], status="linked", error=None, verified=0, mtime=mtime)
         self.pending_files += 1
         self.commit()
 
@@ -396,18 +401,29 @@ class Copier:
                                       (row["target"],)).fetchone()
         if hit:
             try:
+                mtime = os.stat(row["src"]).st_mtime_ns
                 if hash_file(row["src"], tick) == hit["hash"]:
-                    self.link(row)
+                    self.link(row, mtime)
                     return
             except OSError as e:
                 self._source_failed(row, e)
                 return
         self.copy(row, lambda n: None)
 
+    def _dupe_current(self, row: sqlite3.Row) -> bool:
+        """True when a duplicate is linked and its original is still the one compared."""
+        if row["status"] != "linked" or not self.same_inode(row):
+            return False
+        try:
+            src = os.stat(row["src"])
+        except OSError:
+            return True
+        return (src.st_size, src.st_mtime_ns) == (row["size"], row["mtime"])
+
     def _dupes_to_do(self) -> list[sqlite3.Row]:
         """Overlay duplicates that are neither linked to their target nor copied."""
-        return [r for r in self.state.rows("relink") if not (
-            self.copy_current(r) or (r["status"] == "linked" and self.same_inode(r)))]
+        return [r for r in self.state.rows("relink")
+                if not (self.copy_current(r) or self._dupe_current(r))]
 
     def run(self) -> None:
         """Do everything still to do, in order: copies, duplicates, links."""
@@ -512,7 +528,7 @@ def copy_all(entries: list[Entry], folders: list[str], dest: str, sources: list[
         say("Run the same command to try the failed files again.\n")
     if left:
         say(f"{left:,} files from an earlier plan are no longer part of it; they stay on {dest}\n")
-    say("Next: run verify, then check.\n" if not counts["error"] else "")
+    say("Next: run verify, check, then switch.\n" if not counts["error"] else "")
     return int(bool(counts["error"]))
 
 

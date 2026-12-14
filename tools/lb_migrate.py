@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Plan moving the LB collection, its seed overlays and torrents to one drive.
+"""Move the LB collection, its seed overlays and torrents to one drive.
 
 ``plan`` is read-only: it lists what must move together and what would break.
 ``copy`` plans again and, with --apply, copies to the new drive; ``verify`` reads
 the copy back; ``check`` finds audio that was already damaged on the old drives
-(all in tools/lb_migrate_copy.py). No step writes to or deletes
-from the old drives, the app DB or qBittorrent. The switch step is not written.
+(all in tools/lb_migrate_copy.py). ``switch`` points the app DB and qBittorrent at
+the verified copy, ``confirm`` asks the running qBittorrent whether it worked, and
+``rollback`` undoes the switch (tools/lb_migrate_switch.py). No step writes to or
+deletes from the old drives.
 
 Usage:
   .venv/bin/python3 tools/lb_migrate.py plan --dest /mnt/NEWDRIVE
@@ -13,6 +15,9 @@ Usage:
   .venv/bin/python3 tools/lb_migrate.py copy --dest /mnt/NEWDRIVE [--apply] [--lb 1234 ...]
   .venv/bin/python3 tools/lb_migrate.py verify --dest /mnt/NEWDRIVE [--again]
   .venv/bin/python3 tools/lb_migrate.py check --dest /mnt/NEWDRIVE
+  .venv/bin/python3 tools/lb_migrate.py switch --dest /mnt/NEWDRIVE [--apply] [--lb 1234 ...]
+  .venv/bin/python3 tools/lb_migrate.py confirm --dest /mnt/NEWDRIVE
+  .venv/bin/python3 tools/lb_migrate.py rollback --dest /mnt/NEWDRIVE [--apply]
 
 Only these move; everything else on the old drives stays where it is:
   * every folder in ``my_collection``
@@ -68,6 +73,7 @@ from tools.lb_migrate_copy import (  # noqa: E402
 DB = REPO / "data" / "losslessbob.db"
 OUT = REPO / "data" / "exports" / "lb_migrate"
 SOURCES = ("/mnt/DYLAN1", "/mnt/DYLAN2", "/mnt/DYLAN3")
+QBT_DB = (Path.home() / ".var/app/org.qbittorrent.qBittorrent/data/qBittorrent/torrents.db")
 SEEDS_SUFFIX = " Seeds"
 HEADROOM = 0.05          # share of the new drive to leave free
 RELINK_MIN = 1 << 20     # smaller files (sidecars) stay separate copies: no space to win
@@ -154,13 +160,14 @@ def in_units(path: str, units: set[str]) -> bool:
 
 
 def pick_units(conn: sqlite3.Connection, sources: list[str],
-               lbs: set[int] | None = None) -> tuple[set[str], list[tuple[str, str, str]]]:
+               lbs: set[int] | None = None, dest: str = "") -> tuple[set[str], list[tuple[str, str, str]]]:
     """Choose the folders to move: collection folders and their recorded overlays.
 
     Args:
         conn: Open (read-only) connection to the app DB.
         sources: Source drive roots.
         lbs: Only these LB numbers; None or empty takes them all.
+        dest: New drive root; folders an earlier trial switched there are done.
 
     Returns:
         ``(folders, problems)``; a folder nested in another is folded into it.
@@ -178,7 +185,8 @@ def pick_units(conn: sqlite3.Connection, sources: list[str],
                 continue
             hit = split_mount(path or "", sources)
             if not hit:
-                if kind == "collection folder":
+                if kind == "collection folder" and not (
+                        dest and (path or "").startswith(dest + "/")):
                     problems.append(("collection folder not on a source drive", path, f"LB-{lb}"))
                 continue
             path, parts = path.rstrip("/"), hit[1].split("/")
@@ -374,6 +382,21 @@ def long_names(scan: Scan) -> list[str]:
                           for part in f"{root}/{rel}".split("/"))})
 
 
+def survey(conn: sqlite3.Connection, sources: list[str], dest: str, lbs: set[int],
+           ) -> tuple[set[str], list[tuple[str, str, str]], Scan, set[str]]:
+    """Choose and walk every folder to move.
+
+    Returns:
+        ``(folders, problems, walk, overlays found by hardlink only)``.
+    """
+    units, problems = pick_units(conn, sources, lbs, dest)
+    scan, loose = walk_units(sources, units)
+    if extra := linked_overlays(sources, units, loose):
+        units |= extra
+        scan, _ = walk_units(sources, units)
+    return units, problems, scan, extra
+
+
 def tib(n: float) -> str:
     """Format bytes as TiB."""
     return f"{n / 2**40:.2f} TiB"
@@ -405,15 +428,11 @@ def plan(args: argparse.Namespace) -> int:
                 "Start qBittorrent and run again, or pass --no-qbt to plan without it.\n")
             return 1
     lbs = set(args.lb or ())
-    units, problems = pick_units(conn, sources, lbs)
-    if lbs and not units:
-        say("BLOCKED: none of these LB numbers has a folder to move\n")
+    units, problems, scan, extra = survey(conn, sources, dest, lbs)
+    if not units:
+        say("BLOCKED: no folder left to move\n")
         return 1
     reports = args.out / "trial" if lbs else args.out
-    scan, loose = walk_units(sources, units)
-    if extra := linked_overlays(sources, units, loose):
-        units |= extra
-        scan, _ = walk_units(sources, units)
     parents = {str(p) for u in units for p in PurePosixPath(u).parents}
 
     rows, staying, unseen = [], 0, 0
@@ -557,7 +576,12 @@ def main(argv: list[str] | None = None) -> int:
     for name, text in (("plan", "read-only inventory and problem report"),
                        ("copy", "plan, then copy to the new drive (dry run without --apply)"),
                        ("verify", "read the new drive back and compare it with what was copied"),
-                       ("check", "find damaged audio among the copied files")):
+                       ("check", "find damaged audio among the copied files"),
+                       ("switch", "point the app and qBittorrent at the copy (dry run without"
+                                  " --apply)"),
+                       ("confirm", "after the switch: ask qBittorrent and the app DB"),
+                       ("rollback", "point both back at the old drives (dry run without"
+                                    " --apply)")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--dest", required=True)
         p.add_argument("--out", type=Path, default=OUT)
@@ -566,7 +590,14 @@ def main(argv: list[str] | None = None) -> int:
             continue
         p.add_argument("--source", action="append")
         p.add_argument("--db", type=Path, default=DB)
-        if name == "check":
+        if name in ("switch", "confirm", "rollback"):
+            p.add_argument("--qbt-db", type=Path, default=QBT_DB, help="qBittorrent's torrents.db")
+            p.add_argument("--backups", type=Path, default=REPO / "data" / "backups")
+            if name != "confirm":
+                p.add_argument("--apply", action="store_true", help="make the changes")
+        if name == "switch":
+            p.add_argument("--lb", type=int, action="append", help="trial: only this LB (repeatable)")
+        if name not in ("plan", "copy"):
             continue
         p.add_argument("--lb", type=int, action="append", help="trial: only this LB (repeatable)")
         if name == "plan":
@@ -581,6 +612,9 @@ def main(argv: list[str] | None = None) -> int:
         return verify_all(str(PurePosixPath(args.dest)), args.out, args.again)
     if args.cmd == "check":
         return check(args)
+    if args.cmd in ("switch", "confirm", "rollback"):
+        from tools import lb_migrate_switch  # imports this module
+        return getattr(lb_migrate_switch, args.cmd)(args)
     return plan(args)
 
 

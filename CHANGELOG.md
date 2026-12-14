@@ -1,3 +1,8 @@
+[2026-12-14] — LB move: switch, confirm and rollback steps (TODO-378)
+Added: tools/lb_migrate_switch.py, tools/lb_migrate.py switch / confirm / rollback: after re-walking the old drives and refusing anything new, changed or unverified, points the app DB (paths, year routes, file inventory, private folder) and qBittorrent's torrents.db at the new drive; dry run without --apply, --lb for a trial, needs qBittorrent and the app closed, backs up both databases, journals every change in switch.db for rollback. Not yet applied to the real databases
+Changed: tools/lb_migrate_copy.py: a linked overlay duplicate whose original changed later is compared again
+Changed: tools/lb_migrate.py: LBs a trial already switched no longer block the full plan
+Added: tests/test_lb_migrate_switch.py: 12 tests
 [2026-12-14] — LB move: one-LB trial (TODO-378)
 Added: tools/lb_migrate.py: --lb N on plan and copy limits a run to those LBs and their overlays (reports in lb_migrate/trial/); the full copy later keeps what the trial made
 Changed: tools/lb_migrate_copy.py: the dry run always lists files on the new drive that are not ours, also after an earlier run
