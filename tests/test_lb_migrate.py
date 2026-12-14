@@ -194,34 +194,41 @@ def test_name_too_long_for_linux_blocks() -> None:
     assert len(m.long_names(scan)) == 1
 
 
-@pytest.mark.parametrize(("old", "private", "new"), [
-    ("Concerts/1997/a (LB-1)", False, "LB-Public/1997/a (LB-1)"),
-    ("Concerts/1997/a (LB-1)", True, "LB-Private/a (LB-1)"),
-    ("Concerts/2026/a (LB-1)-NFT", False, "LB-Private/a (LB-1)-NFT"),
-    ("LB-Private/a LB 5 NO TORRENT", False, "LB-Private/a LB 5 NO TORRENT"),
-    ("PRIVATE LB/2018 NOTorrent/a LB-1", False, "LB-Private/a LB-1"),
-    ("LK Collections/1980/Leg 1 DVD 1/bd80-01-21 Denver LB-116", False,
+@pytest.mark.parametrize(("old", "status", "year", "new"), [
+    ("Concerts/1997/a (LB-1)", "public", 1998, "LB-Public/1997/a (LB-1)"),
+    ("Concerts/1997/a (LB-1)", "private", None, "LB-Private/a (LB-1)"),
+    ("Concerts/2026/a (LB-1)-NFT", "public", None, "LB-Public/2026/a (LB-1)-NFT"),
+    ("Concerts/2026/a (LB-1)-NFT", "missing", None, "LB-Private/a (LB-1)-NFT"),
+    ("LB-Private/a 2-7-1988 LB 5 NO TORRENT", "public", 1988,
+     "LB-Public/1988/a 2-7-1988 LB 5 NO TORRENT"),
+    ("PRIVATE LB/2018 x/a LB-1", "missing", 2018, "LB-Private/a LB-1"),
+    ("LK Collections/1980/Leg 1 DVD 1/bd80-01-21 Denver LB-116", "public", 1980,
      "LB-Public/1980/bd80-01-21 Denver LB-116"),
-    ("Double LBs/2003-07-27 x LB-1214-LB-1410-v", False,
+    ("Double LBs/2003-07-27 x LB-1214-LB-1410-v", "public", None,
      "LB-Public/2003/2003-07-27 x LB-1214-LB-1410-v"),
-    ("Double LBs/undated LB-1-LB-2", False, None),
-    ("TUIT Seeds/a-NFT", False, "TUIT Seeds/a-NFT"),
-    ("LB HOPPER/1989-07-20 a", False, "LB HOPPER/1989-07-20 a")])
-def test_new_layout(old, private, new):
-    assert m.new_home(old, private) == new
+    ("Double LBs/undated LB-1-LB-2", "public", None, None),
+    ("TUIT Seeds/a-NFT", "", None, "TUIT Seeds/a-NFT"),
+    ("LB HOPPER/1989-07-20 a", "public", 1989, "LB-Public/1989/1989-07-20 a"),
+    ("LB HOPPER/1989-07-20 a", "private", 1989, "LB-Private/1989-07-20 a")])
+def test_new_layout(old, status, year, new):
+    assert m.new_home(old, status, year) == new
 
 
 def test_homes_use_lb_status_and_refuse_a_shared_place():
     conn = sqlite3.connect(":memory:")
     conn.executescript("CREATE TABLE my_collection (lb_number, disk_path);"
                        "CREATE TABLE lb_master (lb_number, lb_status);"
+                       "CREATE TABLE entries (lb_number, date_str);"
                        "INSERT INTO my_collection VALUES (1, '/o/Concerts/1990/two'),"
                        " (2, '/o/Concerts/1990/two'), (3, '/o/Concerts/1980/s'),"
-                       " (4, '/o/LK Collections/1980/x/s');"
-                       "INSERT INTO lb_master VALUES (1, 'public'), (2, 'private');")
+                       " (4, '/o/LK Collections/1980/x/s'), (5, '/o/LB-Private/now out');"
+                       "INSERT INTO entries VALUES (4, '1/2/80'), (5, '7/2/88');"
+                       "INSERT INTO lb_master VALUES (1, 'public'), (2, 'private'),"
+                       " (5, 'public');")
     units = {r[0] for r in conn.execute("SELECT disk_path FROM my_collection")}
     homes, problems = m.find_homes(conn, units, ["/o"], "/n")
     assert homes["/o/Concerts/1990/two"] == "/n/LB-Private/two"
+    assert homes["/o/LB-Private/now out"] == "/n/LB-Public/1988/now out"
     assert [p[0] for p in problems] == ["refused: two folders want the same new place"]
 
 

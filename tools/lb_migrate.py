@@ -20,10 +20,11 @@ Usage:
   .venv/bin/python3 tools/lb_migrate.py rollback --dest /mnt/NEWDRIVE [--apply]
 
 The new drive gets a tidier layout than the old ones (:func:`new_home`):
-``LB-Public/<year>/`` takes the folders of Concerts, LK Collections and Double LBs;
-``LB-Private/`` takes every private, NFT or no-torrent folder, PRIVATE LB included.
-Seed folders and LB HOPPER keep their place. Folder names never change. A folder that
-holds several LB numbers is one folder: copied once, and all its records follow it.
+what LB lists as public goes to ``LB-Public/<year>/`` and what it lists as private to
+``LB-Private/``, whatever the folder's old place or name says. Where LB has no page, the
+old place and an NFT or no-torrent mark decide. Seed folders keep their place. Folder
+names never change. A folder that holds several LB numbers is one folder: copied once,
+all its records follow it, and one private number makes it private.
 
 Only these move; everything else on the old drives stays where it is:
   * every folder in ``my_collection``
@@ -86,8 +87,7 @@ QBT_DB = (Path.home() / ".var/app/org.qbittorrent.qBittorrent/data/qBittorrent/t
 SEEDS_SUFFIX = " Seeds"
 PUBLIC, PRIVATE = "LB-Public", "LB-Private"      # on the new drive
 PRIVATE_TOPS = ("LB-Private", "PRIVATE LB")      # on the old ones
-BY_YEAR_TOPS = ("LK Collections", "Double LBs")  # refiled below LB-Public/<year>
-# A folder somebody marked as not to be shared, whatever LB's status says now.
+# A folder somebody marked as not to be shared; only asked when LB has no page for it.
 MARKED_PRIVATE = re.compile(r"-NFT\b|\bno[ -]?torrent", re.IGNORECASE)
 HEADROOM = 0.05          # share of the new drive to leave free
 RELINK_MIN = 1 << 20     # smaller files (sidecars) stay separate copies: no space to win
@@ -138,12 +138,13 @@ def split_mount(path: str, sources: list[str]) -> tuple[str, str] | None:
     return None
 
 
-def new_home(rel: str, private: bool) -> str | None:
+def new_home(rel: str, status: str = "", year: int | None = None) -> str | None:
     """Where a folder goes, relative to the new drive.
 
     Args:
         rel: The folder relative to its old drive.
-        private: LB lists it, or a recording inside it, as private.
+        status: ``public`` or ``private`` as LB lists it, else anything.
+        year: Of the recording, used when the folder is not in a year folder yet.
 
     Returns:
         The new place, or None when no year can be told for a folder that needs one.
@@ -152,16 +153,46 @@ def new_home(rel: str, private: bool) -> str | None:
     top, name = parts[0], parts[-1]
     if top.endswith(SEEDS_SUFFIX):
         return rel
-    if private or top in PRIVATE_TOPS or MARKED_PRIVATE.search(name):
+    if status not in ("public", "private"):
+        hidden = top in PRIVATE_TOPS or MARKED_PRIVATE.search(name)
+        status = "private" if hidden else "public"
+    if status == "private":
         return f"{PRIVATE}/{name}"
-    if top == "Concerts":
+    if top == "Concerts" and len(parts) > 2:
         return "/".join([PUBLIC, *parts[1:]])
-    if top in BY_YEAR_TOPS:
-        for text in (name, *parts[1:-1]):
-            if year := re.match(r"(19[4-9]\d|20\d\d)(?!\d)", text):
-                return f"{PUBLIC}/{year[1]}/{name}"
-        return None
-    return rel
+    if year is None:
+        hit = re.match(r"(19[4-9]\d|20\d\d)(?!\d)", name)
+        year = int(hit[1]) if hit else None
+    if year:
+        return f"{PUBLIC}/{year}/{name}"
+    return f"{PUBLIC}/{name}" if top == "Concerts" else None
+
+
+def lb_facts(conn: sqlite3.Connection) -> dict[str, tuple[str, int | None]]:
+    """Status and year of every recorded folder and of the folders around it.
+
+    Returns:
+        ``{folder: (status, year)}``. One private recording makes a folder private; the
+        year is that of the folder's lowest LB number.
+    """
+    from backend.filer import year_from_date_str
+
+    tables = {t[0] for t in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    status = dict(conn.execute("SELECT lb_number, lb_status FROM lb_master")
+                  ) if "lb_master" in tables else {}
+    dates = dict(conn.execute("SELECT lb_number, date_str FROM entries")
+                 ) if "entries" in tables else {}
+    rank = {"private": 2, "public": 1}
+    out: dict[str, tuple[str, int | None]] = {}
+    for lb, path in conn.execute("SELECT lb_number, disk_path FROM my_collection"
+                                 " WHERE disk_path LIKE '/%' ORDER BY lb_number").fetchall():
+        own, year = path.rstrip("/"), year_from_date_str(dates.get(lb) or "")
+        for p in (own, *map(str, PurePosixPath(own).parents)):
+            was, y = out.get(p, ("", None))
+            now = status.get(lb) or ""
+            out[p] = (now if rank.get(now, 0) > rank.get(was, 0) else was,
+                      y or (year if p == own else None))
+    return out
 
 
 def find_homes(conn: sqlite3.Connection, units: set[str], sources: list[str], dest: str,
@@ -171,17 +202,13 @@ def find_homes(conn: sqlite3.Connection, units: set[str], sources: list[str], de
     Returns:
         ``({folder: new path}, problems)``. Two collection folders never share a place.
     """
-    has = conn.execute("SELECT 1 FROM sqlite_master WHERE name='lb_master'").fetchone()
-    private = {p for (path,) in conn.execute(
-        "SELECT disk_path FROM my_collection JOIN lb_master USING (lb_number)"
-        " WHERE lb_status='private' AND disk_path IS NOT NULL")
-        for p in (path.rstrip("/"), *map(str, PurePosixPath(path).parents))} if has else set()
+    facts = lb_facts(conn)
     homes: dict[str, str] = {}
     problems: list[tuple[str, str, str]] = []
     owner: dict[str, str] = {}
     for u in sorted(units):
         rel = split_mount(u, sources)[1]
-        new = new_home(rel, u in private)
+        new = new_home(rel, *facts.get(u, ()))
         if new is None:
             problems.append(("refused: no year to file it under", u, ""))
             new = rel
@@ -502,6 +529,18 @@ def survey(conn: sqlite3.Connection, sources: list[str], dest: str, lbs: set[int
     return units, problems + clashes, scan, extra
 
 
+def private_checked(conn: sqlite3.Connection) -> str:
+    """Day the private LBs were last looked up, or ''."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='lb_master'").fetchone():
+        return ""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(lb_master)")}
+    if "last_status_at" not in cols:
+        return ""
+    day = conn.execute("SELECT MIN(last_status_at) FROM lb_master WHERE lb_status='private'"
+                       ).fetchone()[0]
+    return (day or "")[:10]
+
+
 def tib(n: float) -> str:
     """Format bytes as TiB."""
     return f"{n / 2**40:.2f} TiB"
@@ -591,6 +630,9 @@ def plan(args: argparse.Namespace) -> int:
                     new[len(dest) + 1:].split("/")[0]) for u, new in scan.homes.items())
     for (old, new), n in sorted(tops.items()):
         say(f"  {n:>7,}  {old} -> {new}\n")
+    if checked := private_checked(conn):
+        say(f"LB's private list last checked {checked}; the app's Scraper screen can check it"
+            " again\n")
     say(f"\nFiles                {scan.files:,}\nSaved by hardlinks   {tib(scan.bytes_linked)}\n"
         f"Space needed         {tib(scan.bytes_unique)}  with duplicates copied\n"
         f"                     {tib(needed)}  with duplicates linked\n"
