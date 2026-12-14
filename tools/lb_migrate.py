@@ -63,6 +63,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from tools.lb_migrate_copy import (  # noqa: E402
+    Progress,
     build_entries,
     check_audio,
     copied_bytes,
@@ -137,8 +138,8 @@ def db_paths(conn: sqlite3.Connection) -> dict[str, list[str]]:
         for t, c in PATH_COLUMNS if t in tables}
 
 
-def qbt_torrents() -> list[dict]:
-    """List qBittorrent's torrents (one read-only API call)."""
+def qbt_session() -> tuple[requests.Session, str]:
+    """Log in to the app's qBittorrent; returns the session and its base URL."""
     from backend import qbittorrent as q
     from backend.tracker_seed import _qbt_connection
 
@@ -148,6 +149,12 @@ def qbt_torrents() -> list[dict]:
     if not cfg["api_key"]:
         if err := q._login(session, base, cfg["username"], cfg["password"]):
             raise RuntimeError(err["error"])
+    return session, base
+
+
+def qbt_torrents() -> list[dict]:
+    """List qBittorrent's torrents (one read-only API call)."""
+    session, base = qbt_session()
     r = session.get(base + "/api/v2/torrents/info", timeout=60)
     r.raise_for_status()
     return r.json()
@@ -237,11 +244,13 @@ def walk_units(sources: list[str], units: set[str]) -> tuple[Scan, set[tuple[int
     scan = Scan()
     seen: dict[str, tuple[str, int]] = {}
     loose: set[tuple[int, int]] = set()
+    progress = Progress(0, "walked", "files")
     for source in sources:
         inodes: dict[tuple[int, int], list] = {}
         for root in sorted(u for u in units if u.startswith(source + "/")):
             top = "/".join(root.split("/")[:len(source.split("/")) + 1])
             tree = scan.tree[root] = {}
+            progress.item = root
             for d, _, names in os.walk(root, onerror=lambda e: scan.unreadable.append(str(e))):
                 for n in names:
                     full = os.path.join(d, n)
@@ -254,8 +263,7 @@ def walk_units(sources: list[str], units: set[str]) -> tuple[Scan, set[tuple[int
                         scan.special.append(full)
                         continue
                     scan.files += 1
-                    if scan.files % 100_000 == 0:
-                        sys.stderr.write(f"walked {scan.files:,} files\n")
+                    progress.add(1)
                     rel = full[len(source) + 1:]
                     if rel in seen:
                         same = "same size" if seen[rel][1] == st.st_size else "DIFFERENT size"

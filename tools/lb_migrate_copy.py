@@ -38,6 +38,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 WORK_DIR = ".lb_migrate_tmp"
 CHUNK = 8 << 20
@@ -119,7 +120,7 @@ class State:
     """The progress database. Paths are stored as raw bytes, as the drive has them."""
 
     def __init__(self, path: Path, dest: str) -> None:
-        self.conn = sqlite3.connect(path)
+        self.conn = sqlite3.connect(path, timeout=60)      # the menu may be reading it
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(_SCHEMA)
         known = self.conn.execute("SELECT value FROM meta WHERE key='dest'").fetchone()
@@ -217,19 +218,32 @@ def show(path: bytes | str) -> str:
 
 
 class Progress:
-    """Prints one line a minute: done, speed and time left."""
+    """Prints one line a minute: done, speed and time left.
 
-    def __init__(self, total: int, verb: str) -> None:
-        self.total, self.verb, self.done = total, verb, 0
+    The newest one is ``Progress.current``, which the menu's job runner reads
+    from another thread; ``item`` is what is being worked on.
+    """
+
+    current: ClassVar[Progress | None] = None
+
+    def __init__(self, total: int, verb: str, unit: str = "bytes") -> None:
+        self.total, self.verb, self.unit, self.done = total, verb, unit, 0
+        self.item: bytes | str = ""
         self.start = self.last = time.monotonic()
+        Progress.current = self
 
     def add(self, n: int) -> None:
-        """Count *n* more bytes."""
+        """Count *n* more bytes (or files)."""
         self.done += n
         now = time.monotonic()
         if now - self.last < REPORT_SECONDS:
             return
         self.last = now
+        if self.unit != "bytes":
+            of = f" of {self.total:,}" if self.total else ""
+            sys.stdout.write(f"{self.verb} {self.done:,}{of} {self.unit}\n")
+            sys.stdout.flush()
+            return
         rate = self.done / (now - self.start)
         left = (self.total - self.done) / rate / 3600 if rate else 0
         sys.stdout.write(f"{self.verb} {self.done / 2**40:.2f} of {self.total / 2**40:.2f} TiB  "
@@ -433,13 +447,19 @@ class Copier:
         progress = Progress(sum(r["size"] for r in (*copies, *dupes)), "copied")
         try:
             for r in copies:
+                progress.item = r["src"]
                 self.copy(r, progress.add)
             # Ask again: replacing a collection file just now cut its duplicates loose.
             for r in self._dupes_to_do():
+                progress.item = r["src"]
                 self.relink(r, progress.add)
-            for r in self.state.rows("link"):
+            links = self.state.rows("link")
+            progress = Progress(len(links), "linked", "files")
+            for r in links:
+                progress.item = r["rel"]
                 if not (r["status"] == "linked" and self.same_inode(r)):
                     self.link(r)
+                progress.add(1)
         finally:
             self.commit(force=True)
             part = os.path.join(self.work, b"part")
@@ -558,6 +578,7 @@ def verify_all(dest: str, out: Path, again: bool) -> int:
             bad, since = 0, 0
             try:
                 for r in todo:
+                    progress.item = r["rel"]
                     path = os.path.join(root, r["rel"])
                     try:
                         good = (hash_file(path, progress.add, True) == r["hash"]
@@ -671,6 +692,7 @@ def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
                                 judge_audio, [os.path.join(root, r["rel"]) for r in batch]),
                                 strict=True):
                             state.update(r["rel"], audio=res)
+                            progress.item = r["rel"]
                             progress.add(r["size"])
                             if res.startswith("damaged"):
                                 say(f"DAMAGED {show(r['rel'])}: {res[9:]}\n")

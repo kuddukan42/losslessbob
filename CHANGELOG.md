@@ -1,3 +1,9 @@
+[2026-12-14] — LB move: phone menu with background jobs (TODO-378)
+Added: tools/lb_migrate_menu.py: curses menu for every lb_migrate.py step, sized for a 40-column phone over SSH + tmux (--tmux, --status): next step, live progress (speed, time left, stall warning), stop, logs, problem lists, trial scope, copy + verify + check in a row; the real switch and its undo need a typed word
+Added: tools/lb_migrate_jobs.py: runs the steps detached from the terminal, one job at a time, with a dated log and a state file in data/logs/lb_migrate/; a stop saves progress; switch/rollback --apply cannot be stopped
+Added: tools/lb_migrate_programs.py: close/start qBittorrent and close the app from the menu (not yet used on the live programs)
+Changed: tools/lb_migrate_copy.py, tools/lb_migrate.py: progress also for walking and hardlinking, current file exposed to the job runner, state database waits up to 60 s for a reader
+Added: tests/test_lb_migrate_menu.py: 17 tests
 [2026-12-14] — LB move: switch, confirm and rollback steps (TODO-378)
 Added: tools/lb_migrate_switch.py, tools/lb_migrate.py switch / confirm / rollback: after re-walking the old drives and refusing anything new, changed or unverified, points the app DB (paths, year routes, file inventory, private folder) and qBittorrent's torrents.db at the new drive; dry run without --apply, --lb for a trial, needs qBittorrent and the app closed, backs up both databases, journals every change in switch.db for rollback. Not yet applied to the real databases
 Changed: tools/lb_migrate_copy.py: a linked overlay duplicate whose original changed later is compared again
