@@ -345,7 +345,7 @@ losslessbob/
 │   ├── tape_identity.py      # Shared: decode/features/compare — do two recordings come from the same tape? (aligned band-envelope correlation)
 │   ├── find_unique_tapes.py  # CLI: recordings that differ from every LB copy of their date, strict cutoffs; resumable; → data/exports/unique_tapes/
 │   ├── quality_review_page.py # CLI: builds review.html (+ .template.html) from a compare_folder_quality.py report: suggestions, score charts, verdicts/notes kept in the browser, CSV/JSON export
-│   ├── lb_migrate.py         # CLI: plan (read-only) / copy (--apply) / verify the move of my_collection folders + seed overlays + torrents to one drive; size with/without duplicate overlay audio; → data/exports/lb_migrate/ incl. relink.csv (TODO-378)
+│   ├── lb_migrate.py         # CLI: plan (read-only) / copy (--apply) / verify / check (damaged audio) the move of my_collection folders + seed overlays + torrents to one drive; size with/without duplicate overlay audio; → data/exports/lb_migrate/ incl. relink.csv (TODO-378)
 │   ├── lb_migrate_copy.py    # copy + verify steps for lb_migrate.py: one hashed copy per inode, hardlinks recreated, resumable via copy_state.db; old drives only read
 │   ├── ledger_dedup.py       # CLI: de-duplicate BUG/TODO ledger entries (tools/ledger.py helper)
 │   ├── wiki_staleness.py     # CLI: flag docs/wiki/ pages whose `> Sources:` paths have commits newer than their Status date; feeds the [wiki] session-briefing line + /wiki-update page picking

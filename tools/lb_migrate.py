@@ -3,7 +3,8 @@
 
 ``plan`` is read-only: it lists what must move together and what would break.
 ``copy`` plans again and, with --apply, copies to the new drive; ``verify`` reads
-the copy back (both in tools/lb_migrate_copy.py). No step writes to or deletes
+the copy back; ``check`` finds audio that was already damaged on the old drives
+(all in tools/lb_migrate_copy.py). No step writes to or deletes
 from the old drives, the app DB or qBittorrent. The switch step is not written.
 
 Usage:
@@ -11,6 +12,7 @@ Usage:
       [--source /mnt/DYLAN1 ...] [--no-qbt]
   .venv/bin/python3 tools/lb_migrate.py copy --dest /mnt/NEWDRIVE [--apply]
   .venv/bin/python3 tools/lb_migrate.py verify --dest /mnt/NEWDRIVE [--again]
+  .venv/bin/python3 tools/lb_migrate.py check --dest /mnt/NEWDRIVE
 
 Only these move; everything else on the old drives stays where it is:
   * every folder in ``my_collection``
@@ -53,6 +55,7 @@ sys.path.insert(0, str(REPO))
 
 from tools.lb_migrate_copy import (  # noqa: E402
     build_entries,
+    check_audio,
     copied_bytes,
     copy_all,
     verify_all,
@@ -514,9 +517,24 @@ def plan(args: argparse.Namespace) -> int:
         f"  ({args.out})\n")
     if blocked or args.cmd != "copy":
         return int(blocked)
-    entries = build_entries(scan.tree, relink.rows, sources, lambda p: is_overlay(p, sources))
+    entries = build_entries(scan.tree, relink.rows, sources, lambda p: is_overlay(p, sources),
+                            str(PurePosixPath(args.first)))
     return copy_all(entries, [split_mount(u, sources)[1] for u in sorted(units)], dest, sources,
                     args.out, reserve, args.apply)
+
+
+def check(args: argparse.Namespace) -> int:
+    """Look for damaged audio among the copied files."""
+    sources = [str(PurePosixPath(s)) for s in (args.source or SOURCES)]
+    conn = sqlite3.connect(f"{args.db.resolve().as_uri()}?mode=ro", uri=True)
+    md5_lbs: dict[str, set[int]] = {}
+    for md5, lb in conn.execute(
+            "SELECT lower(checksum), lb_number FROM checksums WHERE chk_type='m'"):
+        md5_lbs.setdefault(md5, set()).add(lb)
+    folders = {hit[1]: lb for lb, path in conn.execute(
+        "SELECT lb_number, disk_path FROM my_collection")
+        if (hit := split_mount(path or "", sources))}
+    return check_audio(str(PurePosixPath(args.dest)), args.out, md5_lbs, folders)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -526,7 +544,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, text in (("plan", "read-only inventory and problem report"),
                        ("copy", "plan, then copy to the new drive (dry run without --apply)"),
-                       ("verify", "read the new drive back and compare it with what was copied")):
+                       ("verify", "read the new drive back and compare it with what was copied"),
+                       ("check", "find damaged audio among the copied files")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--dest", required=True)
         p.add_argument("--out", type=Path, default=OUT)
@@ -535,14 +554,20 @@ def main(argv: list[str] | None = None) -> int:
             continue
         p.add_argument("--source", action="append")
         p.add_argument("--db", type=Path, default=DB)
+        if name == "check":
+            continue
         if name == "plan":
             p.add_argument("--no-qbt", action="store_true")
         else:
             p.add_argument("--apply", action="store_true", help="write to the new drive")
+            p.add_argument("--first", default="/mnt/DYLAN2",
+                           help="source drive to copy first (default %(default)s)")
             p.set_defaults(no_qbt=False)
     args = ap.parse_args(argv)
     if args.cmd == "verify":
         return verify_all(str(PurePosixPath(args.dest)), args.out, args.again)
+    if args.cmd == "check":
+        return check(args)
     return plan(args)
 
 

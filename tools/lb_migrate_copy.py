@@ -14,19 +14,27 @@ are read a single time; ``verify`` reads the new drive back and compares. All
 other names of that file become hardlinks. Overlay duplicates are linked to the
 collection only after their own bytes hash the same.
 
+A faithful copy of a damaged file is still damaged, so ``check`` then looks for
+bad audio: a file whose MD5 (taken during the copy) is in LB's checksum list is
+good; any other FLAC is test-decoded on the new drive; SHN and WAV without a
+listed MD5 can only be checked for the right file header.
+
 Progress lives in ``copy_state.db`` in the output folder: a stopped run resumes.
 """
 from __future__ import annotations
 
+import csv
 import errno
 import fcntl
 import hashlib
 import os
 import sqlite3
+import subprocess
 import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,11 +44,14 @@ CHUNK = 8 << 20
 COMMIT_BYTES = 4 << 30       # flush the drive and record progress this often
 COMMIT_FILES = 2000
 REPORT_SECONDS = 60
+# What a sound file of each type starts with (a FLAC may carry an ID3 tag first).
+MAGIC = {b".flac": (b"fLaC", b"ID3"), b".shn": (b"ajkg",), b".wav": (b"RIFF", b"RF64")}
 
 _SCHEMA = """CREATE TABLE IF NOT EXISTS files (
     rel BLOB PRIMARY KEY, src BLOB NOT NULL, size INTEGER NOT NULL, mtime INTEGER,
     kind TEXT NOT NULL, target BLOB, hash TEXT, status TEXT NOT NULL,
-    error TEXT, verified INTEGER NOT NULL DEFAULT 0, current INTEGER NOT NULL DEFAULT 1);
+    error TEXT, verified INTEGER NOT NULL DEFAULT 0, current INTEGER NOT NULL DEFAULT 1,
+    md5 TEXT, audio TEXT);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);"""
 
 
@@ -65,7 +76,7 @@ class Entry:
 
 def build_entries(tree: dict[str, dict[str, tuple[int, tuple[int, int]]]],
                   relinks: list[tuple[str, str, int]], sources: list[str],
-                  is_overlay: Callable[[str], bool]) -> list[Entry]:
+                  is_overlay: Callable[[str], bool], first: str = "") -> list[Entry]:
     """Turn the planner's walk into the names to create, one copy per inode.
 
     Args:
@@ -73,6 +84,7 @@ def build_entries(tree: dict[str, dict[str, tuple[int, tuple[int, int]]]],
         relinks: ``Relink.rows``: overlay file, collection file, size.
         sources: Source drive roots.
         is_overlay: Whether a path lies in a ``* Seeds`` folder.
+        first: Source drive whose collection folders are copied before the others.
 
     Returns:
         Copies first (collection before overlays), then relinks, then links.
@@ -91,14 +103,15 @@ def build_entries(tree: dict[str, dict[str, tuple[int, tuple[int, int]]]],
     out: list[Entry] = []
     for key, paths in groups.items():
         paths.sort(key=lambda p: (is_overlay(p), p))
-        first, size = paths[0], sizes[key]
-        if first in twin:
-            out.append(Entry(rel(first), first, size, "relink", rel(twin[first])))
+        lead, size = paths[0], sizes[key]
+        if lead in twin:
+            out.append(Entry(rel(lead), lead, size, "relink", rel(twin[lead])))
         else:
-            out.append(Entry(rel(first), first, size, "copy"))
-        out += [Entry(rel(p), p, size, "link", rel(first)) for p in paths[1:]]
+            out.append(Entry(rel(lead), lead, size, "copy"))
+        out += [Entry(rel(p), p, size, "link", rel(lead)) for p in paths[1:]]
     order = {"copy": 0, "relink": 1, "link": 2}
-    out.sort(key=lambda e: (order[e.kind], is_overlay(e.src), e.src))
+    out.sort(key=lambda e: (order[e.kind], is_overlay(e.src),
+                            not e.src.startswith(f"{first}/"), e.src))
     return out
 
 
@@ -128,21 +141,21 @@ class State:
             was = old.get(key)
             if was is None or was["status"] == "foreign":
                 status = "foreign" if os.path.lexists(f"{dest}/{e.rel}") else "planned"
-                keep = (None, None, None, 0)
+                keep = (None, None, None, 0, None, None)
             else:
                 same = (was["src"], was["size"], was["kind"], was["target"]) == (
                     os.fsencode(e.src), e.size, e.kind, target)
                 status = was["status"] if same else "planned"
-                keep = (was["mtime"], was["hash"], was["error"], was["verified"]) if same \
-                    else (None, None, None, 0)
+                keep = (was["mtime"], was["hash"], was["error"], was["verified"], was["md5"],
+                        was["audio"]) if same else (None, None, None, 0, None, None)
             foreign += status == "foreign"
             rows.append((key, os.fsencode(e.src), e.size, keep[0], e.kind, target, keep[1],
-                         status, keep[2], keep[3]))
+                         status, *keep[2:]))
         with self.conn:
             self.conn.execute("UPDATE files SET current=0")
             self.conn.executemany(
                 "INSERT OR REPLACE INTO files (rel, src, size, mtime, kind, target, hash, status,"
-                " error, verified, current) VALUES (?,?,?,?,?,?,?,?,?,?,1)", rows)
+                " error, verified, md5, audio, current) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)", rows)
         return foreign
 
     def update(self, rel: bytes, **values: object) -> None:
@@ -274,7 +287,7 @@ class Copier:
         if stat.f_bavail * stat.f_frsize < row["size"] + self.reserve:
             raise DestError("the new drive is nearly full")
         tmp = os.path.join(self.work, b"part")
-        h = hashlib.blake2b()
+        h, md5 = hashlib.blake2b(), hashlib.md5(usedforsecurity=False)
         try:
             src = open(row["src"], "rb", buffering=0)  # noqa: SIM115 - closed below
         except OSError as e:
@@ -296,6 +309,7 @@ class Copier:
                     if not chunk:
                         break
                     h.update(chunk)
+                    md5.update(chunk)
                     try:
                         view = memoryview(chunk)
                         while view:
@@ -319,7 +333,7 @@ class Copier:
         except OSError as e:
             raise DestError(f"cannot write to the new drive: {e}") from e
         self.state.update(row["rel"], status="copied", hash=h.hexdigest(), error=None,
-                          mtime=before.st_mtime_ns, verified=0)
+                          md5=md5.hexdigest(), audio=None, mtime=before.st_mtime_ns, verified=0)
         self.pending_bytes += written
         self.pending_files += 1
         self.commit()
@@ -484,7 +498,7 @@ def copy_all(entries: list[Entry], folders: list[str], dest: str, sources: list[
         say("Run the same command to try the failed files again.\n")
     if left:
         say(f"{left:,} files from an earlier plan are no longer part of it; they stay on {dest}\n")
-    say("Next: run verify.\n" if not counts["error"] else "")
+    say("Next: run verify, then check.\n" if not counts["error"] else "")
     return int(bool(counts["error"]))
 
 
@@ -550,3 +564,120 @@ def verify_all(dest: str, out: Path, again: bool) -> int:
         return 1
     say("VERIFIED: every file of the last copy plan is on the new drive and matches.\n")
     return 0
+
+
+def judge_audio(path: bytes, flac: str = "flac") -> str:
+    """Judge one audio file that LB's checksums could not confirm.
+
+    Returns:
+        ``good``, ``unconfirmed`` (nothing to compare with) or ``damaged: why``.
+    """
+    ext = os.path.splitext(path)[1].lower()
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(4)
+    except OSError as e:
+        return f"damaged: {e.strerror}"
+    if not head.startswith(MAGIC[ext]):
+        return f"damaged: not a {show(ext[1:]).upper()} file"
+    if ext != b".flac":
+        return "unconfirmed"
+    run = subprocess.run([os.fsencode(flac), b"-t", b"-s", b"--", path],
+                         capture_output=True, check=False)
+    if run.returncode == 0:
+        return "good"
+    text = run.stderr.decode("utf-8", "replace")
+    return "damaged: " + ("audio does not match its own checksum" if "MD5" in text
+                          else "does not decode")
+
+
+def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
+                lb_folders: dict[str, int]) -> int:
+    """Find damaged audio among the copied files and write ``damaged.csv``.
+
+    Args:
+        dest: New drive root.
+        out: Folder of the state database.
+        md5_lbs: MD5 to the LB numbers that list it.
+        lb_folders: Collection folder relative to the drive root, to its LB number.
+
+    Returns:
+        0 when nothing is damaged.
+    """
+    say = sys.stdout.write
+    if not (out / "copy_state.db").exists():
+        say("Nothing to check: no copy has been started.\n")
+        return 1
+    root = os.fsencode(dest)
+    folders = {os.fsencode(k): v for k, v in lb_folders.items()}
+
+    def lb_of(rel: bytes) -> int | None:
+        while rel := os.path.dirname(rel):
+            if rel in folders:
+                return folders[rel]
+        return None
+
+    try:
+        with single_run(out):
+            state = State(out / "copy_state.db", dest)
+            rows = [r for r in state.conn.execute(
+                "SELECT rel, size, md5, audio FROM files WHERE current=1 AND status='copied'"
+                " ORDER BY rel") if os.path.splitext(r["rel"])[1].lower() in MAGIC]
+            listed = [r for r in rows if r["audio"] is None and r["md5"] in md5_lbs]
+            for r in listed:
+                state.update(r["rel"], audio="good")
+            state.conn.commit()
+            todo = [r for r in rows if r["audio"] is None and r["md5"] not in md5_lbs]
+            say(f"{len(rows):,} audio files: {len(listed):,} match LB's checksums, "
+                f"{len(todo):,} to test now\n")
+            sys.stdout.flush()
+            progress = Progress(sum(r["size"] for r in todo), "tested")
+            try:
+                # A few at a time, so a stopped run ends quickly and is saved often.
+                with ThreadPoolExecutor(4) as pool:
+                    for i in range(0, len(todo), 64):
+                        batch = todo[i:i + 64]
+                        for r, res in zip(batch, pool.map(
+                                judge_audio, [os.path.join(root, r["rel"]) for r in batch]),
+                                strict=True):
+                            state.update(r["rel"], audio=res)
+                            progress.add(r["size"])
+                            if res.startswith("damaged"):
+                                say(f"DAMAGED {show(r['rel'])}: {res[9:]}\n")
+                        state.conn.commit()
+            finally:
+                state.conn.commit()
+            final = state.conn.execute(
+                "SELECT rel, md5, audio FROM files WHERE current=1 AND status='copied' AND audio"
+                " IS NOT NULL ORDER BY rel").fetchall()
+    except DestError as e:
+        say(f"STOPPED: {e}\n")
+        return 1
+    except KeyboardInterrupt:
+        say("\nStopped. Progress is saved; run the same command to continue.\n")
+        return 130
+    count = Counter(r["audio"].split(":")[0] for r in final)
+    # A listed track the collection folder lacks may survive in a seed folder.
+    held: dict[int, set[str]] = {}
+    spare: dict[int, list[bytes]] = {}
+    for r in final:
+        lb = lb_of(r["rel"])
+        if lb is not None:
+            held.setdefault(lb, set()).add(r["md5"])
+    for r in final:
+        if lb_of(r["rel"]) is None:
+            for lb in md5_lbs.get(r["md5"], ()):
+                if r["md5"] not in held.get(lb, set()):
+                    spare.setdefault(lb, []).append(r["rel"])
+    bad = [(r["audio"][9:], lb_of(r["rel"]), show(r["rel"]), "; ".join(
+        show(x) for x in spare.get(lb_of(r["rel"]) or -1, [])))
+        for r in final if r["audio"].startswith("damaged")]
+    with (out / "damaged.csv").open("w", newline="", encoding="utf-8") as fh:
+        csv.writer(fh).writerows([("problem", "lb", "file", "possible_good_copy"), *bad])
+    say(f"\nGood {count['good']:,}, damaged {count['damaged']:,}, "
+        f"unconfirmed {count['unconfirmed']:,} (SHN or WAV that LB has no checksum for)\n")
+    for why, lb, rel, good in bad[:50]:
+        say(f"  {f'LB-{lb}' if lb else 'seed'}  {rel}: {why}"
+            f"{'  (good copy may be in a seed folder)' if good else ''}\n")
+    say(f"List: {out / 'damaged.csv'}\n")
+    return int(bool(bad))

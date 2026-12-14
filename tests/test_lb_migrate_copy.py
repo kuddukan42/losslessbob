@@ -1,8 +1,11 @@
 """Tests for the copy and verify steps of the LB move; only tmp_path is touched."""
 from __future__ import annotations
 
+import hashlib
 import os
+import shutil
 import sqlite3
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -179,3 +182,48 @@ def test_changed_original_is_copied_again(rig: Rig) -> None:
     assert rig.run("copy", "--apply") == 0
     assert (rig.new / "TUIT Seeds/show/1.flac").read_bytes() == b"n" * 1000
     assert rig.run("verify") == 0
+
+
+def test_chosen_drive_is_copied_first(rig: Rig, monkeypatch) -> None:
+    real, seen = c.Copier.copy, []
+    monkeypatch.setattr(c.Copier, "copy",
+                        lambda self, row, tick: (seen.append(row["src"]), real(self, row, tick)))
+    assert rig.run("copy", "--apply", "--first", str(rig.d2)) == 0
+    assert os.fsencode(rig.d2) in seen[0] and os.fsencode(rig.d1) in seen[2]
+
+
+@pytest.mark.skipif(not shutil.which("flac"), reason="needs flac")
+def test_check_finds_damage_and_the_good_seed_copy(rig: Rig) -> None:
+    raw = os.urandom(40_000)
+    wav = rig.out.parent / "t.raw"
+    wav.write_bytes(raw)
+    good = rig.out.parent / "good.flac"
+    subprocess.run(["flac", "-s", "--force-raw-format", "--endian=little", "--sign=signed",
+                    "--channels=2", "--bps=16", "--sample-rate=44100", "-o", good, wav],
+                   check=True)
+    audio = good.read_bytes()
+    cut = audio[:-9000] + bytes(9000)
+    shutil.copy(good, rig.show / "fine.flac")             # unlisted, decodes
+    (rig.other / "1.flac").write_bytes(b"junk" * 100)     # the DYLAN2 kind of damage
+    (rig.other / "2.flac").write_bytes(cut)               # right header, broken inside
+    (rig.other / "3.shn").write_bytes(b"ajkg" + b"x" * 50)
+    (rig.show / "1.flac").write_bytes(b"listed by LB")    # known MD5: never decoded
+    for f in (*rig.orphan.iterdir(), *rig.twin.iterdir()):
+        f.unlink()
+    (rig.orphan / "2.flac").write_bytes(audio)
+    conn = sqlite3.connect(rig.db)
+    conn.execute("CREATE TABLE checksums (checksum TEXT, lb_number INT, chk_type TEXT)")
+    conn.executemany("INSERT INTO checksums VALUES (?,?,'m')", [
+        (hashlib.md5(b"listed by LB").hexdigest().upper(), 1),
+        (hashlib.md5(audio).hexdigest(), 2)])
+    conn.commit()
+    assert rig.run("copy", "--apply") == 0 and rig.run("verify") == 0
+    assert rig.run("check") == 1
+    state = sqlite3.connect(rig.out / "copy_state.db")
+    got = {os.path.basename(os.fsdecode(r)): a for r, a in state.execute(
+        "SELECT rel, audio FROM files") if r.startswith(b"Concerts/")}
+    report = (rig.out / "damaged.csv").read_text().splitlines()[1:]
+    assert len(report) == 2 and got["3.shn"] == "unconfirmed" and got["fine.flac"] == "good"
+    assert all(",2,Concerts/other (LB-00002)/" in r and "TUIT Seeds/other/2.flac" in r
+               for r in report)
+    assert rig.run("check") == 1                          # resumes, same answer

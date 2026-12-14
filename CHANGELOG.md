@@ -1,3 +1,8 @@
+[2026-12-13] — LB move: damaged-audio check, DYLAN2 first (TODO-378, TODO-264)
+Added: tools/lb_migrate.py check: after the copy, files whose MD5 (taken while copying) is in LB's list are good, other FLACs are test-decoded on the new drive, SHN/WAV get a header check; damaged.csv lists bad files and any good copy in a seed folder
+Changed: tools/lb_migrate.py copy: collection folders on /mnt/DYLAN2 are copied first (--first)
+Added: tests/test_lb_migrate_copy.py: +2 tests
+Live: DYLAN2 full health check: filesystem consistent, no doubly used clusters; SMART not readable through the USB bridge; the two BUG-120 files still damaged (log data/logs/dylan2_health_20261213_2222.log)
 [2026-12-13] — DYLAN2 health check: full mode (TODO-264)
 Changed: tools/dylan2_health.sh: --full unmounts the drive for ntfsfix --no-action and a read-only ntfsresize cluster check, then remounts it; tries several SMART access modes; lists kernel disk errors; log always lands in the repo's data/logs
 [2026-12-13] — LB move: copy and verify steps (TODO-378)
