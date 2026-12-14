@@ -352,7 +352,9 @@ def extract_taper_and_source(description: str) -> tuple[str | None, str | None]:
         m = handle_re.match(fl) or handle_re.match(d)
         if m:
             handle = m.group(1).strip()
-            if not _STOPWORDS.search(handle) and len(handle) >= 2:
+            # "CD2" / "Disc 1" on a line of its own is a disc heading, not a name.
+            _is_disc = re.fullmatch(r'(?:cd|dis[ck]|dvd)[\s_\-]*\d{0,2}', handle, re.IGNORECASE)
+            if not _is_disc and not _STOPWORDS.search(handle) and len(handle) >= 2:
                 # Strip trailing sample-rate token (e.g. "24", "48", "48k", "24bit")
                 _tok = handle.split()
                 if len(_tok) > 1 and re.match(r'^\d+(?:k(?:hz)?|bit)?$', _tok[-1], re.IGNORECASE):

@@ -129,16 +129,34 @@ def migrate_lb_master(db_path=None, wait: bool = True) -> int:
     return len(rows)
 
 
+def _drop_private_overrides(conn, lb_numbers: list[int]) -> None:
+    """Release manual 'private' marks on LBs that have a page: a page means public.
+
+    The note stays; the caller then recomputes the status as for any other LB.
+    """
+    ph = ",".join("?" * len(lb_numbers))
+    conn.execute(
+        f"""UPDATE lb_master SET manual_override=0, manual_status=NULL,
+                   manual_set_by=NULL, manual_set_at=NULL
+            WHERE manual_override=1 AND lb_status='private' AND lb_number IN ({ph})
+              AND lb_number IN (SELECT lb_number FROM entries WHERE status='ok')
+              AND lb_number NOT IN (SELECT lb_number FROM lb_missing)""",
+        lb_numbers,
+    )
+
+
 def reconcile_lb_status(lb_number: int, trigger: str = "reconcile", db_path=None) -> str:
     """Recompute lb_master status for a single LB from live data.
 
-    Respects manual_override=1: updates has_* columns but does NOT change lb_status.
+    Respects manual_override=1: updates has_* columns but does NOT change lb_status,
+    except that a manual 'private' gives way once the LB has a page on the site.
     Logs transitions to lb_status_history.
     Returns the final (possibly unchanged) lb_status string.
     """
     _lb, _trigger = lb_number, trigger
 
     def _run(conn) -> str:
+        _drop_private_overrides(conn, [_lb])
         unscraped = False
         if conn.execute(
             "SELECT 1 FROM lb_missing WHERE lb_number=?", (_lb,)
@@ -250,6 +268,7 @@ def batch_reconcile_lb_status(lb_numbers: list[int], trigger: str = "reconcile",
     _trigger = trigger
 
     def _run(conn) -> None:
+        _drop_private_overrides(conn, _lbs)
         missing_set = {r[0] for r in conn.execute(
             f"SELECT lb_number FROM lb_missing WHERE lb_number IN ({ph})",
             _lbs,

@@ -82,6 +82,7 @@ from tools.lb_migrate_copy import (  # noqa: E402
 
 DB = REPO / "data" / "losslessbob.db"
 OUT = REPO / "data" / "exports" / "lb_migrate"
+PRIVATE_PAGES = OUT / "private_pages.csv"      # written by check_private_pages.py
 SOURCES = ("/mnt/DYLAN1", "/mnt/DYLAN2", "/mnt/DYLAN3")
 QBT_DB = (Path.home() / ".var/app/org.qbittorrent.qBittorrent/data/qBittorrent/torrents.db")
 SEEDS_SUFFIX = " Seeds"
@@ -529,8 +530,12 @@ def survey(conn: sqlite3.Connection, sources: list[str], dest: str, lbs: set[int
     return units, problems + clashes, scan, extra
 
 
-def private_checked(conn: sqlite3.Connection) -> str:
-    """Day the private LBs were last looked up, or ''."""
+def private_checked(conn: sqlite3.Connection, pages: Path = PRIVATE_PAGES) -> str:
+    """Day the private LBs were last looked up, or ''.
+
+    ``pages`` is the answer file of check_private_pages.py; it counts when it has an
+    answer for every private LB held.
+    """
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='lb_master'").fetchone():
         return ""
     cols = {r[1] for r in conn.execute("PRAGMA table_info(lb_master)")}
@@ -538,6 +543,15 @@ def private_checked(conn: sqlite3.Connection) -> str:
         return ""
     day = conn.execute("SELECT MIN(last_status_at) FROM lb_master WHERE lb_status='private'"
                        ).fetchone()[0]
+    if pages.exists():
+        with pages.open(newline="", encoding="utf-8") as fh:
+            asked = {int(r["lb"]): r["checked_at"] for r in csv.DictReader(fh)
+                     if r["page"] != "unknown"}
+        held = {r[0] for r in conn.execute(
+            "SELECT lb_number FROM lb_master WHERE lb_status='private' AND lb_number IN"
+            " (SELECT lb_number FROM my_collection)")}
+        if held and held <= asked.keys():
+            day = max(day or "", min(asked[lb] for lb in held))
     return (day or "")[:10]
 
 
@@ -631,8 +645,8 @@ def plan(args: argparse.Namespace) -> int:
     for (old, new), n in sorted(tops.items()):
         say(f"  {n:>7,}  {old} -> {new}\n")
     if checked := private_checked(conn):
-        say(f"LB's private list last checked {checked}; the app's Scraper screen can check it"
-            " again\n")
+        say(f"LB's private list last checked {checked}; tools/check_private_pages.py"
+            " --again checks it anew\n")
     say(f"\nFiles                {scan.files:,}\nSaved by hardlinks   {tib(scan.bytes_linked)}\n"
         f"Space needed         {tib(scan.bytes_unique)}  with duplicates copied\n"
         f"                     {tib(needed)}  with duplicates linked\n"

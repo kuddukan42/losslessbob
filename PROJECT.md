@@ -773,7 +773,7 @@ Referenced throughout PROJECT.md (badges, NFT suffix logic, forum-guard).
 | first_seen_at | TIMESTAMP | Defaults to CURRENT_TIMESTAMP |
 | last_status_at | TIMESTAMP | Last time `lb_status` changed |
 | previous_status | TEXT | Prior `lb_status` value, for transition logging |
-| manual_override | INTEGER NOT NULL | 1 if a curator has pinned `manual_status` |
+| manual_override | INTEGER NOT NULL | 1 if a curator has pinned `manual_status`. A pinned 'private' is released once the LB has a page on the site (page = public) |
 | manual_status | TEXT | Curator-set status, wins over the reconciled value |
 | manual_notes | TEXT | Curator note explaining the override |
 | manual_set_by | TEXT | Who set the override |

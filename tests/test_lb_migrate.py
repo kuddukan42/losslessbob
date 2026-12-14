@@ -239,3 +239,19 @@ def test_torrent_save_path_follows_its_folder():
     assert m.moved_save(save, save + "/show/1.flac", homes) == "/n/LB-Public/1980"
     assert m.moved_save(save + "/show", save + "/show", homes) == "/n/LB-Public/1980/show"
     assert m.moved_save(save, save + "/other", homes) is None
+
+
+def test_private_check_date_counts_only_a_complete_answer_file(tmp_path):
+    conn = sqlite3.connect(":memory:")
+    conn.executescript("CREATE TABLE lb_master (lb_number, lb_status, last_status_at);"
+                       "CREATE TABLE my_collection (lb_number);"
+                       "INSERT INTO lb_master VALUES (1, 'private', '2026-10-14 20:00:00'),"
+                       " (2, 'private', '2026-10-14 20:00:00');"
+                       "INSERT INTO my_collection VALUES (1), (2);")
+    pages = tmp_path / "pages.csv"
+    rows = "lb,page,checked_at\n1,no,2026-12-14 15:00:00\n"
+    assert m.private_checked(conn, pages) == "2026-10-14"
+    pages.write_text(rows + "2,unknown,2026-12-14 15:00:01\n")
+    assert m.private_checked(conn, pages) == "2026-10-14"
+    pages.write_text(rows + "2,no,2026-12-14 15:00:01\n")
+    assert m.private_checked(conn, pages) == "2026-12-14"

@@ -1027,12 +1027,31 @@ class TestReconcileAndOverride:
         db_path, conn, tmp = _make_db()
         try:
             _seed_checksum(conn, 302)
-            _seed_entry(conn, 302, "ok")
             db.reconcile_lb_status(302, db_path=db_path)
-            db.set_lb_manual_override(302, "private", "test", db_path=db_path)
-            # reconcile must NOT flip back to public
-            status = db.reconcile_lb_status(302, db_path=db_path)
-            assert status == "private"
+            db.set_lb_manual_override(302, "public", "test", db_path=db_path)
+            # no page, so the automatic answer would be private
+            assert db.reconcile_lb_status(302, db_path=db_path) == "public"
+            db.batch_reconcile_lb_status([302], db_path=db_path)
+            assert db.get_lb_master_row(302, db_path)["lb_status"] == "public"
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_a_page_on_the_site_beats_a_manual_private(self):
+        import backend.db as db
+        db_path, conn, tmp = _make_db()
+        try:
+            for lb in (302, 303, 304):
+                _seed_checksum(conn, lb)
+                db.reconcile_lb_status(lb, db_path=db_path)
+                db.set_lb_manual_override(lb, "private", "why", db_path=db_path)
+            _seed_entry(conn, 302, "ok")
+            _seed_entry(conn, 303, "ok")
+            assert db.reconcile_lb_status(302, db_path=db_path) == "public"
+            db.batch_reconcile_lb_status([303, 304], db_path=db_path)
+            rows = [db.get_lb_master_row(lb, db_path) for lb in (302, 303, 304)]
+            assert [r["lb_status"] for r in rows] == ["public", "public", "private"]
+            assert [r["manual_override"] for r in rows] == [0, 0, 1]
+            assert rows[0]["manual_notes"] == "why"
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

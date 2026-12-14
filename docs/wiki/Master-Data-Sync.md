@@ -16,7 +16,7 @@ curator-only routes 403 without it.
 `public`/`private`/`missing`/`nonexistent`, reconciled from `entries`,
 `checksums`, `entry_files`, `lb_missing` by `reconcile_lb_status()` per LB /
 `reconcile_all_lb_master()` (full rebuild via `/api/lb_master/reconcile` backs up the DB first). Curator `manual_override` pins a status and
-wins over reconciliation; transitions log to `lb_status_history` with a
+wins over reconciliation, except that a pinned private is released once the LB has a page on the site; transitions log to `lb_status_history` with a
 `trigger_event`. Flags: `needs_review` (ambiguous), `public_no_checksums`.
 Feeds GUI badges, the **NFT suffix** for folder naming
 (`/api/lb_master/<lb>/nft`; helpers in `folder_naming.py`), and forum-posting guards. Overrides

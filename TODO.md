@@ -1,3 +1,9 @@
+TODO-379: Re-parse the cached LB pages so older descriptions get their linked LB numbers back
+Priority: Medium
+Status: Open
+Added: 2026-12-14
+Description: BUG-401 fixed the scraper, but about half of the stored descriptions (733 of 1,500 sampled) still lack numbers such as 'same recording as LB-1706'. The pages in data/site/detail hold the links. Update the description only: a full re-scrape would also replace taper_name with today's parser output (about 5,000 rows differ).
+
 TODO-378: Move the LB collection to one new drive (tools/lb_migrate.py)
 Priority: High
 Status: Open

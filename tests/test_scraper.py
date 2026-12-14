@@ -260,6 +260,44 @@ class TestScrapeEntryLocalPages:
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
+    def test_linked_lb_numbers_stay_in_the_sentence(self, monkeypatch):
+        from backend.scraper import scrape_entry
+        db_path, conn, tmp_dir = _make_db()
+        try:
+            detail_dir, _ = _patch_site_dirs(monkeypatch, tmp_dir)
+            (detail_dir / "LB-01709.html").write_text(
+                '<html><body><p>\nversion "a"<hr/>same recording as '
+                '<a href="LB-01706.html">LB-1706</a> but this one is better<hr/>CD2'
+                '<hr/><a href="../bynumber/LBM-year.html">Year</a></body></html>',
+                encoding="utf-8")
+            scrape_entry(1709, use_local_pages=True, download_files=False, db_path=db_path)
+            row = conn.execute("SELECT description, taper_name FROM entries"
+                               " WHERE lb_number=1709").fetchone()
+            assert "same recording as LB-1706 but this one is better" in row["description"]
+            assert "Year" not in row["description"]
+            assert row["taper_name"] is None
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def test_page_without_a_track_list_keeps_the_held_one(self, monkeypatch):
+        from backend.scraper import scrape_entry
+        db_path, conn, tmp_dir = _make_db()
+        try:
+            detail_dir, _ = _patch_site_dirs(monkeypatch, tmp_dir)
+            (detail_dir / "LB-02608.html").write_text(
+                "<html><body><p>Early Show</p></body></html>", encoding="utf-8")
+            conn.execute("INSERT INTO entries(lb_number, description, setlist, status,"
+                         " metadata_source) VALUES (2608, 'old', '1 Song', 'private',"
+                         " 'private_import')")
+            conn.commit()
+            scrape_entry(2608, force=True, use_local_pages=True, download_files=False,
+                         db_path=db_path)
+            row = conn.execute("SELECT description, setlist, status, metadata_source"
+                               " FROM entries WHERE lb_number=2608").fetchone()
+            assert tuple(row) == ("Early Show", "1 Song", "ok", None)
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
     def test_soft_404_keeps_private_details(self, monkeypatch):
         import backend.scraper as scraper
         db_path, conn, tmp_dir = _make_db()

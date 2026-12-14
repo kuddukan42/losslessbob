@@ -2,6 +2,22 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-402: Scraper takes 'CD2' for a taper name
+Status: Fixed
+File(s): backend/db/taper.py
+Reported: 2026-12-14
+Fixed: 2026-12-14
+Root cause: The short-handle rule accepted a bare disc heading as a name.
+Fix: Disc headings (CD2, Disc 1, DVD) are refused; test added.
+
+BUG-401: Scraper drops linked LB numbers from descriptions ('same recording as LB-1706' is stored as 'same recording as')
+Status: Fixed
+File(s): backend/scraper.py
+Reported: 2026-12-14
+Fixed: 2026-12-14
+Root cause: scrape_entry collected the loose text of <body> but skipped the <a> tags inside the sentences.
+Fix: Links to LB pages are turned into text before collecting; test added. Entries stored earlier still lack the numbers until they are re-parsed.
+
 BUG-400: Scraper wipes a private entry's details when the site answers with its 'not found' page
 Status: Fixed
 File(s): backend/scraper.py

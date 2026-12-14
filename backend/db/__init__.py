@@ -1310,7 +1310,8 @@ def export_master_db(reason: str = "publish", db_path=None,
          (TODO-245/253): rows with ``entries.status='private'`` or
          ``metadata_source='private_import'`` keep only the number-level flag
          (``status='private'``, same information as ``lb_master``); every
-         metadata field is emptied and the FTS index rebuilt. Checksums are
+         metadata field is emptied and the FTS index rebuilt. The change log of
+         every LB that is or was private goes too. Checksums are
          deliberately retained — clients derive 'private' status from them
          and they predate the metadata import (see TODO-253).
       6. ``VACUUM`` to reclaim freed space.
@@ -1390,6 +1391,16 @@ def export_master_db(reason: str = "publish", db_path=None,
                    WHERE status='private' OR metadata_source='private_import'"""
             )
             stripped = cur.rowcount
+            # The change log keeps the replaced text of entries that went public:
+            # for a formerly private LB that is the private import.
+            snap.execute(
+                """DELETE FROM entry_changes WHERE lb_number IN (
+                       SELECT lb_number FROM entries WHERE status='private'
+                       UNION SELECT lb_number FROM lb_status_history
+                             WHERE old_status='private' OR new_status='private'
+                       UNION SELECT lb_number FROM entry_changes
+                             WHERE field='status' AND old_value='private')"""
+            )
             snap.execute("INSERT INTO entries_fts(entries_fts) VALUES('rebuild')")
         snap.commit()
         snap.execute("VACUUM")

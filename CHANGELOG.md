@@ -1,3 +1,11 @@
+[2026-12-14] — A page on the LB site means public (BUG-401, BUG-402, TODO-378)
+Changed: backend/db/lb_master.py: a manual 'private' gives way once the LB has a page on the site; the note stays
+Changed: live DB: 127 LBs with a new page scraped and set public, including the hand-set 2396, 2399, 2408, 16599 (backup data/backups/pre_public_scrape_20261214_153251.db)
+Fixed: backend/scraper.py: linked LB numbers stay in the description (BUG-401); a page without a recognised track list keeps the setlist already held
+Fixed: backend/db/taper.py: "CD2" and other disc headings are no longer taken for a taper (BUG-402)
+Fixed: backend/db/__init__.py: public master export drops the change log of LBs that are or were private
+Changed: tools/lb_migrate.py: the plan shows the day of the last page check
+Added: tests: +4 tests, 3 extended
 [2026-12-14] — Private LBs: safe re-scrape, read-only page check (BUG-400, TODO-378)
 Fixed: backend/scraper.py: a "not found" page no longer blanks a private entry's date, location, description and setlist
 Added: tools/check_private_pages.py: asks the site which private LBs now have a page, without writing to the DB; resumable CSV in data/exports/lb_migrate/private_pages.csv

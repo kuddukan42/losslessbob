@@ -186,17 +186,16 @@ class TestReconcileLbStatus:
         import backend.db as db
         db_path, conn = _make_db()
         _seed_checksums(conn, [10])
-        _seed_entries(conn, [(10, "ok")])
-        # First reconcile sets public
+        # No page: first reconcile sets private
         db.reconcile_lb_status(10, db_path=db_path)
-        # Set manual override to private
-        db.set_lb_manual_override(10, "private", "test override", db_path=db_path)
+        # Set manual override to public
+        db.set_lb_manual_override(10, "public", "test override", db_path=db_path)
         # Reconcile again — should NOT change lb_status
         db.reconcile_lb_status(10, db_path=db_path)
         row = conn.execute(
             "SELECT lb_status, manual_override FROM lb_master WHERE lb_number=10"
         ).fetchone()
-        assert row["lb_status"] == "private"
+        assert row["lb_status"] == "public"
         assert row["manual_override"] == 1
 
     def test_reconcile_logs_transition(self):

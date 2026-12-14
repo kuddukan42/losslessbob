@@ -39,6 +39,9 @@ BYNUMBER_URL = BASE_URL + "/bynumber/LBM-bynumber.html"
 _SOFT_404_MARKER = "The requested URL was not found on this server."
 
 
+_LB_PAGE_HREF = re.compile(r"LB-\d+\.html", re.IGNORECASE)
+
+
 def _is_soft_404(html_text: str) -> bool:
     return _SOFT_404_MARKER in html_text
 
@@ -379,6 +382,12 @@ def scrape_entry(
 
     body = soup.find("body")
     if body:
+        # "same recording as <a>LB-1706</a> but ..." is one sentence: turn the links
+        # into plain text, or the number would be lost with the tag.
+        for a in body.find_all("a", href=_LB_PAGE_HREF, recursive=False):
+            if re.match(r"\s*LB-?\s*\d", a.get_text(), re.IGNORECASE):
+                a.replace_with(a.get_text())
+        body.smooth()
         for node in body.children:
             if not isinstance(node, NavigableString):
                 continue
@@ -401,6 +410,13 @@ def scrape_entry(
     _lbbcd_sl = _extract_setlist_from_lbbcd(lb_number, db_path)
     if _lbbcd_sl:
         entry_data["setlist"] = _lbbcd_sl
+    if not entry_data["setlist"]:
+        # No track list recognised on the page: keep the one already held (e.g. from
+        # the private import, whose text this page replaces).
+        _held = get_connection(db_path).execute(
+            "SELECT setlist FROM entries WHERE lb_number=?", (lb_number,)
+        ).fetchone()
+        entry_data["setlist"] = (_held["setlist"] if _held else "") or ""
 
     # Collect attachment links
     file_links = []

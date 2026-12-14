@@ -232,6 +232,12 @@ def test_export_strips_private_metadata_on_public_channel():
              "1 Ragged And Dirty, 2 Lay Lady Lay", "A", "LTE",
              "private_import"),
         )
+        # LB 5 was private and has a page now; its change log holds the old text.
+        conn.execute("INSERT INTO lb_status_history(lb_number, old_status, new_status)"
+                     " VALUES (5, 'private', 'public')")
+        conn.executemany("INSERT INTO entry_changes(lb_number, field, old_value, new_value)"
+                         " VALUES (?, 'description', ?, 'new')",
+                         [(5, "NOT FOR PUBLIC CIRCULATION"), (1, "typo")])
         conn.commit()
         import backend.db as db
 
@@ -251,6 +257,8 @@ def test_export_strips_private_metadata_on_public_channel():
             assert snap.execute(
                 "SELECT COUNT(*) FROM entries_fts WHERE entries_fts MATCH 'Supper'"
             ).fetchone()[0] == 0
+            assert [r[0] for r in snap.execute(
+                "SELECT lb_number FROM entry_changes WHERE field='description'")] == [1]
             # Public rows untouched
             assert snap.execute(
                 "SELECT location FROM entries WHERE lb_number=1"
