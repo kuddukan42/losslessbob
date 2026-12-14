@@ -214,22 +214,25 @@ def test_new_layout(old, status, year, new):
     assert m.new_home(old, status, year) == new
 
 
-def test_homes_use_lb_status_and_refuse_a_shared_place():
+def test_homes_use_lb_status_and_canonical_names():
     conn = sqlite3.connect(":memory:")
     conn.executescript("CREATE TABLE my_collection (lb_number, disk_path);"
                        "CREATE TABLE lb_master (lb_number, lb_status);"
-                       "CREATE TABLE entries (lb_number, date_str);"
+                       "CREATE TABLE entries (lb_number, date_str, location);"
                        "INSERT INTO my_collection VALUES (1, '/o/Concerts/1990/two'),"
                        " (2, '/o/Concerts/1990/two'), (3, '/o/Concerts/1980/s'),"
                        " (4, '/o/LK Collections/1980/x/s'), (5, '/o/LB-Private/now out');"
-                       "INSERT INTO entries VALUES (4, '1/2/80'), (5, '7/2/88');"
+                       "INSERT INTO entries VALUES (4, '1/2/80', ''), (5, '7/2/88', 'Town');"
                        "INSERT INTO lb_master VALUES (1, 'public'), (2, 'private'),"
                        " (5, 'public');")
     units = {r[0] for r in conn.execute("SELECT disk_path FROM my_collection")}
     homes, problems = m.find_homes(conn, units, ["/o"], "/n")
-    assert homes["/o/Concerts/1990/two"] == "/n/LB-Private/two"
-    assert homes["/o/LB-Private/now out"] == "/n/LB-Public/1988/now out"
-    assert [p[0] for p in problems] == ["refused: two folders want the same new place"]
+    assert homes == {
+        "/o/Concerts/1990/two": "/n/LB-Private/two (LB-00001)-NFT",
+        "/o/Concerts/1980/s": "/n/LB-Public/1980/s (LB-00003)",
+        "/o/LK Collections/1980/x/s": "/n/LB-Public/1980/s (LB-00004)",
+        "/o/LB-Private/now out": "/n/LB-Public/1988/1988-07-02 Town (LB-00005)"}
+    assert problems == []
 
 
 def test_torrent_save_path_follows_its_folder():

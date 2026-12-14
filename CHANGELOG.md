@@ -1,3 +1,9 @@
+[2026-12-14] — LB move: folders get their canonical name (TODO-378)
+Added: tools/lb_migrate_names.py, tools/lb_migrate_names.csv: canonical name per folder; hand-written names where the DB has none or a damaged one
+Changed: tools/lb_migrate.py: plan and copy use the canonical names (401 of 16,641 folders change), report in names.csv; seed overlays keep theirs
+Changed: tools/lb_migrate_switch.py: switch and rollback also rename folders in torrents (mapped_files, as qBittorrent stores it), my_collection.folder_name and the file inventory
+Changed: backend/folder_naming.py, backend/routes/pipeline.py: one shared rule (canonical_name); a folder matching several LBs is named after the first, the links keep the others; no more "/" or ":" in proposed names
+Added: tests/test_lb_migrate_names.py; +1 switch test
 [2026-12-14] — A page on the LB site means public (BUG-401, BUG-402, TODO-378)
 Changed: backend/db/lb_master.py: a manual 'private' gives way once the LB has a page on the site; the note stays
 Changed: live DB: 127 LBs with a new page scraped and set public, including the hand-set 2396, 2399, 2408, 16599 (backup data/backups/pre_public_scrape_20261214_153251.db)

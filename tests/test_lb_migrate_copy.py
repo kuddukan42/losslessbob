@@ -37,11 +37,13 @@ class Rig:
         for n in ("1.flac", "2.flac"):
             os.link(self.orphan / n, self.twin / n)
         conn = sqlite3.connect(self.db)
-        conn.execute("CREATE TABLE my_collection (disk_path TEXT, lb_number INT)")
+        conn.execute("CREATE TABLE my_collection (disk_path TEXT, lb_number INT,"
+                     " folder_name TEXT)")
         for t in ("tuit", "wtrf"):
             conn.execute(f"CREATE TABLE {t}_downloads (seed_folder TEXT, lb_number INT)")
-        conn.executemany("INSERT INTO my_collection VALUES (?,?)",
-                         [(str(self.show), 1), (str(self.other), 2)])
+        conn.executemany("INSERT INTO my_collection VALUES (?,?,?)",
+                         [(str(self.show), 1, self.show.name),
+                          (str(self.other), 2, self.other.name)])
         conn.executemany("INSERT INTO tuit_downloads VALUES (?,?)",
                          [(str(self.seed), 1), (str(self.orphan), 2)])
         conn.execute("INSERT INTO wtrf_downloads VALUES (?,2)", (str(self.twin),))

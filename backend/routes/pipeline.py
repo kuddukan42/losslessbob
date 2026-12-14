@@ -323,18 +323,7 @@ def _pipeline_process_folder(folder_path: str, steps: set, force: bool = False) 
     served from the P7 folder-state cache if the folder fingerprint is unchanged;
     ``force=True`` bypasses the cache and recomputes every requested step.
     """
-    from backend.folder_naming import (
-        apply_nft_suffix,
-        lb_tag,
-        strip_lb_tag,
-        strip_nft_suffix,
-    )
-    from backend.folder_naming import (
-        build_multi_lb_name as _build_multi_name,
-    )
-    from backend.folder_naming import (
-        build_standard_name as _build_name,
-    )
+    from backend.folder_naming import canonical_name
 
     folder = Path(folder_path)
     folder_name = folder.name
@@ -730,43 +719,14 @@ def _pipeline_process_folder(folder_path: str, steps: set, force: bool = False) 
                     ).fetchone()
                 if show and show["location"]:
                     location = show["location"].strip()
-            # Copy-level xref (D2): each LB tag carries the fileset id this
-            # folder's checksums matched, re-derived fresh every run so a
-            # changed matched_xref (e.g. after a master re-import) always
-            # produces a new proposal — see _xref_for() above.
-            matched_xrefs = [_xref_for(lb) for lb in lb_numbers]
-            if len(lb_numbers) > 1:
-                proposed = _build_multi_name(
-                    lb_numbers, date_str, location, lb_status, matched_xrefs,
-                )
-                if not date_str or not location:
-                    base = strip_nft_suffix(folder_name)
-                    multi_tag = "(" + "+".join(
-                        lb_tag(lb, xr)
-                        for lb, xr in zip(lb_numbers, matched_xrefs, strict=True)
-                    ) + ")"
-                    if not base.rstrip().upper().endswith(multi_tag.upper()):
-                        untagged = strip_lb_tag(base)
-                        proposed = apply_nft_suffix(f"{untagged} {multi_tag}", lb_status)
-            else:
-                matched_xref = _xref_for(lb_number)
-                proposed = _build_name(lb_number, date_str, location, lb_status, matched_xref)
-            # BUG-119: when DB has no date/location the standard name falls
-            # back to bare LB-NNNNN[-NFT], which would silently strip any
-            # date/location already in the folder name.  Use the current
-            # folder name as the base and only adjust the NFT suffix and
-            # (LB-NNNNN[-xrefYYYYY]) tag — never touch the date/location portion.
-            if len(lb_numbers) <= 1 and (not date_str or not location):
-                base = strip_nft_suffix(folder_name)
-                correct_tag = f"({lb_tag(lb_number, _xref_for(lb_number))})"
-                if base.rstrip().lower().endswith(correct_tag.lower()):
-                    proposed = apply_nft_suffix(base, lb_status)
-                else:
-                    # BUG-176: folder is missing (or has a stale) LB# tag —
-                    # strip any existing tag (incl. a stale/wild xref suffix)
-                    # and append the correct one.
-                    untagged = strip_lb_tag(base)
-                    proposed = apply_nft_suffix(f"{untagged} {correct_tag}", lb_status)
+            # Copy-level xref (D2): the LB tag carries the fileset id this folder's
+            # checksums matched, re-derived fresh every run so a changed matched_xref
+            # (e.g. after a master re-import) always produces a new proposal.
+            # A folder matching several LBs is named after the first; the folder
+            # links keep the others. Without a date or place in the DB the folder's
+            # own text stays and only the tag and -NFT are corrected (BUG-119/176).
+            proposed = canonical_name(folder_name, lb_number, date_str, location,
+                                      lb_status == "private", _xref_for(lb_number))
             if folder_name == proposed:
                 row["rename"] = {
                     "status": "ok", "label": "Correct", "proposed": None,

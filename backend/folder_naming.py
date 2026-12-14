@@ -14,6 +14,7 @@ rebuild it without producing duplicate or stale tags.
 """
 
 import re
+import unicodedata
 
 _NFT_SUFFIX = "-NFT"
 
@@ -153,6 +154,51 @@ def build_standard_name(
     else:
         base = tag
     return apply_nft_suffix(base, lb_status)
+
+
+_DATED_RE = re.compile(r"\d{4}-(?:\d\d|xx)-(?:\d\d|xx) \S")
+
+
+def safe_folder_text(text: str) -> str:
+    """Make a DB text usable as a folder name on any system."""
+    text = re.sub(r'["?*\x00-\x1f\x7f-\x9f�]', "", text)
+    text = re.sub(r"\s+[/\\|:<>]+\s+", " - ", text)
+    text = re.sub(r"[/\\|:<>]+", "-", text)
+    return re.sub(r"\s+(?=[ ,)])", "", re.sub(r"\s+", " ", text)).strip(" ;,")
+
+
+def _name_letters(text: str) -> str:
+    return re.sub(r"[\W_]", "", unicodedata.normalize("NFC", text).lower())
+
+
+def canonical_name(old: str, lb: int, date: str, place: str, private: bool,
+                   xref: int = 0, own: str = "") -> str:
+    """Build the canonical name of one collection folder.
+
+    Args:
+        old: Present name; kept when it already says the same.
+        lb: First LB number of the folder.
+        date: ``entries.date_str``.
+        place: ``entries.location``.
+        private: Whether it is filed as private.
+        xref: Recorded fileset number; the one in *old* counts when it is 0.
+        own: Hand-written date and place, used instead of the DB's.
+    """
+    status = "private" if private else "public"
+    tag = lb_tag(lb, xref or parse_xref_tag(old))
+    if own:
+        return apply_nft_suffix(f"{safe_folder_text(own)} ({tag})", status)
+    exact = apply_nft_suffix(build_standard_name(lb, date, place.strip(), None), status)
+    if old == exact:
+        return old
+    stem = strip_lb_tag(strip_nft_suffix(old))
+    wanted = strip_lb_tag(build_standard_name(lb, date, safe_folder_text(place), None))
+    if wanted == lb_tag(lb):        # the DB lacks the date or the place
+        wanted = stem
+    elif (_DATED_RE.match(stem) and stem == safe_folder_text(stem)
+          and _name_letters(stem) == _name_letters(wanted)):
+        wanted = stem               # same words, only punctuation differs
+    return apply_nft_suffix(f"{safe_folder_text(wanted)} ({tag})", status)
 
 
 def build_multi_lb_name(

@@ -247,3 +247,59 @@ def test_set_save_path_refuses_what_it_does_not_understand() -> None:
     for blob in (ben({"a": 1}), ben({"save_path": "/other"}), b"junk", good[:-12]):
         with pytest.raises(ValueError):
             s.set_save_path(blob, "/old", "/new")
+
+
+def test_renamed_folders_take_their_torrents_along(rig: SwitchRig) -> None:
+    inner = rig.show / "Set 2-LB-3"                     # a recorded folder inside another
+    inner.mkdir()
+    (inner / "x.flac").write_bytes(b"inner")
+    conn = sqlite3.connect(rig.db)
+    conn.execute("INSERT INTO my_collection VALUES (?, 3, 'Set 2-LB-3')", (str(inner),))
+    conn.execute("INSERT INTO file_inventory VALUES (2, 'show (LB-00001)/Set 2-LB-3/x.flac')")
+    conn.execute("CREATE TABLE entries (lb_number, date_str, location)")
+    conn.execute("INSERT INTO entries VALUES (1,'1/2/90','Town'),(3,'1/3/90','City')")
+    conn.commit()
+    conn.close()
+    conn = sqlite3.connect(rig.qbt)
+    ih = hashlib.sha1(str(rig.show).encode()).hexdigest()
+    blob = conn.execute("SELECT libtorrent_resume_data FROM torrents WHERE torrent_id=?",
+                        (ih,)).fetchone()[0]
+    files = ["show (LB-00001)/1.flac", "show (LB-00001)/Set 2-LB-3/x.flac"]
+    info = {"name": "show (LB-00001)", "piece length": 16, "pieces": b"x" * 40, "files": [
+        {"path": f.split("/")[1:], "length": 1} for f in files]}
+    conn.execute("UPDATE torrents SET metadata=? WHERE torrent_id=?", (ben({"info": info}), ih))
+    conn.commit()
+    conn.close()
+    rig.copied()
+    app = rig.dump(rig.db)
+    assert rig.run("switch", "--apply") == 0
+    new = f"{rig.new}/LB-Public/1990/1990-01-02 Town (LB-00001)"
+    conn = sqlite3.connect(rig.db)
+    assert set(conn.execute("SELECT lb_number, disk_path, folder_name FROM my_collection"
+                            " WHERE lb_number<>2")) == {
+        (1, new, "1990-01-02 Town (LB-00001)"),
+        (3, f"{new}/1990-01-03 City (LB-00003)", "1990-01-03 City (LB-00003)")}
+    assert {r[0] for r in conn.execute("SELECT rel_path FROM file_inventory WHERE mount_id=4"
+                                       " AND rel_path LIKE '1990%'")} == {
+        "1990/1990-01-02 Town (LB-00001)/1.flac",
+        "1990/1990-01-02 Town (LB-00001)/1990-01-03 City (LB-00003)/x.flac"}
+    conn.close()
+
+    def torrent() -> s.Torrent:
+        with sqlite3.connect(rig.qbt) as c:
+            c.row_factory = sqlite3.Row
+            return s._torrent(c.execute("SELECT * FROM torrents WHERE torrent_id=?",
+                                        (ih,)).fetchone())
+
+    assert torrent().save_path == f"{rig.new}/LB-Public/1990"
+    assert torrent().files == [
+        "1990-01-02 Town (LB-00001)/1.flac",
+        "1990-01-02 Town (LB-00001)/1990-01-03 City (LB-00003)/x.flac"]
+    assert all((rig.new / "LB-Public/1990" / f).exists() for f in torrent().files)
+    assert rig.run("rollback", "--apply") == 0
+    assert rig.dump(rig.db) == app
+    assert torrent().files == files and torrent().save_path == str(rig.show.parent)
+    assert s.bdecode(blob)[0] == {k: v for k, v in s.bdecode(
+        sqlite3.connect(rig.qbt).execute("SELECT libtorrent_resume_data FROM torrents WHERE"
+                                         " torrent_id=?", (ih,)).fetchone()[0])[0].items()
+        if k != b"mapped_files"}

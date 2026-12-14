@@ -79,6 +79,7 @@ from tools.lb_migrate_copy import (  # noqa: E402
     copy_all,
     verify_all,
 )
+from tools.lb_migrate_names import folder_names  # noqa: E402
 
 DB = REPO / "data" / "losslessbob.db"
 OUT = REPO / "data" / "exports" / "lb_migrate"
@@ -198,27 +199,38 @@ def lb_facts(conn: sqlite3.Connection) -> dict[str, tuple[str, int | None]]:
 
 def find_homes(conn: sqlite3.Connection, units: set[str], sources: list[str], dest: str,
                ) -> tuple[dict[str, str], list[tuple[str, str, str]]]:
-    """Choose the new place of every moved folder.
+    """Choose the new place and the canonical name of every moved folder.
 
     Returns:
         ``({folder: new path}, problems)``. Two collection folders never share a place.
+        Collection folders inside a moved one are listed too when their name changes.
     """
     facts = lb_facts(conn)
+    where = {u: new_home(split_mount(u, sources)[1], *facts.get(u, ())) for u in units}
+    nested = {p: up for (p,) in conn.execute("SELECT disk_path FROM my_collection")
+              for p in [(p or "").rstrip("/")] if p not in units
+              for up in map(str, PurePosixPath(p).parents) if up in units}
+    names = folder_names(conn, {
+        u: (where[nested.get(u, u)] or "").startswith(PRIVATE + "/") for u in (*units, *nested)})
     homes: dict[str, str] = {}
     problems: list[tuple[str, str, str]] = []
     owner: dict[str, str] = {}
     for u in sorted(units):
-        rel = split_mount(u, sources)[1]
-        new = new_home(rel, *facts.get(u, ()))
+        rel, new = split_mount(u, sources)[1], where[u]
         if new is None:
             problems.append(("refused: no year to file it under", u, ""))
             new = rel
+        if u in names and not is_overlay(u, sources):
+            new = str(PurePosixPath(new).with_name(names[u]))
         homes[u] = f"{dest}/{new}"
         if is_overlay(u, sources):
             continue       # the same overlay on two drives merges; its files are compared
         if new in owner and new != rel:
             problems.append(("refused: two folders want the same new place", u, owner[new]))
         owner.setdefault(new, u)
+    for p in sorted(nested):        # outer folders first
+        if names[p] != PurePosixPath(p).name:
+            homes[p] = f"{moved(str(PurePosixPath(p).parent), homes)}/{names[p]}"
     return homes, problems
 
 
@@ -235,14 +247,20 @@ def moved_save(save: str, content: str, homes: dict[str, str]) -> str | None:
     """New save path of a torrent, from where its content goes.
 
     A torrent is saved beside its folder, and folders of one old parent may now have
-    different ones.
+    different ones. The folder itself may get another name (see ``torrent_files``).
     """
     save, content = save.rstrip("/"), content.rstrip("/")
     new = moved(content, homes)
     if new is None or not (content + "/").startswith(save + "/"):
         return None
-    below = content[len(save):]
-    return new[:len(new) - len(below)] if new.endswith(below) else None
+    depth = len(PurePosixPath(content).parts) - len(PurePosixPath(save).parts)
+    return str(PurePosixPath(new).parents[depth - 1]) if depth else new
+
+
+def renamed(homes: dict[str, str]) -> dict[str, str]:
+    """The moved folders that get another name: ``{folder: new path}``."""
+    return {u: new for u, new in homes.items()
+            if PurePosixPath(u).name != PurePosixPath(new).name}
 
 
 def moved_root(root: str, sources: list[str], dest: str) -> str | None:
@@ -375,6 +393,7 @@ def walk_units(sources: list[str], units: set[str], homes: dict[str, str],
             tree = scan.tree[root] = {}
             progress.item = root
             for d, _, names in os.walk(root, onerror=lambda e: scan.unreadable.append(str(e))):
+                new_dir = moved(d, homes)
                 for n in names:
                     full = os.path.join(d, n)
                     try:
@@ -387,7 +406,7 @@ def walk_units(sources: list[str], units: set[str], homes: dict[str, str],
                         continue
                     scan.files += 1
                     progress.add(1)
-                    rel = homes[root] + full[len(root):]
+                    rel = f"{new_dir}/{n}"
                     if rel in seen:
                         same = "same size" if seen[rel][1] == st.st_size else "DIFFERENT size"
                         scan.collisions.append((rel, f"{seen[rel][0]} + {source}", same))
@@ -644,6 +663,8 @@ def plan(args: argparse.Namespace) -> int:
                     new[len(dest) + 1:].split("/")[0]) for u, new in scan.homes.items())
     for (old, new), n in sorted(tops.items()):
         say(f"  {n:>7,}  {old} -> {new}\n")
+    others = renamed(scan.homes)
+    say(f"  {len(others):>7,}  folders get their canonical name (names.csv)\n")
     if checked := private_checked(conn):
         say(f"LB's private list last checked {checked}; tools/check_private_pages.py"
             " --again checks it anew\n")
@@ -701,6 +722,10 @@ def plan(args: argparse.Namespace) -> int:
     with (reports / "folders.csv").open("w", newline="", encoding="utf-8",
                                          errors="surrogateescape") as fh:
         csv.writer(fh).writerows([("old_folder", "new_folder"), *sorted(scan.homes.items())])
+    with (reports / "names.csv").open("w", newline="", encoding="utf-8",
+                                       errors="surrogateescape") as fh:
+        csv.writer(fh).writerows([("old_name", "new_name", "old_folder"), *sorted(
+            (PurePosixPath(u).name, PurePosixPath(new).name, u) for u, new in others.items())])
     with (reports / "relink.csv").open("w", newline="", encoding="utf-8",
                                         errors="surrogateescape") as fh:
         csv.writer(fh).writerows([("overlay_file", "collection_file", "bytes"), *relink.rows])
