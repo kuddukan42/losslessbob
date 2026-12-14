@@ -260,6 +260,28 @@ class TestScrapeEntryLocalPages:
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
+    def test_soft_404_keeps_private_details(self, monkeypatch):
+        import backend.scraper as scraper
+        db_path, conn, tmp_dir = _make_db()
+        try:
+            _patch_site_dirs(monkeypatch, tmp_dir)
+            conn.execute("INSERT INTO entries(lb_number, date_str, location, description,"
+                         " setlist, status, metadata_source) VALUES (2686, '7/1/96', 'Munster',"
+                         " 'notes', '1. Song', 'private', 'private_import')")
+            conn.commit()
+
+            class Page:
+                text = SOFT_404_HTML
+
+            monkeypatch.setattr(scraper, "_fetch", lambda *a, **k: (Page(), 200))
+            result = scraper.scrape_entry(2686, force=True, download_files=False, db_path=db_path)
+            assert result["missing"] is True
+            row = conn.execute("SELECT date_str, location, description, setlist, status"
+                               " FROM entries WHERE lb_number=2686").fetchone()
+            assert tuple(row) == ("7/1/96", "Munster", "notes", "1. Song", "private")
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
     def test_soft_404_marks_entry_missing(self, monkeypatch):
         db_path, conn, tmp_dir = _make_db()
         try:

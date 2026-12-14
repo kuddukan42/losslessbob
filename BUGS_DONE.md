@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-400: Scraper wipes a private entry's details when the site answers with its 'not found' page
+Status: Fixed
+File(s): backend/scraper.py
+Reported: 2026-12-14
+Fixed: 2026-12-14
+Root cause: The soft-404 upsert in scrape_entry overwrote every column of an existing row, whatever its status.
+Fix: The upsert leaves rows with status 'private' or a metadata_source alone; test in tests/test_scraper.py.
+
 BUG-398: ranker_rerank backlog never clears (1,971 after a rerank), keeping compute_show_picks blocked
 Status: Fixed
 File(s): backend/ranker_jobs.py,concert_ranker/cli.py

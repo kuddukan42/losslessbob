@@ -312,7 +312,8 @@ def scrape_entry(
         local_page.write_text(rewritten, encoding="utf-8")
 
     if _is_soft_404(html_text):
-        # Server returned 200 but with an error page — treat as missing.
+        # Server returned 200 but with an error page — treat as missing. A private
+        # entry never had a page; its details are the curator's own and stay.
         if local_page.exists():
             local_page.unlink(missing_ok=True)
         _lb_missing = lb_number
@@ -323,7 +324,8 @@ def scrape_entry(
                    VALUES(?, '', '', '', '', '', '', '', 'missing')
                    ON CONFLICT(lb_number) DO UPDATE SET
                    status='missing', date_str='', location='', cdr='', rating='',
-                   timing='', description='', setlist=''""",
+                   timing='', description='', setlist=''
+                   WHERE status != 'private' AND metadata_source IS NULL""",
                 (_lb_missing,),
             )
         )

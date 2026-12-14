@@ -1,3 +1,7 @@
+[2026-12-14] — Private LBs: safe re-scrape, read-only page check (BUG-400, TODO-378)
+Fixed: backend/scraper.py: a "not found" page no longer blanks a private entry's date, location, description and setlist
+Added: tools/check_private_pages.py: asks the site which private LBs now have a page, without writing to the DB; resumable CSV in data/exports/lb_migrate/private_pages.csv
+Added: tests/test_scraper.py: +1 test
 [2026-12-14] — LB move: new folder layout on the new drive (TODO-378)
 Changed: tools/lb_migrate.py, lb_migrate_copy.py, lb_migrate_switch.py: each folder is filed by what LB lists (lb_master): public to LB-Public/<year>/, private flat into LB-Private/, whatever its old place (Concerts, LB HOPPER, LK Collections, Double LBs, PRIVATE LB) or NFT mark; without an LB page the old place decides; seed folders keep theirs. Plan lists the new layout and when the private list was last checked, and writes folders.csv (old -> new); two folders wanting one place, or no year to file under, block the plan; torrent save paths follow their folder; the filing mount becomes <dest>/LB-Public
 Changed: tools/lb_migrate.py check: no longer needs --source
