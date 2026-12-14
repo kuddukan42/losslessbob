@@ -1,3 +1,7 @@
+[2026-12-14] — LB move: new folder layout on the new drive (TODO-378)
+Changed: tools/lb_migrate.py, lb_migrate_copy.py, lb_migrate_switch.py: Concerts, LK Collections and Double LBs go to LB-Public/<year>/; private, NFT and no-torrent folders and PRIVATE LB go flat into LB-Private/; seed folders and LB HOPPER keep their place. Plan lists the new layout and writes folders.csv (old -> new); two folders wanting one place, or no year to file under, block the plan; torrent save paths follow their folder; the filing mount becomes <dest>/LB-Public
+Changed: tools/lb_migrate.py check: no longer needs --source
+Added: tests/test_lb_migrate.py: +12 tests
 [2026-12-14] — LB move: phone menu with background jobs (TODO-378)
 Added: tools/lb_migrate_menu.py: curses menu for every lb_migrate.py step, sized for a 40-column phone over SSH + tmux (--tmux, --status): next step, live progress (speed, time left, stall warning), stop, logs, problem lists, trial scope, copy + verify + check in a row; the real switch and its undo need a typed word
 Added: tools/lb_migrate_jobs.py: runs the steps detached from the terminal, one job at a time, with a dated log and a state file in data/logs/lb_migrate/; a stop saves progress; switch/rollback --apply cannot be stopped

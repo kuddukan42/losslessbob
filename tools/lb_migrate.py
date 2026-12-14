@@ -19,6 +19,12 @@ Usage:
   .venv/bin/python3 tools/lb_migrate.py confirm --dest /mnt/NEWDRIVE
   .venv/bin/python3 tools/lb_migrate.py rollback --dest /mnt/NEWDRIVE [--apply]
 
+The new drive gets a tidier layout than the old ones (:func:`new_home`):
+``LB-Public/<year>/`` takes the folders of Concerts, LK Collections and Double LBs;
+``LB-Private/`` takes every private, NFT or no-torrent folder, PRIVATE LB included.
+Seed folders and LB HOPPER keep their place. Folder names never change. A folder that
+holds several LB numbers is one folder: copied once, and all its records follow it.
+
 Only these move; everything else on the old drives stays where it is:
   * every folder in ``my_collection``
   * the TUIT/WTRF seed overlays recorded for those LB numbers, and any other
@@ -41,7 +47,8 @@ of unfinished torrents always keep their own copies.
 
 Output: a summary on stdout, and in data/exports/lb_migrate/ ``plan.json``,
 ``problems.csv``, ``relink.csv`` (overlay file -> collection file) and
-``torrents.csv`` (every torrent's old and new save path).
+``torrents.csv`` (every torrent's old and new save path) and ``folders.csv``
+(every folder's old and new place).
 """
 from __future__ import annotations
 
@@ -49,6 +56,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import shutil
 import sqlite3
 import stat
@@ -76,6 +84,11 @@ OUT = REPO / "data" / "exports" / "lb_migrate"
 SOURCES = ("/mnt/DYLAN1", "/mnt/DYLAN2", "/mnt/DYLAN3")
 QBT_DB = (Path.home() / ".var/app/org.qbittorrent.qBittorrent/data/qBittorrent/torrents.db")
 SEEDS_SUFFIX = " Seeds"
+PUBLIC, PRIVATE = "LB-Public", "LB-Private"      # on the new drive
+PRIVATE_TOPS = ("LB-Private", "PRIVATE LB")      # on the old ones
+BY_YEAR_TOPS = ("LK Collections", "Double LBs")  # refiled below LB-Public/<year>
+# A folder somebody marked as not to be shared, whatever LB's status says now.
+MARKED_PRIVATE = re.compile(r"-NFT\b|\bno[ -]?torrent", re.IGNORECASE)
 HEADROOM = 0.05          # share of the new drive to leave free
 RELINK_MIN = 1 << 20     # smaller files (sidecars) stay separate copies: no space to win
 
@@ -104,6 +117,7 @@ class Scan:
     collisions: list[tuple[str, str, str]] = field(default_factory=list)
     # {moved folder: {relative path: (size, (device, inode))}}
     tree: dict[str, dict[str, tuple[int, tuple[int, int]]]] = field(default_factory=dict)
+    homes: dict[str, str] = field(default_factory=dict)      # {moved folder: its new path}
 
 
 @dataclass
@@ -124,10 +138,91 @@ def split_mount(path: str, sources: list[str]) -> tuple[str, str] | None:
     return None
 
 
-def map_path(path: str, sources: list[str], dest: str) -> str | None:
+def new_home(rel: str, private: bool) -> str | None:
+    """Where a folder goes, relative to the new drive.
+
+    Args:
+        rel: The folder relative to its old drive.
+        private: LB lists it, or a recording inside it, as private.
+
+    Returns:
+        The new place, or None when no year can be told for a folder that needs one.
+    """
+    parts = rel.split("/")
+    top, name = parts[0], parts[-1]
+    if top.endswith(SEEDS_SUFFIX):
+        return rel
+    if private or top in PRIVATE_TOPS or MARKED_PRIVATE.search(name):
+        return f"{PRIVATE}/{name}"
+    if top == "Concerts":
+        return "/".join([PUBLIC, *parts[1:]])
+    if top in BY_YEAR_TOPS:
+        for text in (name, *parts[1:-1]):
+            if year := re.match(r"(19[4-9]\d|20\d\d)(?!\d)", text):
+                return f"{PUBLIC}/{year[1]}/{name}"
+        return None
+    return rel
+
+
+def find_homes(conn: sqlite3.Connection, units: set[str], sources: list[str], dest: str,
+               ) -> tuple[dict[str, str], list[tuple[str, str, str]]]:
+    """Choose the new place of every moved folder.
+
+    Returns:
+        ``({folder: new path}, problems)``. Two collection folders never share a place.
+    """
+    has = conn.execute("SELECT 1 FROM sqlite_master WHERE name='lb_master'").fetchone()
+    private = {p for (path,) in conn.execute(
+        "SELECT disk_path FROM my_collection JOIN lb_master USING (lb_number)"
+        " WHERE lb_status='private' AND disk_path IS NOT NULL")
+        for p in (path.rstrip("/"), *map(str, PurePosixPath(path).parents))} if has else set()
+    homes: dict[str, str] = {}
+    problems: list[tuple[str, str, str]] = []
+    owner: dict[str, str] = {}
+    for u in sorted(units):
+        rel = split_mount(u, sources)[1]
+        new = new_home(rel, u in private)
+        if new is None:
+            problems.append(("refused: no year to file it under", u, ""))
+            new = rel
+        homes[u] = f"{dest}/{new}"
+        if is_overlay(u, sources):
+            continue       # the same overlay on two drives merges; its files are compared
+        if new in owner and new != rel:
+            problems.append(("refused: two folders want the same new place", u, owner[new]))
+        owner.setdefault(new, u)
+    return homes, problems
+
+
+def moved(path: str, homes: dict[str, str]) -> str | None:
     """Translate an old path to the new drive, or None when it does not move."""
-    hit = split_mount(path, sources)
-    return f"{dest}/{hit[1]}" if hit else None
+    path = path.rstrip("/")
+    for p in (path, *map(str, PurePosixPath(path).parents)):
+        if p in homes:
+            return homes[p] + path[len(p):]
+    return None
+
+
+def moved_save(save: str, content: str, homes: dict[str, str]) -> str | None:
+    """New save path of a torrent, from where its content goes.
+
+    A torrent is saved beside its folder, and folders of one old parent may now have
+    different ones.
+    """
+    save, content = save.rstrip("/"), content.rstrip("/")
+    new = moved(content, homes)
+    if new is None or not (content + "/").startswith(save + "/"):
+        return None
+    below = content[len(save):]
+    return new[:len(new) - len(below)] if new.endswith(below) else None
+
+
+def moved_root(root: str, sources: list[str], dest: str) -> str | None:
+    """New place of a filing root such as ``/mnt/DYLAN1/Concerts``."""
+    if not (hit := split_mount(root, sources)):
+        return None
+    top, *rest = hit[1].split("/")
+    return "/".join([dest, {"Concerts": PUBLIC, "PRIVATE LB": PRIVATE}.get(top, top), *rest])
 
 
 def db_paths(conn: sqlite3.Connection) -> dict[str, list[str]]:
@@ -232,16 +327,16 @@ def linked_overlays(sources: list[str], units: set[str],
     return found
 
 
-def walk_units(sources: list[str], units: set[str]) -> tuple[Scan, set[tuple[int, int]]]:
+def walk_units(sources: list[str], units: set[str], homes: dict[str, str],
+               ) -> tuple[Scan, set[tuple[int, int]]]:
     """Walk every moved folder, counting space per inode and finding clashes.
 
-    Two drives merging into one tree collide when both hold a file at the same
-    relative path.
+    Two drives merging into one tree collide when files of both want the same new path.
 
     Returns:
         ``(scan, inodes with hardlinks outside the moved folders)``.
     """
-    scan = Scan()
+    scan = Scan(homes=homes)
     seen: dict[str, tuple[str, int]] = {}
     loose: set[tuple[int, int]] = set()
     progress = Progress(0, "walked", "files")
@@ -264,7 +359,7 @@ def walk_units(sources: list[str], units: set[str]) -> tuple[Scan, set[tuple[int
                         continue
                     scan.files += 1
                     progress.add(1)
-                    rel = full[len(source) + 1:]
+                    rel = homes[root] + full[len(root):]
                     if rel in seen:
                         same = "same size" if seen[rel][1] == st.st_size else "DIFFERENT size"
                         scan.collisions.append((rel, f"{seen[rel][0]} + {source}", same))
@@ -398,11 +493,13 @@ def survey(conn: sqlite3.Connection, sources: list[str], dest: str, lbs: set[int
         ``(folders, problems, walk, overlays found by hardlink only)``.
     """
     units, problems = pick_units(conn, sources, lbs, dest)
-    scan, loose = walk_units(sources, units)
+    homes, clashes = find_homes(conn, units, sources, dest)
+    scan, loose = walk_units(sources, units, homes)
     if extra := linked_overlays(sources, units, loose):
         units |= extra
-        scan, _ = walk_units(sources, units)
-    return units, problems, scan, extra
+        homes, clashes = find_homes(conn, units, sources, dest)
+        scan, _ = walk_units(sources, units, homes)
+    return units, problems + clashes, scan, extra
 
 
 def tib(n: float) -> str:
@@ -466,7 +563,7 @@ def plan(args: argparse.Namespace) -> int:
             problems.append(("torrent content missing", content, t["hash"]))
         rows.append({"hash": t["hash"], "name": t["name"], "state": t["state"],
                      "progress": t["progress"], "old_save_path": t["save_path"],
-                     "new_save_path": map_path(t["save_path"].rstrip("/"), sources, dest),
+                     "new_save_path": moved_save(t["save_path"], content, scan.homes),
                      "content_on_disk": there})
 
     problems += [("name clash", c[0], f"{c[1]}, {c[2]}") for c in scan.collisions]
@@ -489,6 +586,11 @@ def plan(args: argparse.Namespace) -> int:
         f" ({len(extra)} unrecorded, found by hardlink)\n")
     for root, n in sorted(scan.by_top.items()):
         say(f"  {tib(n):>10}  from {root}\n")
+    say("\nNew layout\n")
+    tops = Counter((split_mount(u, sources)[1].split("/")[0],
+                    new[len(dest) + 1:].split("/")[0]) for u, new in scan.homes.items())
+    for (old, new), n in sorted(tops.items()):
+        say(f"  {n:>7,}  {old} -> {new}\n")
     say(f"\nFiles                {scan.files:,}\nSaved by hardlinks   {tib(scan.bytes_linked)}\n"
         f"Space needed         {tib(scan.bytes_unique)}  with duplicates copied\n"
         f"                     {tib(needed)}  with duplicates linked\n"
@@ -540,6 +642,9 @@ def plan(args: argparse.Namespace) -> int:
         "bytes": scan.bytes_unique, "bytes_relinked": needed,
         "relink_files": len(relink.rows), "by_top": scan.by_top,
         "qbt_checked": not args.no_qbt, "blocked": blocked}, indent=2))
+    with (reports / "folders.csv").open("w", newline="", encoding="utf-8",
+                                         errors="surrogateescape") as fh:
+        csv.writer(fh).writerows([("old_folder", "new_folder"), *sorted(scan.homes.items())])
     with (reports / "relink.csv").open("w", newline="", encoding="utf-8",
                                         errors="surrogateescape") as fh:
         csv.writer(fh).writerows([("overlay_file", "collection_file", "bytes"), *relink.rows])
@@ -556,23 +661,23 @@ def plan(args: argparse.Namespace) -> int:
         f"  ({reports})\n")
     if blocked or args.cmd != "copy":
         return int(blocked)
-    entries = build_entries(scan.tree, relink.rows, sources, lambda p: is_overlay(p, sources),
-                            str(PurePosixPath(args.first)))
-    return copy_all(entries, [split_mount(u, sources)[1] for u in sorted(units)], dest, sources,
+    entries = build_entries(scan.tree, relink.rows,
+                            lambda p: moved(p, scan.homes)[len(dest) + 1:],
+                            lambda p: is_overlay(p, sources), str(PurePosixPath(args.first)))
+    return copy_all(entries, [h[len(dest) + 1:] for _, h in sorted(scan.homes.items())],
+                    dest, sources,
                     args.out, reserve, args.apply)
 
 
 def check(args: argparse.Namespace) -> int:
     """Look for damaged audio among the copied files."""
-    sources = [str(PurePosixPath(s)) for s in (args.source or SOURCES)]
     conn = sqlite3.connect(f"{args.db.resolve().as_uri()}?mode=ro", uri=True)
     md5_lbs: dict[str, set[int]] = {}
     for md5, lb in conn.execute(
             "SELECT lower(checksum), lb_number FROM checksums WHERE chk_type='m'"):
         md5_lbs.setdefault(md5, set()).add(lb)
-    folders = {hit[1]: lb for lb, path in conn.execute(
-        "SELECT lb_number, disk_path FROM my_collection")
-        if (hit := split_mount(path or "", sources))}
+    folders = {path.rstrip("/"): lb for lb, path in conn.execute(
+        "SELECT lb_number, disk_path FROM my_collection WHERE disk_path LIKE '/%'")}
     return check_audio(str(PurePosixPath(args.dest)), args.out, md5_lbs, folders)
 
 

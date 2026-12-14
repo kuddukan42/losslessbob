@@ -76,24 +76,20 @@ class Entry:
 
 
 def build_entries(tree: dict[str, dict[str, tuple[int, tuple[int, int]]]],
-                  relinks: list[tuple[str, str, int]], sources: list[str],
+                  relinks: list[tuple[str, str, int]], rel: Callable[[str], str],
                   is_overlay: Callable[[str], bool], first: str = "") -> list[Entry]:
     """Turn the planner's walk into the names to create, one copy per inode.
 
     Args:
         tree: ``Scan.tree``: moved folder to its files.
         relinks: ``Relink.rows``: overlay file, collection file, size.
-        sources: Source drive roots.
+        rel: Gives the new path of an old one, relative to the new drive.
         is_overlay: Whether a path lies in a ``* Seeds`` folder.
         first: Source drive whose collection folders are copied before the others.
 
     Returns:
         Copies first (collection before overlays), then relinks, then links.
     """
-    def rel(path: str) -> str:
-        root = next(s for s in sources if path.startswith(s + "/"))
-        return path[len(root) + 1:]
-
     groups: dict[tuple[int, int], list[str]] = {}
     sizes: dict[tuple[int, int], int] = {}
     for folder, files in tree.items():
@@ -650,7 +646,7 @@ def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
         dest: New drive root.
         out: Folder of the state database.
         md5_lbs: MD5 to the LB numbers that list it.
-        lb_folders: Collection folder relative to the drive root, to its LB number.
+        lb_folders: Recorded collection folder to its LB number.
 
     Returns:
         0 when nothing is damaged.
@@ -662,10 +658,12 @@ def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
     root = os.fsencode(dest)
     folders = {os.fsencode(k): v for k, v in lb_folders.items()}
 
-    def lb_of(rel: bytes) -> int | None:
-        while rel := os.path.dirname(rel):
-            if rel in folders:
-                return folders[rel]
+    def lb_of(r: sqlite3.Row) -> int | None:
+        for path in (r["src"], os.path.join(root, r["rel"])):      # before and after a switch
+            while len(path) > 1:
+                path = os.path.dirname(path)
+                if path in folders:
+                    return folders[path]
         return None
 
     try:
@@ -700,7 +698,7 @@ def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
             finally:
                 state.conn.commit()
             final = state.conn.execute(
-                "SELECT rel, md5, audio FROM files WHERE current=1 AND status='copied' AND audio"
+                "SELECT rel, src, md5, audio FROM files WHERE current=1 AND status='copied' AND audio"
                 " IS NOT NULL ORDER BY rel").fetchall()
     except DestError as e:
         say(f"STOPPED: {e}\n")
@@ -713,16 +711,16 @@ def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
     held: dict[int, set[str]] = {}
     spare: dict[int, list[bytes]] = {}
     for r in final:
-        lb = lb_of(r["rel"])
+        lb = lb_of(r)
         if lb is not None:
             held.setdefault(lb, set()).add(r["md5"])
     for r in final:
-        if lb_of(r["rel"]) is None:
+        if lb_of(r) is None:
             for lb in md5_lbs.get(r["md5"], ()):
                 if r["md5"] not in held.get(lb, set()):
                     spare.setdefault(lb, []).append(r["rel"])
-    bad = [(r["audio"][9:], lb_of(r["rel"]), show(r["rel"]), "; ".join(
-        show(x) for x in spare.get(lb_of(r["rel"]) or -1, [])))
+    bad = [(r["audio"][9:], lb_of(r), show(r["rel"]), "; ".join(
+        show(x) for x in spare.get(lb_of(r) or -1, [])))
         for r in final if r["audio"].startswith("damaged")]
     with (out / "damaged.csv").open("w", newline="", encoding="utf-8") as fh:
         csv.writer(fh).writerows([("problem", "lb", "file", "possible_good_copy"), *bad])

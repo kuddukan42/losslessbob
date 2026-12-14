@@ -192,3 +192,43 @@ def test_torrent_over_partly_moved_folder_stays_and_does_not_block(drives, tmp_p
 def test_name_too_long_for_linux_blocks() -> None:
     scan = m.Scan(tree={"/mnt/D1/a": {"é" * 130 + ".flac": (1, (1, 1)), "ok.flac": (1, (1, 2))}})
     assert len(m.long_names(scan)) == 1
+
+
+@pytest.mark.parametrize(("old", "private", "new"), [
+    ("Concerts/1997/a (LB-1)", False, "LB-Public/1997/a (LB-1)"),
+    ("Concerts/1997/a (LB-1)", True, "LB-Private/a (LB-1)"),
+    ("Concerts/2026/a (LB-1)-NFT", False, "LB-Private/a (LB-1)-NFT"),
+    ("LB-Private/a LB 5 NO TORRENT", False, "LB-Private/a LB 5 NO TORRENT"),
+    ("PRIVATE LB/2018 NOTorrent/a LB-1", False, "LB-Private/a LB-1"),
+    ("LK Collections/1980/Leg 1 DVD 1/bd80-01-21 Denver LB-116", False,
+     "LB-Public/1980/bd80-01-21 Denver LB-116"),
+    ("Double LBs/2003-07-27 x LB-1214-LB-1410-v", False,
+     "LB-Public/2003/2003-07-27 x LB-1214-LB-1410-v"),
+    ("Double LBs/undated LB-1-LB-2", False, None),
+    ("TUIT Seeds/a-NFT", False, "TUIT Seeds/a-NFT"),
+    ("LB HOPPER/1989-07-20 a", False, "LB HOPPER/1989-07-20 a")])
+def test_new_layout(old, private, new):
+    assert m.new_home(old, private) == new
+
+
+def test_homes_use_lb_status_and_refuse_a_shared_place():
+    conn = sqlite3.connect(":memory:")
+    conn.executescript("CREATE TABLE my_collection (lb_number, disk_path);"
+                       "CREATE TABLE lb_master (lb_number, lb_status);"
+                       "INSERT INTO my_collection VALUES (1, '/o/Concerts/1990/two'),"
+                       " (2, '/o/Concerts/1990/two'), (3, '/o/Concerts/1980/s'),"
+                       " (4, '/o/LK Collections/1980/x/s');"
+                       "INSERT INTO lb_master VALUES (1, 'public'), (2, 'private');")
+    units = {r[0] for r in conn.execute("SELECT disk_path FROM my_collection")}
+    homes, problems = m.find_homes(conn, units, ["/o"], "/n")
+    assert homes["/o/Concerts/1990/two"] == "/n/LB-Private/two"
+    assert [p[0] for p in problems] == ["refused: two folders want the same new place"]
+
+
+def test_torrent_save_path_follows_its_folder():
+    homes = {"/o/LK Collections/1980/Leg 1/show": "/n/LB-Public/1980/show"}
+    save = "/o/LK Collections/1980/Leg 1"
+    assert m.moved_save(save + "/", save + "/show", homes) == "/n/LB-Public/1980"
+    assert m.moved_save(save, save + "/show/1.flac", homes) == "/n/LB-Public/1980"
+    assert m.moved_save(save + "/show", save + "/show", homes) == "/n/LB-Public/1980/show"
+    assert m.moved_save(save, save + "/other", homes) is None

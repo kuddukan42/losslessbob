@@ -188,15 +188,14 @@ def not_ready(scan: m.Scan, dest: str, state_path: Path) -> list[tuple[str, str]
     """
     conn = sqlite3.connect(f"{state_path.resolve().as_uri()}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
-    rows = {r["src"]: r for r in conn.execute(
+    rows = {r["rel"]: r for r in conn.execute(
         "SELECT rel, src, size, mtime, kind, target, status, verified FROM files")}
     conn.close()
-    srcs = {r["rel"]: r["src"] for r in rows.values()}
     root = os.fsencode(dest)
 
-    def why(path: bytes) -> str:
-        row = rows.get(path)
-        if row is None:
+    def why(path: bytes, rel: bytes) -> str:
+        row = rows.get(rel)
+        if row is None or row["src"] != path:
             return "not copied yet"
         if row["status"] not in ("copied", "linked"):
             return f"copy is {row['status']}"
@@ -205,7 +204,7 @@ def not_ready(scan: m.Scan, dest: str, state_path: Path) -> list[tuple[str, str]
         try:
             src = os.stat(path)
             if row["kind"] == "link":
-                if not os.path.samefile(path, srcs.get(row["target"], b"")):
+                if not os.path.samefile(path, rows[row["target"]]["src"]):
                     return "hardlink changed since the copy"
             elif (src.st_size, src.st_mtime_ns) != (row["size"], row["mtime"]):
                 return "changed since the copy"
@@ -222,7 +221,8 @@ def not_ready(scan: m.Scan, dest: str, state_path: Path) -> list[tuple[str, str]
     for folder, files in scan.tree.items():
         for name in files:
             full = f"{folder}/{name}"
-            if reason := why(os.fsencode(full)):
+            new = f"{scan.homes[folder]}/{name}"[len(dest) + 1:]
+            if reason := why(os.fsencode(full), os.fsencode(new)):
                 out.append((full, reason))
     return out
 
@@ -235,13 +235,12 @@ def _size_links(path: str) -> tuple[int, int] | None:
     return st.st_size, st.st_nlink
 
 
-def judge_torrent(t: Torrent, sources: list[str], dest: str) -> tuple[list[str], bool, int]:
-    """Compare a torrent's files on both drives.
+def judge_torrent(t: Torrent, new_save: str) -> tuple[list[str], bool, int]:
+    """Compare a torrent's files on both drives, *new_save* being its new save path.
 
     Returns:
         ``(files the new drive lacks, must stay stopped, files on neither drive)``.
     """
-    new_save = m.map_path(t.save_path, sources, dest)
     unlocked, lacking, nowhere = set(t.unlocked), [], 0
     stop = not t.complete
     for f in t.files:
@@ -255,13 +254,13 @@ def judge_torrent(t: Torrent, sources: list[str], dest: str) -> tuple[list[str],
     return lacking, stop, nowhere
 
 
-def app_changes(conn: sqlite3.Connection, units: set[str], sources: list[str], dest: str,
+def app_changes(conn: sqlite3.Connection, homes: dict[str, str], sources: list[str], dest: str,
                 full: bool) -> list[Change]:
     """List the app DB edits that make it use the new drive.
 
     Args:
         conn: Connection to the app DB (only read here).
-        units: Folders being switched.
+        homes: Folders being switched, to their new paths.
         sources: Old drive roots.
         dest: New drive root.
         full: False for a trial, which leaves year routes and settings alone.
@@ -271,10 +270,9 @@ def app_changes(conn: sqlite3.Connection, units: set[str], sources: list[str], d
     for where, paths in m.db_paths(conn).items():
         table, col = where.split(".")
         if table != "collection_mounts":
-            out += [Change(table, col, p, m.map_path(p, sources, dest)) for p in paths
-                    if m.in_units(p, units)]
+            out += [Change(table, col, p, new) for p in paths if (new := m.moved(p, homes))]
     if "collection_mounts" in tables:
-        mounts = [(i, root.rstrip("/"), m.map_path(root, sources, dest)) for i, root in
+        mounts = [(i, root.rstrip("/"), m.moved_root(root.rstrip("/"), sources, dest)) for i, root in
                   conn.execute("SELECT id, root_path FROM collection_mounts").fetchall()]
         have = {root: i for i, root, _ in mounts}
         taken = {r[0] for r in conn.execute("SELECT label FROM collection_mounts")}
@@ -293,15 +291,16 @@ def app_changes(conn: sqlite3.Connection, units: set[str], sources: list[str], d
             new_id = str(have[new_root])
             if "file_inventory" in tables:
                 out += [Change("file_inventory", u[len(root) + 1:], str(old_id), new_id)
-                        for u in sorted(units) if u.startswith(root + "/")]
+                        for u, new in sorted(homes.items()) if u.startswith(root + "/")
+                        and new == new_root + u[len(root):]]      # else it left this root
             if full and "collection_routes" in tables:
                 out += [Change("collection_routes", str(y), str(old_id), new_id) for (y,) in
                         conn.execute("SELECT year FROM collection_routes WHERE mount_id=?",
                                      (old_id,))]
     if full and "meta" in tables:
         hit = conn.execute("SELECT value FROM meta WHERE key=?", (PRIVATE_KEY,)).fetchone()
-        if hit and (new := m.map_path(hit[0] or "", sources, dest)):
-            out.append(Change("meta", PRIVATE_KEY, hit[0], new))
+        if hit and m.split_mount(hit[0] or "", sources):
+            out.append(Change("meta", PRIVATE_KEY, hit[0], f"{dest}/{m.PRIVATE}"))
     return out
 
 
@@ -482,27 +481,32 @@ def _switch(args: argparse.Namespace, sources: list[str], dest: str, lbs: set[in
            if p[0].startswith(("refused", "missing collection", "collection folder not"))]
     bad += [f"unreadable: {e}" for e in scan.unreadable]
     bad += [f"{why}: {path}" for path, why in not_ready(scan, dest, state_path)]
-    bad += [f"missing on the new drive: {u}" for u in units
-            if not os.path.isdir(m.map_path(u, sources, dest))]
+    homes = scan.homes
+    bad += [f"missing on the new drive: {new}" for new in homes.values()
+            if not os.path.isdir(new)]
 
     moving, stopped, lacking, nowhere, parts = [], [], [], 0, []
     for t in read_torrents(args.qbt_db, sources):
         if not m.in_units(t.content, units):
             continue
-        lack, stop, absent = judge_torrent(t, sources, dest)
+        new_save = m.moved_save(t.save_path, t.content, homes)
+        if new_save is None:
+            bad.append(f"cannot tell the new folder of torrent: {t.name}")
+            continue
+        lack, stop, absent = judge_torrent(t, new_save)
         lacking += lack
         nowhere += absent
         if m.split_mount(t.download_path, sources):
             bad.append(f"torrent has its own download folder: {t.name}")
-        moving.append((t, stop))
+        moving.append((t, new_save, stop))
         if stop:
             stopped.append(t.name)
         # Pieces of unwanted files wait in a hidden file beside the torrent.
-        part = f"{t.save_path}/.{t.infohash}.parts"
-        if os.path.exists(part) and not os.path.lexists(m.map_path(part, sources, dest)):
-            parts.append(part)
+        part = f".{t.infohash}.parts"
+        if os.path.exists(f"{t.save_path}/{part}") and not os.path.lexists(f"{new_save}/{part}"):
+            parts.append((f"{t.save_path}/{part}", f"{new_save}/{part}"))
     bad += [f"torrent file not on the new drive: {p}" for p in lacking]
-    changes = app_changes(ro, units, sources, dest, full=not lbs)
+    changes = app_changes(ro, homes, sources, dest, full=not lbs)
     ro.close()
 
     say(f"\nSwitching {len(units):,} folders to {dest}\n  {len(moving):>7,}  torrents\n")
@@ -526,17 +530,16 @@ def _switch(args: argparse.Namespace, sources: list[str], dest: str, lbs: set[in
     for db in (args.db, args.qbt_db):
         say(f"Backup: {backup(db, args.backups, stamp)}\n")
     journal = _journal(args.out)
-    edits = [(t.key, t.save_path, m.map_path(t.save_path, sources, dest), stop)
-             for t, stop in moving]
+    edits = [(t.key, t.save_path, new_save, stop) for t, new_save, stop in moving]
     with journal:
         journal.executemany(
             "INSERT INTO changes (batch, what, col, old, new) VALUES (?,?,?,?,?)",
             [(stamp, "torrent", t.infohash, old, new)
-             for (t, _), (_, old, new, _) in zip(moving, edits, strict=True)]
+             for (t, _, _), (_, old, new, _) in zip(moving, edits, strict=True)]
             + [(stamp, c.what, c.col, c.old, c.new) for c in changes])
     journal.close()
-    for part in parts:
-        shutil.copy2(part, m.map_path(part, sources, dest))
+    for old, new in parts:
+        shutil.copy2(old, new)
     n, done = _edit_both(args, edits, changes, back=False)
     say(f"Changed {n:,} torrents and {sum(done.values()):,} app rows\n")
     with sqlite3.connect(f"{args.db.resolve().as_uri()}?mode=ro", uri=True) as ro:

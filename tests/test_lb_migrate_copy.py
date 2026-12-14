@@ -90,10 +90,10 @@ def test_copy_keeps_links_links_true_duplicates_and_copies_the_rest(rig: Rig) ->
     assert rig.run("copy", "--apply") == 0
     assert rig.old_drives() == before
     n = rig.new
-    show, seed = n / "Concerts/show (LB-00001)/1.flac", n / "TUIT Seeds/show/1.flac"
+    show, seed = n / "LB-Public/show (LB-00001)/1.flac", n / "TUIT Seeds/show/1.flac"
     assert show.samefile(seed) and show.read_bytes() == b"a" * 1000
     assert show.stat().st_mtime == 1_000_000
-    other = n / "Concerts/other (LB-00002)"
+    other = n / "LB-Public/other (LB-00002)"
     for overlay in (n / "TUIT Seeds/other", n / "WTRF Seeds/other"):
         assert (overlay / "1.flac").samefile(other / "1.flac")
         assert (overlay / "2.flac").read_bytes() == b"X" * 600
@@ -108,11 +108,11 @@ def test_unfinished_torrent_never_shares_the_collection_file(rig: Rig) -> None:
                      "save_path": str(rig.orphan.parent), "content_path": str(rig.orphan)}]
     assert rig.run("copy", "--apply") == 0
     assert not (rig.new / "TUIT Seeds/other/1.flac").samefile(
-        rig.new / "Concerts/other (LB-00002)/1.flac")
+        rig.new / "LB-Public/other (LB-00002)/1.flac")
 
 
 def test_file_already_on_new_drive_is_never_touched(rig: Rig) -> None:
-    mine = rig.new / "Concerts/other (LB-00002)/1.flac"
+    mine = rig.new / "LB-Public/other (LB-00002)/1.flac"
     mine.parent.mkdir(parents=True)
     mine.write_bytes(b"not yours")
     for _ in range(2):          # a second try must not adopt it
@@ -144,7 +144,7 @@ def test_interrupted_copy_resumes_without_recopying(rig: Rig, monkeypatch) -> No
 
 def test_damaged_copy_is_found_and_replaced(rig: Rig) -> None:
     assert rig.run("copy", "--apply") == 0
-    bad = rig.new / "Concerts/other (LB-00002)/1.flac"
+    bad = rig.new / "LB-Public/other (LB-00002)/1.flac"
     bad.write_bytes(b"z" * 500)
     assert rig.run("verify") == 1
     assert rig.run("copy", "--apply") == 0 and rig.run("verify") == 0
@@ -164,7 +164,7 @@ def test_unreadable_source_is_reported_and_the_rest_copied(rig: Rig, monkeypatch
 
     monkeypatch.setattr(builtins, "open", flaky)
     assert rig.run("copy", "--apply") == 1
-    assert not (rig.new / "Concerts/other (LB-00002)/1.flac").exists()
+    assert not (rig.new / "LB-Public/other (LB-00002)/1.flac").exists()
     # The overlay's own copy still gets through.
     assert (rig.new / "TUIT Seeds/other/1.flac").read_bytes() == b"b" * 500
     monkeypatch.undo()
@@ -172,7 +172,7 @@ def test_unreadable_source_is_reported_and_the_rest_copied(rig: Rig, monkeypatch
 
 def test_verify_reports_incomplete_when_a_file_is_missing(rig: Rig) -> None:
     assert rig.run("copy", "--apply") == 0
-    (rig.new / "Concerts/show (LB-00001)/1.flac").unlink()
+    (rig.new / "LB-Public/show (LB-00001)/1.flac").unlink()
     assert rig.run("verify") == 1
 
 
@@ -221,18 +221,18 @@ def test_check_finds_damage_and_the_good_seed_copy(rig: Rig) -> None:
     assert rig.run("check") == 1
     state = sqlite3.connect(rig.out / "copy_state.db")
     got = {os.path.basename(os.fsdecode(r)): a for r, a in state.execute(
-        "SELECT rel, audio FROM files") if r.startswith(b"Concerts/")}
+        "SELECT rel, audio FROM files") if r.startswith(b"LB-Public/")}
     report = (rig.out / "damaged.csv").read_text().splitlines()[1:]
     assert len(report) == 2 and got["3.shn"] == "unconfirmed" and got["fine.flac"] == "good"
-    assert all(",2,Concerts/other (LB-00002)/" in r and "TUIT Seeds/other/2.flac" in r
+    assert all(",2,LB-Public/other (LB-00002)/" in r and "TUIT Seeds/other/2.flac" in r
                for r in report)
     assert rig.run("check") == 1                          # resumes, same answer
 
 
 def test_trial_moves_one_lb_and_the_full_copy_keeps_it(rig: Rig, monkeypatch, capsys) -> None:
     assert rig.run("copy", "--apply", "--lb", "2") == 0
-    assert not (rig.new / "Concerts/show (LB-00001)").exists()
-    other = rig.new / "Concerts/other (LB-00002)"
+    assert not (rig.new / "LB-Public/show (LB-00001)").exists()
+    other = rig.new / "LB-Public/other (LB-00002)"
     assert (rig.new / "TUIT Seeds/other/1.flac").samefile(other / "1.flac")
     assert (rig.out / "trial/plan.json").exists() and not (rig.out / "plan.json").exists()
     assert rig.run("verify") == 0
@@ -243,7 +243,7 @@ def test_trial_moves_one_lb_and_the_full_copy_keeps_it(rig: Rig, monkeypatch, ca
     monkeypatch.setattr(c.Copier, "copy",
                         lambda self, row, tick: (done.append(row["rel"]), real(self, row, tick)))
     assert rig.run("copy", "--apply") == 0
-    assert done == [b"Concerts/show (LB-00001)/1.flac"]
+    assert done == [b"LB-Public/show (LB-00001)/1.flac"]
     assert rig.run("verify") == 0
 
 

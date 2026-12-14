@@ -122,11 +122,11 @@ def test_switch_moves_paths_and_rollback_restores_everything(rig: SwitchRig) -> 
     n = str(rig.new)
     conn = sqlite3.connect(rig.db)
     assert {r[0] for r in conn.execute("SELECT disk_path FROM my_collection")} == {
-        f"{n}/Concerts/show (LB-00001)", f"{n}/Concerts/other (LB-00002)"}
+        f"{n}/LB-Public/show (LB-00001)", f"{n}/LB-Public/other (LB-00002)"}
     assert conn.execute("SELECT seed_folder FROM wtrf_downloads").fetchone()[0] == (
         f"{n}/WTRF Seeds/other")
     assert conn.execute("SELECT id, label, root_path FROM collection_mounts WHERE id>3"
-                        ).fetchall() == [(4, "NEW", f"{n}/Concerts")]
+                        ).fetchall() == [(4, "NEW", f"{n}/LB-Public")]
     assert {r[0] for r in conn.execute("SELECT mount_id FROM collection_routes")} == {4}
     assert set(conn.execute("SELECT * FROM file_inventory")) == {
         (4, "show (LB-00001)/1.flac"), (2, "show (LB-00001) not/1.flac"),
@@ -137,7 +137,7 @@ def test_switch_moves_paths_and_rollback_restores_everything(rig: SwitchRig) -> 
     assert rig.saves() == {
         f"{n}/TUIT Seeds/show": (f"{n}/TUIT Seeds", 0),
         f"{n}/TUIT Seeds/other": (f"{n}/TUIT Seeds", 0),
-        f"{n}/Concerts/show (LB-00001)": (f"{n}/Concerts", 0),
+        f"{n}/LB-Public/show (LB-00001)": (f"{n}/LB-Public", 0),
         f"{rig.d1}/Movies/film": (f"{rig.d1}/Movies", 0)}
     assert len(list((rig.out / "bak").iterdir())) == 2
     assert rig.run("rollback") == 0                     # dry run
@@ -153,7 +153,7 @@ def test_trial_switch_then_the_rest(rig: SwitchRig) -> None:
     assert rig.run("switch", "--apply", "--lb", "2") == 0
     conn = sqlite3.connect(rig.db)
     assert dict(conn.execute("SELECT lb_number, disk_path FROM my_collection")) == {
-        1: str(rig.show), 2: f"{rig.new}/Concerts/other (LB-00002)"}
+        1: str(rig.show), 2: f"{rig.new}/LB-Public/other (LB-00002)"}
     assert dict(conn.execute("SELECT * FROM collection_routes")) == {1990: 2, 1991: 3}
     conn.close()
     rig.copied()
