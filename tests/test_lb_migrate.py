@@ -96,3 +96,56 @@ def test_missing_collection_folder_blocks(drives, tmp_path: Path) -> None:
     c.execute("INSERT INTO my_collection VALUES (?, 4)", (str(drives[0] / "Concerts/gone"),))
     c.commit()
     assert _plan(drives, tmp_path / "out")[0] == 1
+
+
+def _orphan(drives: tuple[Path, Path, Path], monkeypatch: pytest.MonkeyPatch) -> Path:
+    """LB-2 lives on D2; its TUIT and WTRF overlays on D1 share their own copy."""
+    d1, d2, db = drives
+    monkeypatch.setattr(m, "RELINK_MIN", 100)
+    tuit, wtrf = d1 / "TUIT Seeds/other", d1 / "WTRF Seeds/other"
+    tuit.mkdir(parents=True)
+    wtrf.mkdir(parents=True)
+    (tuit / "1.flac").write_bytes(b"b" * 500)
+    os.link(tuit / "1.flac", wtrf / "1.flac")
+    (tuit / "extra.flac").write_bytes(b"e" * 300)       # no twin in the collection
+    (tuit / "info.txt").write_bytes(b"i" * 10)          # below RELINK_MIN
+    (d2 / "Concerts/1998/other (LB-00002)/info.txt").write_bytes(b"i" * 10)
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE wtrf_downloads (seed_folder TEXT, lb_number INT)")
+    c.execute("INSERT INTO tuit_downloads VALUES (?, 2)", (str(tuit),))
+    c.execute("INSERT INTO wtrf_downloads VALUES (?, 2)", (str(wtrf),))
+    c.commit()
+    return tuit
+
+
+def test_overlay_copy_of_lb_on_other_drive_is_relinked(drives, tmp_path, monkeypatch) -> None:
+    tuit = _orphan(drives, monkeypatch)
+    rc, p, _ = _plan(drives, tmp_path / "out")
+    assert rc == 0
+    assert p["bytes"] - p["bytes_relinked"] == 500      # shared inode counted once
+    rows = (tmp_path / "out/relink.csv").read_text().splitlines()[1:]
+    target = drives[1] / "Concerts/1998/other (LB-00002)/1.flac"
+    assert len(rows) == 2 and all(f",{target},500" in r for r in rows)
+    assert not any("extra" in r or "info" in r or "/show/" in r for r in rows)
+    assert (tuit / "1.flac").stat().st_ino != target.stat().st_ino
+
+
+def test_unfinished_torrent_keeps_its_own_copy(drives, tmp_path, monkeypatch) -> None:
+    tuit = _orphan(drives, monkeypatch)
+    monkeypatch.setattr(m, "qbt_torrents", lambda: [
+        {"hash": "h3", "name": "other", "state": "stoppedDL", "progress": 0.99,
+         "save_path": str(tuit.parent), "content_path": str(tuit)}])
+    _, p, _ = _plan(drives, tmp_path / "out")
+    # The WTRF overlay shares the inode, so it stays a copy too.
+    assert p["bytes"] == p["bytes_relinked"] and p["relink_files"] == 0
+
+
+def test_ambiguous_or_resized_file_is_not_relinked(drives, tmp_path, monkeypatch) -> None:
+    tuit = _orphan(drives, monkeypatch)
+    coll = drives[1] / "Concerts/1998/other (LB-00002)"
+    (coll / "1.flac").write_bytes(b"b" * 501)
+    for disc in ("d1", "d2"):
+        (coll / disc).mkdir()
+        (coll / disc / "1.flac").write_bytes(b"b" * 500)
+    _, p, _ = _plan(drives, tmp_path / "out")
+    assert p["relink_files"] == 0 and (tuit / "1.flac").exists()

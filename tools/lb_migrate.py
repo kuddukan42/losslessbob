@@ -18,8 +18,16 @@ Only these move; everything else on the old drives stays where it is:
 Overlays hardlink collection files, so each source drive must be copied in one
 hardlink-preserving pass or the shared audio would be stored twice.
 
+An overlay whose LB sits on another drive (or whose links were lost) holds its
+own copy of the audio. On one drive that copy can become a hardlink again, so
+the plan reports the size with and without these duplicates and lists them in
+``relink.csv``. They are matched by name and size only: the copy step must
+compare the bytes before linking, and copy the file when they differ. Overlays
+of unfinished torrents always keep their own copies.
+
 Output: a summary on stdout, and in data/exports/lb_migrate/ ``plan.json``,
-``problems.csv`` and ``torrents.csv`` (every torrent's old and new save path).
+``problems.csv``, ``relink.csv`` (overlay file -> collection file) and
+``torrents.csv`` (every torrent's old and new save path).
 """
 from __future__ import annotations
 
@@ -43,6 +51,7 @@ OUT = REPO / "data" / "exports" / "lb_migrate"
 SOURCES = ("/mnt/DYLAN1", "/mnt/DYLAN2", "/mnt/DYLAN3")
 SEEDS_SUFFIX = " Seeds"
 HEADROOM = 0.05          # share of the new drive to leave free
+RELINK_MIN = 1 << 20     # smaller files (sidecars) stay separate copies: no space to win
 
 # Columns holding live locations the switch must rewrite. History tables
 # (integrity_events, rename_history) keep the paths that were true at the time.
@@ -67,6 +76,18 @@ class Scan:
     special: list[str] = field(default_factory=list)
     by_top: Counter = field(default_factory=Counter)
     collisions: list[tuple[str, str, str]] = field(default_factory=list)
+    # {moved folder: {relative path: (size, (device, inode))}}
+    tree: dict[str, dict[str, tuple[int, tuple[int, int]]]] = field(default_factory=dict)
+
+
+@dataclass
+class Relink:
+    """Overlay files that can be hardlinked to the collection on the new drive."""
+
+    rows: list[tuple[str, str, int]] = field(default_factory=list)  # overlay, collection, size
+    bytes_saved: int = 0              # each duplicate inode once
+    bytes_unfinished: int = 0         # matched, but the torrent is still downloading
+    bytes_unmatched: int = 0          # overlay-only data with no collection twin
 
 
 def split_mount(path: str, sources: list[str]) -> tuple[str, str] | None:
@@ -190,6 +211,7 @@ def walk_units(sources: list[str], units: set[str]) -> tuple[Scan, set[tuple[int
         inodes: dict[tuple[int, int], list] = {}
         for root in sorted(u for u in units if u.startswith(source + "/")):
             top = "/".join(root.split("/")[:len(source.split("/")) + 1])
+            tree = scan.tree[root] = {}
             for d, _, names in os.walk(root, onerror=lambda e: scan.unreadable.append(str(e))):
                 for n in names:
                     full = os.path.join(d, n)
@@ -210,6 +232,7 @@ def walk_units(sources: list[str], units: set[str]) -> tuple[Scan, set[tuple[int
                         scan.collisions.append((rel, f"{seen[rel][0]} + {source}", same))
                     seen[rel] = (source, st.st_size)
                     key = (st.st_dev, st.st_ino)
+                    tree[full[len(root) + 1:]] = (st.st_size, key)
                     if key in inodes:
                         inodes[key][0] += 1
                         scan.bytes_linked += st.st_size
@@ -223,6 +246,103 @@ def walk_units(sources: list[str], units: set[str]) -> tuple[Scan, set[tuple[int
                 scan.outside_links.append(full)
                 loose.add(key)
     return scan, loose
+
+
+def is_overlay(path: str, sources: list[str]) -> bool:
+    """True when *path* sits below a ``* Seeds`` folder of a source drive."""
+    hit = split_mount(path, sources)
+    return bool(hit) and hit[1].split("/")[0].endswith(SEEDS_SUFFIX)
+
+
+def overlay_collections(conn: sqlite3.Connection) -> dict[str, list[str]]:
+    """Return ``{overlay folder: collection folders of its recorded LBs}``."""
+    tables = {t[0] for t in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    out: dict[str, list[str]] = {}
+    for t in ("tuit_downloads", "wtrf_downloads"):
+        if t not in tables:
+            continue
+        for seed, coll in conn.execute(
+                f"SELECT DISTINCT d.seed_folder, c.disk_path FROM {t} d "  # noqa: S608
+                "JOIN my_collection c ON c.lb_number = d.lb_number "
+                "WHERE d.seed_folder LIKE '/%' AND c.disk_path LIKE '/%' ORDER BY 1, 2"):
+            folders = out.setdefault(seed.rstrip("/"), [])
+            if coll.rstrip("/") not in folders:
+                folders.append(coll.rstrip("/"))
+    return out
+
+
+def _files_below(folder: str, tree: dict[str, dict]) -> dict[str, tuple[int, tuple[int, int]]]:
+    """Walked files of *folder*, which may be nested in a moved folder."""
+    if folder in tree:
+        return tree[folder]
+    for parent in map(str, PurePosixPath(folder).parents):
+        if parent in tree:
+            prefix = folder[len(parent) + 1:] + "/"
+            return {rel[len(prefix):]: v for rel, v in tree[parent].items()
+                    if rel.startswith(prefix)}
+    return {}
+
+
+def find_relinks(scan: Scan, sources: list[str], collections: dict[str, list[str]],
+                 unfinished: set[str]) -> Relink:
+    """Match overlay-only files to the collection file they duplicate.
+
+    A match is the same relative path and size, else the only file in the LB's
+    folder with that name and size. Nothing is read; the bytes stay unproven.
+
+    Args:
+        scan: Finished walk of every moved folder.
+        sources: Source drive roots.
+        collections: Overlay folder to collection folders, from the database.
+        unfinished: Overlay folders whose torrent is not complete. qBittorrent
+            may still write there, so none of their files may be linked.
+
+    Returns:
+        The links to make, and the bytes each outcome accounts for.
+    """
+    out = Relink()
+    overlays = sorted(u for u in scan.tree if is_overlay(u, sources))
+    # Inodes a collection folder already shares are one copy already.
+    held = {key for u, files in scan.tree.items() if not is_overlay(u, sources)
+            for _, key in files.values()}
+    names: dict[tuple[int, int], list[str]] = {}
+    sizes: dict[tuple[int, int], int] = {}
+    target: dict[tuple[int, int], str] = {}
+    frozen: set[tuple[int, int]] = set()
+    for overlay in overlays:
+        own = {rel: v for rel, v in scan.tree[overlay].items()
+               if v[0] >= RELINK_MIN and v[1] not in held}
+        if not own:
+            continue
+        folders = []
+        for coll in collections.get(overlay, ()):
+            if is_overlay(coll, sources):
+                continue
+            files = _files_below(coll, scan.tree)
+            by_name: dict[tuple[str, int], list[str]] = {}
+            for rel, (size, _) in files.items():
+                by_name.setdefault((os.path.basename(rel), size), []).append(rel)
+            folders.append((coll, files, by_name))
+        for rel, (size, key) in own.items():
+            names.setdefault(key, []).append(f"{overlay}/{rel}")
+            sizes[key] = size
+            if overlay in unfinished:
+                frozen.add(key)
+            for coll, files, by_name in folders if key not in target else []:
+                hits = [rel] if files.get(rel, (None,))[0] == size else by_name.get(
+                    (os.path.basename(rel), size), [])
+                if len(hits) == 1:
+                    target[key] = f"{coll}/{hits[0]}"
+                    break
+    for key, paths in names.items():
+        if key not in target:
+            out.bytes_unmatched += sizes[key]
+        elif key in frozen:
+            out.bytes_unfinished += sizes[key]
+        else:
+            out.bytes_saved += sizes[key]
+            out.rows += [(p, target[key], sizes[key]) for p in paths]
+    return out
 
 
 def tib(n: float) -> str:
@@ -251,6 +371,7 @@ def plan(args: argparse.Namespace) -> int:
     if not args.no_qbt:
         torrents = qbt_torrents()
     rows, staying, unseen = [], 0, 0
+    unfinished: set[str] = set()
     for t in torrents:
         content = (t.get("content_path") or t.get("save_path") or "").rstrip("/")
         if not split_mount(content, sources):
@@ -262,6 +383,9 @@ def plan(args: argparse.Namespace) -> int:
             else:
                 staying += 1
             continue
+        if t["progress"] < 1:
+            unfinished |= {str(p) for p in (PurePosixPath(content), *PurePosixPath(content).parents)
+                           if str(p) in units}
         there = os.path.lexists(content)
         if not there:
             unseen += 1
@@ -276,18 +400,30 @@ def plan(args: argparse.Namespace) -> int:
     problems += [("unreadable", p, "") for p in scan.unreadable]
     problems += [("not a regular file", p, "") for p in scan.special]
 
-    n_seed = sum(split_mount(u, sources)[1].split("/")[0].endswith(SEEDS_SUFFIX) for u in units)
+    relink = find_relinks(scan, sources, overlay_collections(conn), unfinished)
+    needed = scan.bytes_unique - relink.bytes_saved
+    n_seed = sum(is_overlay(u, sources) for u in units)
     say(f"Moving {len(units) - n_seed:,} collection folders and {n_seed:,} seed overlays"
         f" ({len(extra)} unrecorded, found by hardlink)\n")
     for root, n in sorted(scan.by_top.items()):
         say(f"  {tib(n):>10}  from {root}\n")
-    say(f"\nFiles                {scan.files:,}\nSpace needed         {tib(scan.bytes_unique)}\n"
-        f"Saved by hardlinks   {tib(scan.bytes_linked)}\n")
+    say(f"\nFiles                {scan.files:,}\nSaved by hardlinks   {tib(scan.bytes_linked)}\n"
+        f"Space needed         {tib(scan.bytes_unique)}  with duplicates copied\n"
+        f"                     {tib(needed)}  with duplicates linked\n"
+        f"\nOverlay duplicates   {tib(relink.bytes_saved)}  in {len(relink.rows):,} files"
+        " (same name and size; bytes not compared)\n"
+        f"  kept, unfinished   {tib(relink.bytes_unfinished)}\n"
+        f"  kept, no match     {tib(relink.bytes_unmatched)}\n")
+    if args.no_qbt:
+        say("  unfinished torrents unknown without qBittorrent: do not link from this run\n")
     blocked = False
     if os.path.ismount(dest):
         usage = shutil.disk_usage(dest)
-        fits = scan.bytes_unique <= usage.free - usage.total * HEADROOM
-        say(f"Free on {dest}  {tib(usage.free)}  {'fits' if fits else 'TOO SMALL'}\n")
+        room = usage.free - usage.total * HEADROOM
+        fits = needed <= room
+        verdict = ("fits" if scan.bytes_unique <= room else
+                   "fits ONLY with duplicates linked" if fits else "TOO SMALL")
+        say(f"Free on {dest}  {tib(usage.free)}  {verdict}\n")
         blocked |= not fits
     else:
         say(f"{dest} is not mounted: space not checked\n")
@@ -314,7 +450,12 @@ def plan(args: argparse.Namespace) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "plan.json").write_text(json.dumps({
         "dest": dest, "units": sorted(units), "files": scan.files,
-        "bytes": scan.bytes_unique, "by_top": scan.by_top, "qbt_checked": not args.no_qbt, "blocked": blocked}, indent=2))
+        "bytes": scan.bytes_unique, "bytes_relinked": needed,
+        "relink_files": len(relink.rows), "by_top": scan.by_top,
+        "qbt_checked": not args.no_qbt, "blocked": blocked}, indent=2))
+    with (args.out / "relink.csv").open("w", newline="", encoding="utf-8",
+                                        errors="surrogateescape") as fh:
+        csv.writer(fh).writerows([("overlay_file", "collection_file", "bytes"), *relink.rows])
     with (args.out / "problems.csv").open("w", newline="", encoding="utf-8",
                                           errors="surrogateescape") as fh:
         csv.writer(fh).writerows([("problem", "path", "detail"), *problems])
