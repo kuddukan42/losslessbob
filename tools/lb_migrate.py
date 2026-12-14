@@ -22,8 +22,8 @@ Usage:
 The new drive gets a tidier layout than the old ones (:func:`new_home`):
 what LB lists as public goes to ``LB-Public/<year>/`` and what it lists as private to
 ``LB-Private/``, whatever the folder's old place or name says. Where LB has no page, the
-old place and an NFT or no-torrent mark decide. Seed folders keep their place. Folder
-names never change. A folder that holds several LB numbers is one folder: copied once,
+old place and an NFT or no-torrent mark decide. Seed folders keep their place and name;
+collection folders get their canonical name (tools/lb_migrate_names.py). A folder that holds several LB numbers is one folder: copied once,
 all its records follow it, and one private number makes it private.
 
 Only these move; everything else on the old drives stays where it is:

@@ -1,3 +1,7 @@
+[2026-12-14] — LB move: trial switch on real data (TODO-378)
+Changed: live DB + qBittorrent: LB-12171 and LB-16308 now on MEDIA8, 3 torrents seeding from there (backups data/backups/pre_lb_switch_20261214_165845_*)
+Changed: live DB: date, place and category filled for 16 private/missing LBs without any (backup data/backups/pre_private_names_20261214_165321.db)
+Changed: tools/lb_migrate.py: help text no longer says folder names never change
 [2026-12-14] — LB move: folders get their canonical name (TODO-378)
 Added: tools/lb_migrate_names.py, tools/lb_migrate_names.csv: canonical name per folder; hand-written names where the DB has none or a damaged one
 Changed: tools/lb_migrate.py: plan and copy use the canonical names (401 of 16,641 folders change), report in names.csv; seed overlays keep theirs
