@@ -292,6 +292,7 @@ losslessbob/
 │   ├── test_compare_folder_quality.py # tools/compare_folder_quality.py: date parsing, recording discovery, verdicts
 │   ├── test_find_unique_tapes.py # tools/find_unique_tapes.py + tape_identity.py
 │   ├── test_lb_migrate.py    # tools/lb_migrate.py plan step (TODO-378)
+│   ├── test_lb_migrate_copy.py # tools/lb_migrate_copy.py copy + verify steps (TODO-378)
 │   └── test_batch_verify.py  # tools/batch_verify.py helper functions
 ├── losslessbob_backend.spec  # PyInstaller onefile spec: backend-only; bundled inside Electron AppImage
 ├── tools/
@@ -344,7 +345,8 @@ losslessbob/
 │   ├── tape_identity.py      # Shared: decode/features/compare — do two recordings come from the same tape? (aligned band-envelope correlation)
 │   ├── find_unique_tapes.py  # CLI: recordings that differ from every LB copy of their date, strict cutoffs; resumable; → data/exports/unique_tapes/
 │   ├── quality_review_page.py # CLI: builds review.html (+ .template.html) from a compare_folder_quality.py report: suggestions, score charts, verdicts/notes kept in the browser, CSV/JSON export
-│   ├── lb_migrate.py         # CLI: plan (read-only) the move of my_collection folders + seed overlays + torrents to one drive; size with/without duplicate overlay audio; → data/exports/lb_migrate/ incl. relink.csv (TODO-378)
+│   ├── lb_migrate.py         # CLI: plan (read-only) / copy (--apply) / verify the move of my_collection folders + seed overlays + torrents to one drive; size with/without duplicate overlay audio; → data/exports/lb_migrate/ incl. relink.csv (TODO-378)
+│   ├── lb_migrate_copy.py    # copy + verify steps for lb_migrate.py: one hashed copy per inode, hardlinks recreated, resumable via copy_state.db; old drives only read
 │   ├── ledger_dedup.py       # CLI: de-duplicate BUG/TODO ledger entries (tools/ledger.py helper)
 │   ├── wiki_staleness.py     # CLI: flag docs/wiki/ pages whose `> Sources:` paths have commits newer than their Status date; feeds the [wiki] session-briefing line + /wiki-update page picking
 │   ├── taper_aliases.py      # CLI: list/add/remove known-taper alias overrides (user_taper_aliases, TODO-241); --recompute reruns attribution

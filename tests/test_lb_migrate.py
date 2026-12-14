@@ -167,3 +167,28 @@ def test_unreachable_qbittorrent_stops_before_the_walk(
                    "--db", str(drives[2]), "--out", str(tmp_path / "out")])
     assert code == 1
     assert "BLOCKED: cannot list qBittorrent" in capsys.readouterr().out
+
+
+def test_overlay_linked_to_a_folder_that_stays_is_only_a_warning(drives, tmp_path, monkeypatch) -> None:
+    tuit = _orphan(drives, monkeypatch)
+    stays = drives[0] / "No LB"
+    stays.mkdir()
+    os.link(tuit / "extra.flac", stays / "extra.flac")
+    rc, p, _ = _plan(drives, tmp_path / "out")
+    assert rc == 0 and not p["blocked"]
+    assert "folder that stays" in (tmp_path / "out/problems.csv").read_text()
+
+
+def test_torrent_over_partly_moved_folder_stays_and_does_not_block(drives, tmp_path, monkeypatch) -> None:
+    year = drives[0] / "Concerts/1997"
+    monkeypatch.setattr(m, "qbt_torrents", lambda: [
+        {"hash": "h9", "name": "1997", "state": "stalledUP", "progress": 1,
+         "save_path": str(year.parent), "content_path": str(year)}])
+    rc, _, torrents = _plan(drives, tmp_path / "out")
+    assert rc == 0 and "h9" not in torrents
+    assert "h9" in (tmp_path / "out/problems.csv").read_text()
+
+
+def test_name_too_long_for_linux_blocks() -> None:
+    scan = m.Scan(tree={"/mnt/D1/a": {"é" * 130 + ".flac": (1, (1, 1)), "ok.flac": (1, (1, 2))}})
+    assert len(m.long_names(scan)) == 1

@@ -1,0 +1,181 @@
+"""Tests for the copy and verify steps of the LB move; only tmp_path is touched."""
+from __future__ import annotations
+
+import os
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from tools import lb_migrate as m
+from tools import lb_migrate_copy as c
+
+
+class Rig:
+    """Two old drives and a new one in tmp_path."""
+
+    def __init__(self, tmp: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.d1, self.d2, self.new, self.out = (tmp / n for n in ("D1", "D2", "NEW", "out"))
+        self.db = tmp / "t.db"
+        self.show = self.d1 / "Concerts/show (LB-00001)"
+        self.seed = self.d1 / "TUIT Seeds/show"
+        self.other = self.d2 / "Concerts/other (LB-00002)"
+        self.orphan = self.d1 / "TUIT Seeds/other"
+        self.twin = self.d1 / "WTRF Seeds/other"
+        for d in (self.show, self.seed, self.other, self.orphan, self.twin, self.new):
+            d.mkdir(parents=True)
+        (self.show / "1.flac").write_bytes(b"a" * 1000)
+        os.utime(self.show / "1.flac", (1_000_000, 1_000_000))
+        os.link(self.show / "1.flac", self.seed / "1.flac")
+        (self.other / "1.flac").write_bytes(b"b" * 500)
+        (self.other / "2.flac").write_bytes(b"c" * 600)
+        (self.orphan / "1.flac").write_bytes(b"b" * 500)      # same bytes
+        (self.orphan / "2.flac").write_bytes(b"X" * 600)      # same size, other bytes
+        for n in ("1.flac", "2.flac"):
+            os.link(self.orphan / n, self.twin / n)
+        conn = sqlite3.connect(self.db)
+        conn.execute("CREATE TABLE my_collection (disk_path TEXT, lb_number INT)")
+        for t in ("tuit", "wtrf"):
+            conn.execute(f"CREATE TABLE {t}_downloads (seed_folder TEXT, lb_number INT)")
+        conn.executemany("INSERT INTO my_collection VALUES (?,?)",
+                         [(str(self.show), 1), (str(self.other), 2)])
+        conn.executemany("INSERT INTO tuit_downloads VALUES (?,?)",
+                         [(str(self.seed), 1), (str(self.orphan), 2)])
+        conn.execute("INSERT INTO wtrf_downloads VALUES (?,2)", (str(self.twin),))
+        conn.commit()
+        monkeypatch.setattr(m, "RELINK_MIN", 100)
+        monkeypatch.setattr(m, "HEADROOM", 0)
+        monkeypatch.setattr(m, "qbt_torrents", lambda: self.torrents)
+        self.torrents: list[dict] = []
+        mounts = {os.fsencode(p) for p in (self.d1, self.d2, self.new)}
+        monkeypatch.setattr(c.os.path, "ismount", lambda p: os.fsencode(p) in mounts)
+        # tmp_path is one filesystem, so give the new drive a device of its own.
+        real = os.stat
+
+        def fake(p, *a, **k):
+            st = real(p, *a, **k)
+            if not isinstance(p, int) and os.fsencode(p) == os.fsencode(self.new):
+                return os.stat_result((*st[:2], st.st_dev + 1, *st[3:10]))
+            return st
+
+        monkeypatch.setattr(c.os, "stat", fake)
+
+    def run(self, cmd: str, *extra: str) -> int:
+        args = [cmd, "--dest", str(self.new), "--out", str(self.out), *extra]
+        if cmd != "verify":
+            args += ["--db", str(self.db), "--source", str(self.d1), "--source", str(self.d2)]
+        return m.main(args)
+
+    def old_drives(self) -> dict[str, tuple]:
+        return {str(p): (p.lstat().st_ino, p.lstat().st_mtime_ns, p.lstat().st_nlink,
+                         p.read_bytes() if p.is_file() else b"")
+                for d in (self.d1, self.d2) for p in d.rglob("*")}
+
+
+@pytest.fixture
+def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
+    return Rig(tmp_path, monkeypatch)
+
+
+def test_dry_run_writes_nothing(rig: Rig) -> None:
+    assert rig.run("copy") == 0
+    assert not list(rig.new.iterdir()) and not (rig.out / "copy_state.db").exists()
+
+
+def test_copy_keeps_links_links_true_duplicates_and_copies_the_rest(rig: Rig) -> None:
+    before = rig.old_drives()
+    assert rig.run("copy", "--apply") == 0
+    assert rig.old_drives() == before
+    n = rig.new
+    show, seed = n / "Concerts/show (LB-00001)/1.flac", n / "TUIT Seeds/show/1.flac"
+    assert show.samefile(seed) and show.read_bytes() == b"a" * 1000
+    assert show.stat().st_mtime == 1_000_000
+    other = n / "Concerts/other (LB-00002)"
+    for overlay in (n / "TUIT Seeds/other", n / "WTRF Seeds/other"):
+        assert (overlay / "1.flac").samefile(other / "1.flac")
+        assert (overlay / "2.flac").read_bytes() == b"X" * 600
+    assert (n / "TUIT Seeds/other/2.flac").samefile(n / "WTRF Seeds/other/2.flac")
+    assert (other / "2.flac").read_bytes() == b"c" * 600
+    assert not (n / c.WORK_DIR).exists()
+    assert rig.run("verify") == 0
+
+
+def test_unfinished_torrent_never_shares_the_collection_file(rig: Rig) -> None:
+    rig.torrents = [{"hash": "h", "name": "other", "state": "stoppedDL", "progress": 0.5,
+                     "save_path": str(rig.orphan.parent), "content_path": str(rig.orphan)}]
+    assert rig.run("copy", "--apply") == 0
+    assert not (rig.new / "TUIT Seeds/other/1.flac").samefile(
+        rig.new / "Concerts/other (LB-00002)/1.flac")
+
+
+def test_file_already_on_new_drive_is_never_touched(rig: Rig) -> None:
+    mine = rig.new / "Concerts/other (LB-00002)/1.flac"
+    mine.parent.mkdir(parents=True)
+    mine.write_bytes(b"not yours")
+    for _ in range(2):          # a second try must not adopt it
+        assert rig.run("copy", "--apply") == 1
+        assert mine.read_bytes() == b"not yours"
+        assert [p for p in rig.new.rglob("*") if p.is_file()] == [mine]
+
+
+def test_interrupted_copy_resumes_without_recopying(rig: Rig, monkeypatch) -> None:
+    real, calls = c.Copier.copy, []
+
+    def once(self, row, tick):
+        if calls:
+            raise KeyboardInterrupt
+        calls.append(row["rel"])
+        real(self, row, tick)
+
+    monkeypatch.setattr(c.Copier, "copy", once)
+    assert rig.run("copy", "--apply") == 130
+    assert rig.run("verify") == 1
+    redo = []
+    monkeypatch.setattr(c.Copier, "copy",
+                        lambda self, row, tick: (redo.append(row["rel"]), real(self, row, tick)))
+    assert rig.run("copy", "--apply") == 0
+    assert calls[0] not in redo and rig.run("verify") == 0
+    redo.clear()
+    assert rig.run("copy", "--apply") == 0 and not redo
+
+
+def test_damaged_copy_is_found_and_replaced(rig: Rig) -> None:
+    assert rig.run("copy", "--apply") == 0
+    bad = rig.new / "Concerts/other (LB-00002)/1.flac"
+    bad.write_bytes(b"z" * 500)
+    assert rig.run("verify") == 1
+    assert rig.run("copy", "--apply") == 0 and rig.run("verify") == 0
+    assert bad.read_bytes() == b"b" * 500
+    assert bad.samefile(rig.new / "WTRF Seeds/other/1.flac")
+
+
+def test_unreadable_source_is_reported_and_the_rest_copied(rig: Rig, monkeypatch) -> None:
+    import builtins
+    real = open
+    victim = os.fsencode(rig.other / "1.flac")
+
+    def flaky(p, *a, **k):
+        if p == victim:
+            raise OSError(5, "Input/output error")
+        return real(p, *a, **k)
+
+    monkeypatch.setattr(builtins, "open", flaky)
+    assert rig.run("copy", "--apply") == 1
+    assert not (rig.new / "Concerts/other (LB-00002)/1.flac").exists()
+    # The overlay's own copy still gets through.
+    assert (rig.new / "TUIT Seeds/other/1.flac").read_bytes() == b"b" * 500
+    monkeypatch.undo()
+
+
+def test_verify_reports_incomplete_when_a_file_is_missing(rig: Rig) -> None:
+    assert rig.run("copy", "--apply") == 0
+    (rig.new / "Concerts/show (LB-00001)/1.flac").unlink()
+    assert rig.run("verify") == 1
+
+
+def test_changed_original_is_copied_again(rig: Rig) -> None:
+    assert rig.run("copy", "--apply") == 0
+    (rig.show / "1.flac").write_bytes(b"n" * 1000)
+    assert rig.run("copy", "--apply") == 0
+    assert (rig.new / "TUIT Seeds/show/1.flac").read_bytes() == b"n" * 1000
+    assert rig.run("verify") == 0

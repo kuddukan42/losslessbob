@@ -1,0 +1,552 @@
+"""Copy and verify steps of the LB collection move (tools/lb_migrate.py, TODO-378).
+
+SAFETY RULES
+
+* The old drives are only ever opened for reading. Nothing here writes, renames
+  or deletes outside the new drive.
+* A file already on the new drive that this tool did not put there is never
+  touched; its presence blocks the copy before anything is written.
+* Each file is written to a work folder and only then linked to its final name,
+  so an interrupted copy never leaves half a file in place.
+
+Every distinct file is copied once and hashed as it is read, so the old drives
+are read a single time; ``verify`` reads the new drive back and compares. All
+other names of that file become hardlinks. Overlay duplicates are linked to the
+collection only after their own bytes hash the same.
+
+Progress lives in ``copy_state.db`` in the output folder: a stopped run resumes.
+"""
+from __future__ import annotations
+
+import errno
+import fcntl
+import hashlib
+import os
+import sqlite3
+import sys
+import time
+from collections import Counter
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+WORK_DIR = ".lb_migrate_tmp"
+CHUNK = 8 << 20
+COMMIT_BYTES = 4 << 30       # flush the drive and record progress this often
+COMMIT_FILES = 2000
+REPORT_SECONDS = 60
+
+_SCHEMA = """CREATE TABLE IF NOT EXISTS files (
+    rel BLOB PRIMARY KEY, src BLOB NOT NULL, size INTEGER NOT NULL, mtime INTEGER,
+    kind TEXT NOT NULL, target BLOB, hash TEXT, status TEXT NOT NULL,
+    error TEXT, verified INTEGER NOT NULL DEFAULT 0, current INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);"""
+
+
+class DestError(Exception):
+    """The new drive cannot be written; the run must stop."""
+
+
+@dataclass
+class Entry:
+    """One name to create on the new drive.
+
+    ``kind`` is ``copy``, ``link`` (another name of ``target``) or ``relink``
+    (own copy of the collection file ``target``; linked when the bytes match).
+    """
+
+    rel: str
+    src: str
+    size: int
+    kind: str
+    target: str | None = None
+
+
+def build_entries(tree: dict[str, dict[str, tuple[int, tuple[int, int]]]],
+                  relinks: list[tuple[str, str, int]], sources: list[str],
+                  is_overlay: Callable[[str], bool]) -> list[Entry]:
+    """Turn the planner's walk into the names to create, one copy per inode.
+
+    Args:
+        tree: ``Scan.tree``: moved folder to its files.
+        relinks: ``Relink.rows``: overlay file, collection file, size.
+        sources: Source drive roots.
+        is_overlay: Whether a path lies in a ``* Seeds`` folder.
+
+    Returns:
+        Copies first (collection before overlays), then relinks, then links.
+    """
+    def rel(path: str) -> str:
+        root = next(s for s in sources if path.startswith(s + "/"))
+        return path[len(root) + 1:]
+
+    groups: dict[tuple[int, int], list[str]] = {}
+    sizes: dict[tuple[int, int], int] = {}
+    for folder, files in tree.items():
+        for name, (size, key) in files.items():
+            groups.setdefault(key, []).append(f"{folder}/{name}")
+            sizes[key] = size
+    twin = {overlay: coll for overlay, coll, _ in relinks}
+    out: list[Entry] = []
+    for key, paths in groups.items():
+        paths.sort(key=lambda p: (is_overlay(p), p))
+        first, size = paths[0], sizes[key]
+        if first in twin:
+            out.append(Entry(rel(first), first, size, "relink", rel(twin[first])))
+        else:
+            out.append(Entry(rel(first), first, size, "copy"))
+        out += [Entry(rel(p), p, size, "link", rel(first)) for p in paths[1:]]
+    order = {"copy": 0, "relink": 1, "link": 2}
+    out.sort(key=lambda e: (order[e.kind], is_overlay(e.src), e.src))
+    return out
+
+
+class State:
+    """The progress database. Paths are stored as raw bytes, as the drive has them."""
+
+    def __init__(self, path: Path, dest: str) -> None:
+        self.conn = sqlite3.connect(path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript(_SCHEMA)
+        known = self.conn.execute("SELECT value FROM meta WHERE key='dest'").fetchone()
+        if known and known[0] != dest:
+            raise DestError(f"{path} belongs to a copy onto {known[0]}, not {dest}")
+        with self.conn:
+            self.conn.execute("INSERT OR IGNORE INTO meta VALUES ('dest', ?)", (dest,))
+
+    def register(self, entries: list[Entry], dest: str) -> int:
+        """Record every planned name; returns how many are already taken on *dest*.
+
+        A name present before it was ever planned is ``foreign``: not ours.
+        """
+        old = {r["rel"]: r for r in self.conn.execute("SELECT * FROM files")}
+        rows, foreign = [], 0
+        for e in entries:
+            key = os.fsencode(e.rel)
+            target = os.fsencode(e.target) if e.target else None
+            was = old.get(key)
+            if was is None or was["status"] == "foreign":
+                status = "foreign" if os.path.lexists(f"{dest}/{e.rel}") else "planned"
+                keep = (None, None, None, 0)
+            else:
+                same = (was["src"], was["size"], was["kind"], was["target"]) == (
+                    os.fsencode(e.src), e.size, e.kind, target)
+                status = was["status"] if same else "planned"
+                keep = (was["mtime"], was["hash"], was["error"], was["verified"]) if same \
+                    else (None, None, None, 0)
+            foreign += status == "foreign"
+            rows.append((key, os.fsencode(e.src), e.size, keep[0], e.kind, target, keep[1],
+                         status, keep[2], keep[3]))
+        with self.conn:
+            self.conn.execute("UPDATE files SET current=0")
+            self.conn.executemany(
+                "INSERT OR REPLACE INTO files (rel, src, size, mtime, kind, target, hash, status,"
+                " error, verified, current) VALUES (?,?,?,?,?,?,?,?,?,?,1)", rows)
+        return foreign
+
+    def update(self, rel: bytes, **values: object) -> None:
+        """Set columns of one row (not committed)."""
+        cols = ", ".join(f"{c}=?" for c in values)
+        self.conn.execute(f"UPDATE files SET {cols} WHERE rel=?",  # noqa: S608 - fixed names
+                          (*values.values(), rel))
+
+    def rows(self, kind: str) -> list[sqlite3.Row]:
+        """Rows of the current plan of one kind, in copy order."""
+        return self.conn.execute("SELECT * FROM files WHERE kind=? AND current=1 ORDER BY rowid",
+                                 (kind,)).fetchall()
+
+    def counts(self) -> Counter:
+        """Number of current rows per status."""
+        return Counter(dict(self.conn.execute(
+            "SELECT status, COUNT(*) FROM files WHERE current=1 GROUP BY status").fetchall()))
+
+
+def copied_bytes(state_path: Path) -> int:
+    """Bytes an earlier run already put on the new drive."""
+    if not state_path.exists():
+        return 0
+    conn = sqlite3.connect(f"{state_path.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        return conn.execute("SELECT COALESCE(SUM(size), 0) FROM files WHERE status='copied'"
+                            ).fetchone()[0]
+    except sqlite3.Error:
+        return 0
+    finally:
+        conn.close()
+
+
+@contextmanager
+def single_run(out: Path) -> Iterator[None]:
+    """Refuse to run beside another copy or verify using the same state."""
+    with (out / "copy.lock").open("w") as fh:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise DestError("another copy or verify is already running") from None
+        yield
+
+
+def show(path: bytes | str) -> str:
+    """Printable form of a path, whatever bytes its name holds."""
+    return os.fsencode(path).decode("utf-8", "replace")
+
+
+class Progress:
+    """Prints one line a minute: done, speed and time left."""
+
+    def __init__(self, total: int, verb: str) -> None:
+        self.total, self.verb, self.done = total, verb, 0
+        self.start = self.last = time.monotonic()
+
+    def add(self, n: int) -> None:
+        """Count *n* more bytes."""
+        self.done += n
+        now = time.monotonic()
+        if now - self.last < REPORT_SECONDS:
+            return
+        self.last = now
+        rate = self.done / (now - self.start)
+        left = (self.total - self.done) / rate / 3600 if rate else 0
+        sys.stdout.write(f"{self.verb} {self.done / 2**40:.2f} of {self.total / 2**40:.2f} TiB  "
+                         f"{rate / 1e6:.0f} MB/s  about {left:.1f} h left\n")
+        sys.stdout.flush()
+
+
+def hash_file(path: bytes | str, tick: Callable[[int], None], drop_cache: bool = False) -> str:
+    """BLAKE2b of a file, opened read-only."""
+    h = hashlib.blake2b()
+    with open(path, "rb", buffering=0) as fh:
+        if drop_cache:       # read the drive, not what the copy left in memory
+            os.posix_fadvise(fh.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+        while chunk := fh.read(CHUNK):
+            h.update(chunk)
+            tick(len(chunk))
+    return h.hexdigest()
+
+
+class Copier:
+    """Creates the planned names on the new drive."""
+
+    def __init__(self, state: State, dest: str, sources: list[str], reserve: int) -> None:
+        self.state, self.reserve = state, reserve
+        self.dest = os.fsencode(dest)
+        self.real = os.path.realpath(self.dest)
+        self.sources = [os.fsencode(s) for s in sources]
+        self.work = os.path.join(self.dest, os.fsencode(WORK_DIR))
+        self.made: set[bytes] = set()
+        self.pending_bytes = self.pending_files = 0
+
+    def parent(self, rel: bytes) -> bytes:
+        """Create the parent folder of *rel*, refusing to leave the new drive."""
+        path = os.path.join(self.dest, rel)
+        folder = os.path.dirname(path)
+        if folder not in self.made:
+            os.makedirs(folder, exist_ok=True)
+            if not (os.path.realpath(folder) + b"/").startswith(self.real + b"/"):
+                raise DestError(f"{show(folder)} leads off the new drive")
+            self.made.add(folder)
+        return path
+
+    def _clear(self, path: bytes) -> None:
+        """Drop our own earlier version of a name. Foreign names never get here."""
+        if os.path.lexists(path):
+            os.unlink(path)
+
+    def commit(self, force: bool = False) -> None:
+        """Flush the new drive, then record what is on it."""
+        if force or self.pending_bytes >= COMMIT_BYTES or self.pending_files >= COMMIT_FILES:
+            os.sync()
+            self.state.conn.commit()
+            self.pending_bytes = self.pending_files = 0
+
+    def _source_failed(self, row: sqlite3.Row, e: OSError) -> None:
+        root = next(s for s in self.sources if row["src"].startswith(s + b"/"))
+        if not os.path.ismount(root):
+            raise DestError(f"{show(root)} is no longer mounted") from e
+        self.state.update(row["rel"], status="error", verified=0,
+                          error=f"{errno.errorcode.get(e.errno or 0, '?')}: {e.strerror}")
+        sys.stdout.write(f"READ ERROR {show(row['src'])}: {e.strerror}\n")
+
+    def copy(self, row: sqlite3.Row, tick: Callable[[int], None]) -> None:
+        """Copy one file, hashing it on the way."""
+        stat = os.statvfs(self.dest)
+        if stat.f_bavail * stat.f_frsize < row["size"] + self.reserve:
+            raise DestError("the new drive is nearly full")
+        tmp = os.path.join(self.work, b"part")
+        h = hashlib.blake2b()
+        try:
+            src = open(row["src"], "rb", buffering=0)  # noqa: SIM115 - closed below
+        except OSError as e:
+            self._source_failed(row, e)
+            return
+        with src:
+            before = os.fstat(src.fileno())
+            try:
+                out = open(tmp, "wb", buffering=0)  # noqa: SIM115 - closed below
+            except OSError as e:
+                raise DestError(f"cannot write to the new drive: {e}") from e
+            with out:
+                while True:
+                    try:
+                        chunk = src.read(CHUNK)
+                    except OSError as e:
+                        self._source_failed(row, e)
+                        return
+                    if not chunk:
+                        break
+                    h.update(chunk)
+                    try:
+                        view = memoryview(chunk)
+                        while view:
+                            view = view[out.write(view):]
+                    except OSError as e:
+                        raise DestError(f"cannot write to the new drive: {e}") from e
+                    tick(len(chunk))
+                written = out.tell()
+            after = os.fstat(src.fileno())
+        if written != row["size"] or (before.st_size, before.st_mtime_ns) != (
+                after.st_size, after.st_mtime_ns):
+            self.state.update(row["rel"], status="error", verified=0,
+                              error="file changed while it was copied; run the copy again")
+            return
+        try:
+            os.utime(tmp, ns=(before.st_atime_ns, before.st_mtime_ns))
+            path = self.parent(row["rel"])
+            self._clear(path)
+            os.link(tmp, path)
+            os.unlink(tmp)
+        except OSError as e:
+            raise DestError(f"cannot write to the new drive: {e}") from e
+        self.state.update(row["rel"], status="copied", hash=h.hexdigest(), error=None,
+                          mtime=before.st_mtime_ns, verified=0)
+        self.pending_bytes += written
+        self.pending_files += 1
+        self.commit()
+
+    def copy_current(self, row: sqlite3.Row) -> bool:
+        """True when an earlier run copied this file and the original is unchanged."""
+        if row["status"] != "copied":
+            return False
+        try:
+            there = os.lstat(os.path.join(self.dest, row["rel"]))
+        except OSError:
+            return False
+        try:
+            src = os.stat(row["src"])
+        except OSError:
+            return True      # the copy is good; the original is not our problem
+        return there.st_size == row["size"] and (src.st_size, src.st_mtime_ns) == (
+            row["size"], row["mtime"])
+
+    def same_inode(self, row: sqlite3.Row) -> bool:
+        """True when the name is already a hardlink of its target."""
+        try:
+            return os.path.samefile(os.path.join(self.dest, row["rel"]),
+                                    os.path.join(self.dest, row["target"]))
+        except OSError:
+            return False
+
+    def link(self, row: sqlite3.Row) -> None:
+        """Make a name a hardlink of its target on the new drive."""
+        target = os.path.join(self.dest, row["target"])
+        if not os.path.exists(target):
+            self.state.update(row["rel"], status="error", verified=0,
+                              error="the file it links to was not copied")
+            return
+        if not self.same_inode(row):
+            try:
+                path = self.parent(row["rel"])
+                self._clear(path)
+                os.link(target, path)
+            except OSError as e:
+                raise DestError(f"cannot link on the new drive: {e}") from e
+        self.state.update(row["rel"], status="linked", error=None, verified=0)
+        self.pending_files += 1
+        self.commit()
+
+    def relink(self, row: sqlite3.Row, tick: Callable[[int], None]) -> None:
+        """Link an overlay duplicate when its bytes equal the collection's, else copy it."""
+        hit = self.state.conn.execute("SELECT hash FROM files WHERE rel=? AND status='copied'",
+                                      (row["target"],)).fetchone()
+        if hit:
+            try:
+                if hash_file(row["src"], tick) == hit["hash"]:
+                    self.link(row)
+                    return
+            except OSError as e:
+                self._source_failed(row, e)
+                return
+        self.copy(row, lambda n: None)
+
+    def _dupes_to_do(self) -> list[sqlite3.Row]:
+        """Overlay duplicates that are neither linked to their target nor copied."""
+        return [r for r in self.state.rows("relink") if not (
+            self.copy_current(r) or (r["status"] == "linked" and self.same_inode(r)))]
+
+    def run(self) -> None:
+        """Do everything still to do, in order: copies, duplicates, links."""
+        os.makedirs(self.work, exist_ok=True)
+        copies = [r for r in self.state.rows("copy") if not self.copy_current(r)]
+        dupes = self._dupes_to_do()
+        progress = Progress(sum(r["size"] for r in (*copies, *dupes)), "copied")
+        try:
+            for r in copies:
+                self.copy(r, progress.add)
+            # Ask again: replacing a collection file just now cut its duplicates loose.
+            for r in self._dupes_to_do():
+                self.relink(r, progress.add)
+            for r in self.state.rows("link"):
+                if not (r["status"] == "linked" and self.same_inode(r)):
+                    self.link(r)
+        finally:
+            self.commit(force=True)
+            part = os.path.join(self.work, b"part")
+            if os.path.lexists(part):
+                os.unlink(part)
+            os.rmdir(self.work)
+
+
+def _failures(state: State) -> None:
+    rows = state.conn.execute("SELECT src, error FROM files WHERE current=1 AND error IS NOT NULL"
+                              " ORDER BY src").fetchall()
+    for r in rows[:50]:
+        sys.stdout.write(f"  {show(r['src'])}: {r['error']}\n")
+    if len(rows) > 50:
+        sys.stdout.write(f"  and {len(rows) - 50} more\n")
+
+
+def copy_all(entries: list[Entry], folders: list[str], dest: str, sources: list[str],
+             out: Path, reserve: int, apply: bool) -> int:
+    """Copy the planned names to *dest*.
+
+    Args:
+        entries: From :func:`build_entries`.
+        folders: Every moved folder relative to the new drive, so empty ones exist too.
+        dest: New drive root.
+        sources: Old drive roots, only read.
+        out: Folder of the state database.
+        reserve: Bytes to leave free.
+        apply: False prints what would happen and writes nothing.
+
+    Returns:
+        Process exit code.
+    """
+    say = sys.stdout.write
+    n = Counter(e.kind for e in entries)
+    say(f"\nCopy {n['copy']:,} files, compare {n['relink']:,} overlay duplicates, "
+        f"then make {n['link']:,} hardlinks on {dest}\n")
+    if not os.path.ismount(dest):
+        say(f"REFUSED: {dest} is not a mounted drive\n")
+        return 1
+    if any(os.stat(dest).st_dev == os.stat(s).st_dev for s in sources):
+        say(f"REFUSED: {dest} is one of the old drives\n")
+        return 1
+    if not os.access(dest, os.W_OK):
+        say(f"REFUSED: no permission to write to {dest}\n")
+        return 1
+    state_path = out / "copy_state.db"
+    if not apply:
+        if not state_path.exists():
+            taken = [e.rel for e in entries if os.path.lexists(f"{dest}/{e.rel}")]
+            say(f"Already on the new drive: {len(taken):,}"
+                f"{'  (--apply will refuse)' if taken else ''}\n")
+            for rel in taken[:10]:
+                say(f"  {show(rel)}\n")
+        say("Dry run: nothing written. Add --apply to copy.\n")
+        return 0
+    try:
+        with single_run(out):
+            state = State(state_path, dest)
+            if foreign := state.register(entries, dest):
+                say(f"REFUSED: {foreign:,} of these files already exist on {dest} and were not "
+                    "put there by this tool. Nothing was written. For example:\n")
+                for r in state.conn.execute("SELECT rel FROM files WHERE status='foreign' LIMIT 10"):
+                    say(f"  {show(r['rel'])}\n")
+                return 1
+            copier = Copier(state, dest, sources, reserve)
+            copier.run()
+            for rel in folders:
+                copier.parent(os.fsencode(rel) + b"/x")
+            counts = state.counts()
+            left = state.conn.execute("SELECT COUNT(*) FROM files WHERE current=0 AND status IN "
+                                      "('copied','linked')").fetchone()[0]
+    except DestError as e:
+        say(f"STOPPED: {e}. Progress is saved; run the same command to continue.\n")
+        return 1
+    except KeyboardInterrupt:
+        say("\nStopped. Progress is saved; run the same command to continue.\n")
+        return 130
+    say(f"\nCopied {counts['copied']:,}, linked {counts['linked']:,}, "
+        f"failed {counts['error']:,}\n")
+    if counts["error"]:
+        _failures(state)
+        say("Run the same command to try the failed files again.\n")
+    if left:
+        say(f"{left:,} files from an earlier plan are no longer part of it; they stay on {dest}\n")
+    say("Next: run verify.\n" if not counts["error"] else "")
+    return int(bool(counts["error"]))
+
+
+def verify_all(dest: str, out: Path, again: bool) -> int:
+    """Read the new drive back and compare every copy with its recorded hash.
+
+    Args:
+        dest: New drive root.
+        out: Folder of the state database.
+        again: Check files an earlier verify already passed as well.
+
+    Returns:
+        0 only when every planned file is present and correct.
+    """
+    say = sys.stdout.write
+    if not (out / "copy_state.db").exists():
+        say("Nothing to verify: no copy has been started.\n")
+        return 1
+    try:
+        with single_run(out):
+            state = State(out / "copy_state.db", dest)
+            root = os.fsencode(dest)
+            todo = state.conn.execute(
+                "SELECT * FROM files WHERE current=1 AND status IN ('copied','linked')"
+                " AND (verified=0 OR ?) ORDER BY status, rel", (again,)).fetchall()
+            progress = Progress(sum(r["size"] for r in todo if r["status"] == "copied"), "verified")
+            bad, since = 0, 0
+            try:
+                for r in todo:
+                    path = os.path.join(root, r["rel"])
+                    try:
+                        good = (hash_file(path, progress.add, True) == r["hash"]
+                                if r["status"] == "copied" else
+                                os.path.samefile(path, os.path.join(root, r["target"])))
+                        why = "differs from the original"
+                    except OSError as e:
+                        good, why = False, e.strerror or "cannot be read"
+                    if good:
+                        state.update(r["rel"], verified=1)
+                    else:
+                        bad += 1
+                        state.update(r["rel"], status="bad", verified=0, error=f"new copy: {why}")
+                        say(f"BAD {show(r['rel'])}: {why}\n")
+                    since += r["size"]
+                    if since >= COMMIT_BYTES:
+                        state.conn.commit()
+                        since = 0
+            finally:
+                state.conn.commit()
+            counts = state.counts()
+    except DestError as e:
+        say(f"STOPPED: {e}\n")
+        return 1
+    except KeyboardInterrupt:
+        say("\nStopped. Progress is saved; run the same command to continue.\n")
+        return 130
+    open_rows = sum(counts.values()) - counts["copied"] - counts["linked"]
+    say(f"\nChecked {len(todo):,} files, {bad:,} bad. "
+        f"{counts['copied'] + counts['linked']:,} of {sum(counts.values()):,} files are good.\n")
+    if open_rows:
+        _failures(state)
+        say("NOT COMPLETE: run copy again for the files above, then verify.\n")
+        return 1
+    say("VERIFIED: every file of the last copy plan is on the new drive and matches.\n")
+    return 0

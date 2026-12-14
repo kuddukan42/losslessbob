@@ -1,3 +1,7 @@
+[2026-12-13] — LB move: copy and verify steps (TODO-378)
+Added: tools/lb_migrate_copy.py, tools/lb_migrate.py copy / verify: copy plans afresh, writes each distinct file once to the new drive with a BLAKE2b hash, recreates hardlinks, links overlay duplicates only when the bytes match; dry run without --apply, resumable, refuses files it did not put there, never writes to the old drives; verify reads the new drive back. Not yet run on the real drives; the switch step is still to write
+Changed: tools/lb_migrate.py: an overlay also linked to a folder that stays, and a torrent over a partly moved folder, are warnings instead of blockers; names over 255 bytes block
+Added: tests/test_lb_migrate_copy.py: 9 tests; tests/test_lb_migrate.py: +3 tests
 [2026-12-13] — Listening review page for the No LB quality scan
 Added: tools/quality_review_page.py + .template.html: standalone page from a compare_folder_quality.py report; suggestion groups, score against every LB copy of the date, verdict/issues/grade/notes saved in the browser, CSV/JSON export; output data/exports/quality_compare/<root>/review.html
 Added: tests/test_quality_review_page.py: 5 tests

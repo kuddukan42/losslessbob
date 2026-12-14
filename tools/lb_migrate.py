@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Plan moving the LB collection, its seed overlays and torrents to one drive.
 
-READ-ONLY. This step lists what must move together and what would break; it never
-writes to a collection drive, the app DB or qBittorrent. Copy, verify and switch
-steps follow once the plan is clean.
+``plan`` is read-only: it lists what must move together and what would break.
+``copy`` plans again and, with --apply, copies to the new drive; ``verify`` reads
+the copy back (both in tools/lb_migrate_copy.py). No step writes to or deletes
+from the old drives, the app DB or qBittorrent. The switch step is not written.
 
 Usage:
   .venv/bin/python3 tools/lb_migrate.py plan --dest /mnt/NEWDRIVE
       [--source /mnt/DYLAN1 ...] [--no-qbt]
+  .venv/bin/python3 tools/lb_migrate.py copy --dest /mnt/NEWDRIVE [--apply]
+  .venv/bin/python3 tools/lb_migrate.py verify --dest /mnt/NEWDRIVE [--again]
 
 Only these move; everything else on the old drives stays where it is:
   * every folder in ``my_collection``
@@ -15,8 +18,8 @@ Only these move; everything else on the old drives stays where it is:
     overlay that shares hardlinked files with a moved folder
   * the qBittorrent torrents whose content is one of those folders
 
-Overlays hardlink collection files, so each source drive must be copied in one
-hardlink-preserving pass or the shared audio would be stored twice.
+Overlays hardlink collection files, so the copy writes each distinct file once
+and recreates its other names as hardlinks.
 
 An overlay whose LB sits on another drive (or whose links were lost) holds its
 own copy of the audio. On one drive that copy can become a hardlink again, so
@@ -47,6 +50,13 @@ import requests
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
+
+from tools.lb_migrate_copy import (  # noqa: E402
+    build_entries,
+    copied_bytes,
+    copy_all,
+    verify_all,
+)
 
 DB = REPO / "data" / "losslessbob.db"
 OUT = REPO / "data" / "exports" / "lb_migrate"
@@ -347,13 +357,27 @@ def find_relinks(scan: Scan, sources: list[str], collections: dict[str, list[str
     return out
 
 
+def long_names(scan: Scan) -> list[str]:
+    """Files or folders whose name is too long for a Linux filesystem (255 bytes)."""
+    return sorted({f"{root}/{rel}" for root, files in scan.tree.items() for rel in files
+                   if any(len(os.fsencode(part)) > 255
+                          for part in f"{root}/{rel}".split("/"))})
+
+
 def tib(n: float) -> str:
     """Format bytes as TiB."""
     return f"{n / 2**40:.2f} TiB"
 
 
 def plan(args: argparse.Namespace) -> int:
-    """Build and print the plan; returns 1 when something blocks the move."""
+    """Build and print the plan, then copy when asked to.
+
+    ``copy`` always plans afresh, so folders filed since the last run are included
+    and torrent progress is current.
+
+    Returns:
+        1 when something blocks the move, else the copy's exit code or 0.
+    """
     say = sys.stdout.write
     sources = [str(PurePosixPath(s)) for s in (args.source or SOURCES)]
     dest = str(PurePosixPath(args.dest))
@@ -386,7 +410,8 @@ def plan(args: argparse.Namespace) -> int:
         if not in_units(content, units):
             # A torrent of several shows would be torn in two by the move.
             if content in parents and len(split_mount(content, sources)[1].split("/")) > 1:
-                problems.append(("torrent only partly moved", content, t["hash"]))
+                problems.append(("torrent stays on the old drive, partly moved",
+                                 content, t["hash"]))
             else:
                 staying += 1
             continue
@@ -403,7 +428,15 @@ def plan(args: argparse.Namespace) -> int:
                      "content_on_disk": there})
 
     problems += [("name clash", c[0], f"{c[1]}, {c[2]}") for c in scan.collisions]
-    problems += [("hardlink outside moved folders", p, "") for p in scan.outside_links]
+    # Nothing is deleted from the old drives, so an overlay also linked to a
+    # folder that stays only costs a second copy. A collection file is different:
+    # something unknown shares it, so it needs a look first.
+    tied = [p for p in scan.outside_links if not is_overlay(p, sources)]
+    problems += [("hardlink outside moved folders", p, "") for p in tied]
+    problems += [("overlay also linked to a folder that stays (copied anyway)", p, "")
+                 for p in scan.outside_links if is_overlay(p, sources)]
+    names = long_names(scan)
+    problems += [("name too long for the new drive", p, "") for p in names]
     problems += [("unreadable", p, "") for p in scan.unreadable]
     problems += [("not a regular file", p, "") for p in scan.special]
 
@@ -424,9 +457,14 @@ def plan(args: argparse.Namespace) -> int:
     if args.no_qbt:
         say("  unfinished torrents unknown without qBittorrent: do not link from this run\n")
     blocked = False
+    reserve = 0
     if os.path.ismount(dest):
         usage = shutil.disk_usage(dest)
-        room = usage.free - usage.total * HEADROOM
+        reserve = int(usage.total * HEADROOM)
+        have = copied_bytes(args.out / "copy_state.db")
+        if have:
+            say(f"Already copied        {tib(have)}\n")
+        room = usage.free - reserve + have
         fits = needed <= room
         verdict = ("fits" if scan.bytes_unique <= room else
                    "fits ONLY with duplicates linked" if fits else "TOO SMALL")
@@ -448,9 +486,9 @@ def plan(args: argparse.Namespace) -> int:
     if not problems:
         say("  none\n")
     differ = sum(c[2].startswith("DIFF") for c in scan.collisions)
-    blocked |= bool(scan.collisions or scan.unreadable or scan.outside_links)
+    blocked |= bool(scan.collisions or scan.unreadable or tied or names)
     blocked |= any(p[0].startswith(
-        ("refused", "torrent only", "missing collection", "collection folder not")) for p in problems)
+        ("refused", "missing collection", "collection folder not")) for p in problems)
     if differ:
         say(f"  {differ} clashing files differ in size and need your decision\n")
 
@@ -474,7 +512,11 @@ def plan(args: argparse.Namespace) -> int:
         w.writerows(rows)
     say(f"\n{'NOT READY: resolve the problems above' if blocked else 'READY'}"
         f"  ({args.out})\n")
-    return int(blocked)
+    if blocked or args.cmd != "copy":
+        return int(blocked)
+    entries = build_entries(scan.tree, relink.rows, sources, lambda p: is_overlay(p, sources))
+    return copy_all(entries, [split_mount(u, sources)[1] for u in sorted(units)], dest, sources,
+                    args.out, reserve, args.apply)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -482,13 +524,26 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("plan", help="read-only inventory and problem report")
-    p.add_argument("--dest", required=True)
-    p.add_argument("--source", action="append")
-    p.add_argument("--no-qbt", action="store_true")
-    p.add_argument("--db", type=Path, default=DB)
-    p.add_argument("--out", type=Path, default=OUT)
-    return plan(ap.parse_args(argv))
+    for name, text in (("plan", "read-only inventory and problem report"),
+                       ("copy", "plan, then copy to the new drive (dry run without --apply)"),
+                       ("verify", "read the new drive back and compare it with what was copied")):
+        p = sub.add_parser(name, help=text)
+        p.add_argument("--dest", required=True)
+        p.add_argument("--out", type=Path, default=OUT)
+        if name == "verify":
+            p.add_argument("--again", action="store_true", help="recheck files that passed before")
+            continue
+        p.add_argument("--source", action="append")
+        p.add_argument("--db", type=Path, default=DB)
+        if name == "plan":
+            p.add_argument("--no-qbt", action="store_true")
+        else:
+            p.add_argument("--apply", action="store_true", help="write to the new drive")
+            p.set_defaults(no_qbt=False)
+    args = ap.parse_args(argv)
+    if args.cmd == "verify":
+        return verify_all(str(PurePosixPath(args.dest)), args.out, args.again)
+    return plan(args)
 
 
 if __name__ == "__main__":
