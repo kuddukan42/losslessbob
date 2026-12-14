@@ -1,3 +1,5 @@
+[2026-12-13] — DYLAN2 health check: full mode (TODO-264)
+Changed: tools/dylan2_health.sh: --full unmounts the drive for ntfsfix --no-action and a read-only ntfsresize cluster check, then remounts it; tries several SMART access modes; lists kernel disk errors; log always lands in the repo's data/logs
 [2026-12-13] — LB move: copy and verify steps (TODO-378)
 Added: tools/lb_migrate_copy.py, tools/lb_migrate.py copy / verify: copy plans afresh, writes each distinct file once to the new drive with a BLAKE2b hash, recreates hardlinks, links overlay duplicates only when the bytes match; dry run without --apply, resumable, refuses files it did not put there, never writes to the old drives; verify reads the new drive back. Not yet run on the real drives; the switch step is still to write
 Changed: tools/lb_migrate.py: an overlay also linked to a folder that stays, and a torrent over a partly moved folder, are warnings instead of blockers; names over 255 bytes block
