@@ -352,6 +352,7 @@ losslessbob/
 │   ├── lb_migrate_jobs.py    # detached job runner for the menu: data/logs/lb_migrate/<id>.log + .json state, one job at a time (TODO-378)
 │   ├── lb_migrate_menu.py    # phone-width curses menu for lb_migrate.py: run/watch/stop steps, logs, problem lists; --tmux, --status (TODO-378)
 │   ├── lb_migrate_switch.py  # switch / confirm / rollback steps for lb_migrate.py: edits app DB paths + qBittorrent torrents.db save paths (both closed), journal in switch.db (TODO-378)
+│   ├── lbmove.sh             # launches lb_migrate_menu.py --tmux from any folder; passes its arguments on (TODO-378)
 │   ├── lb_migrate_programs.py # close/start qBittorrent, close the app, for the LB move menu (TODO-378)
 │   ├── ledger_dedup.py       # CLI: de-duplicate BUG/TODO ledger entries (tools/ledger.py helper)
 │   ├── wiki_staleness.py     # CLI: flag docs/wiki/ pages whose `> Sources:` paths have commits newer than their Status date; feeds the [wiki] session-briefing line + /wiki-update page picking
