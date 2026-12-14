@@ -1,3 +1,8 @@
+[2026-12-14] — LB move: one-LB trial (TODO-378)
+Added: tools/lb_migrate.py: --lb N on plan and copy limits a run to those LBs and their overlays (reports in lb_migrate/trial/); the full copy later keeps what the trial made
+Changed: tools/lb_migrate_copy.py: the dry run always lists files on the new drive that are not ours, also after an earlier run
+Added: tests/test_lb_migrate_copy.py: +2 tests
+Live: LB-12171 and its two overlays copied to /mnt/MEDIA8: 70 files, 27 distinct, all byte-identical to the originals, hardlinks correct; old drives, app DB and qBittorrent unchanged (log data/logs/lb_migrate_trial.log)
 [2026-12-13] — LB move: damaged-audio check, DYLAN2 first (TODO-378, TODO-264)
 Added: tools/lb_migrate.py check: after the copy, files whose MD5 (taken while copying) is in LB's list are good, other FLACs are test-decoded on the new drive, SHN/WAV get a header check; damaged.csv lists bad files and any good copy in a seed folder
 Changed: tools/lb_migrate.py copy: collection folders on /mnt/DYLAN2 are copied first (--first)

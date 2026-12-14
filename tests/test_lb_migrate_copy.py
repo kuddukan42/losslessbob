@@ -227,3 +227,26 @@ def test_check_finds_damage_and_the_good_seed_copy(rig: Rig) -> None:
     assert all(",2,Concerts/other (LB-00002)/" in r and "TUIT Seeds/other/2.flac" in r
                for r in report)
     assert rig.run("check") == 1                          # resumes, same answer
+
+
+def test_trial_moves_one_lb_and_the_full_copy_keeps_it(rig: Rig, monkeypatch, capsys) -> None:
+    assert rig.run("copy", "--apply", "--lb", "2") == 0
+    assert not (rig.new / "Concerts/show (LB-00001)").exists()
+    other = rig.new / "Concerts/other (LB-00002)"
+    assert (rig.new / "TUIT Seeds/other/1.flac").samefile(other / "1.flac")
+    assert (rig.out / "trial/plan.json").exists() and not (rig.out / "plan.json").exists()
+    assert rig.run("verify") == 0
+    capsys.readouterr()
+    assert rig.run("copy") == 0
+    assert "not ours: 0\n" in capsys.readouterr().out
+    real, done = c.Copier.copy, []
+    monkeypatch.setattr(c.Copier, "copy",
+                        lambda self, row, tick: (done.append(row["rel"]), real(self, row, tick)))
+    assert rig.run("copy", "--apply") == 0
+    assert done == [b"Concerts/show (LB-00001)/1.flac"]
+    assert rig.run("verify") == 0
+
+
+def test_trial_of_an_unknown_lb_stops(rig: Rig) -> None:
+    assert rig.run("copy", "--apply", "--lb", "99") == 1
+    assert not list(rig.new.iterdir())

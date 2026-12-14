@@ -189,6 +189,17 @@ def copied_bytes(state_path: Path) -> int:
         conn.close()
 
 
+def our_names(state_path: Path) -> set[bytes]:
+    """Names on the new drive that belong to an earlier run of this tool."""
+    if not state_path.exists():
+        return set()
+    conn = sqlite3.connect(f"{state_path.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        return {r[0] for r in conn.execute("SELECT rel FROM files WHERE status != 'foreign'")}
+    finally:
+        conn.close()
+
+
 @contextmanager
 def single_run(out: Path) -> Iterator[None]:
     """Refuse to run beside another copy or verify using the same state."""
@@ -461,12 +472,15 @@ def copy_all(entries: list[Entry], folders: list[str], dest: str, sources: list[
         return 1
     state_path = out / "copy_state.db"
     if not apply:
-        if not state_path.exists():
-            taken = [e.rel for e in entries if os.path.lexists(f"{dest}/{e.rel}")]
-            say(f"Already on the new drive: {len(taken):,}"
-                f"{'  (--apply will refuse)' if taken else ''}\n")
-            for rel in taken[:10]:
-                say(f"  {show(rel)}\n")
+        ours = our_names(state_path)
+        there = [e.rel for e in entries if os.path.lexists(f"{dest}/{e.rel}")]
+        taken = [rel for rel in there if os.fsencode(rel) not in ours]
+        if len(there) > len(taken):
+            say(f"Copied by an earlier run: {len(there) - len(taken):,}\n")
+        say(f"Already on the new drive, not ours: {len(taken):,}"
+            f"{'  (--apply will refuse)' if taken else ''}\n")
+        for rel in taken[:10]:
+            say(f"  {show(rel)}\n")
         say("Dry run: nothing written. Add --apply to copy.\n")
         return 0
     try:

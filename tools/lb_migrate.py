@@ -10,7 +10,7 @@ from the old drives, the app DB or qBittorrent. The switch step is not written.
 Usage:
   .venv/bin/python3 tools/lb_migrate.py plan --dest /mnt/NEWDRIVE
       [--source /mnt/DYLAN1 ...] [--no-qbt]
-  .venv/bin/python3 tools/lb_migrate.py copy --dest /mnt/NEWDRIVE [--apply]
+  .venv/bin/python3 tools/lb_migrate.py copy --dest /mnt/NEWDRIVE [--apply] [--lb 1234 ...]
   .venv/bin/python3 tools/lb_migrate.py verify --dest /mnt/NEWDRIVE [--again]
   .venv/bin/python3 tools/lb_migrate.py check --dest /mnt/NEWDRIVE
 
@@ -19,6 +19,10 @@ Only these move; everything else on the old drives stays where it is:
   * the TUIT/WTRF seed overlays recorded for those LB numbers, and any other
     overlay that shares hardlinked files with a moved folder
   * the qBittorrent torrents whose content is one of those folders
+
+``--lb`` limits a run to those LB numbers and their overlays, as a trial. The
+trial shares the copy's state, so the full copy later keeps what it made; its
+reports go to a ``trial`` subfolder.
 
 Overlays hardlink collection files, so the copy writes each distinct file once
 and recreates its other names as hardlinks.
@@ -150,12 +154,13 @@ def in_units(path: str, units: set[str]) -> bool:
 
 
 def pick_units(conn: sqlite3.Connection, sources: list[str],
-               ) -> tuple[set[str], list[tuple[str, str, str]]]:
+               lbs: set[int] | None = None) -> tuple[set[str], list[tuple[str, str, str]]]:
     """Choose the folders to move: collection folders and their recorded overlays.
 
     Args:
         conn: Open (read-only) connection to the app DB.
         sources: Source drive roots.
+        lbs: Only these LB numbers; None or empty takes them all.
 
     Returns:
         ``(folders, problems)``; a folder nested in another is folded into it.
@@ -169,6 +174,8 @@ def pick_units(conn: sqlite3.Connection, sources: list[str],
                 for t in ("tuit_downloads", "wtrf_downloads") if t in tables]
     for kind, sql in queries:
         for path, lb in conn.execute(sql).fetchall():
+            if lbs and lb not in lbs:
+                continue
             hit = split_mount(path or "", sources)
             if not hit:
                 if kind == "collection folder":
@@ -397,7 +404,12 @@ def plan(args: argparse.Namespace) -> int:
             say(f"BLOCKED: cannot list qBittorrent's torrents: {e}\n"
                 "Start qBittorrent and run again, or pass --no-qbt to plan without it.\n")
             return 1
-    units, problems = pick_units(conn, sources)
+    lbs = set(args.lb or ())
+    units, problems = pick_units(conn, sources, lbs)
+    if lbs and not units:
+        say("BLOCKED: none of these LB numbers has a folder to move\n")
+        return 1
+    reports = args.out / "trial" if lbs else args.out
     scan, loose = walk_units(sources, units)
     if extra := linked_overlays(sources, units, loose):
         units |= extra
@@ -495,26 +507,26 @@ def plan(args: argparse.Namespace) -> int:
     if differ:
         say(f"  {differ} clashing files differ in size and need your decision\n")
 
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "plan.json").write_text(json.dumps({
+    reports.mkdir(parents=True, exist_ok=True)
+    (reports / "plan.json").write_text(json.dumps({
         "dest": dest, "units": sorted(units), "files": scan.files,
         "bytes": scan.bytes_unique, "bytes_relinked": needed,
         "relink_files": len(relink.rows), "by_top": scan.by_top,
         "qbt_checked": not args.no_qbt, "blocked": blocked}, indent=2))
-    with (args.out / "relink.csv").open("w", newline="", encoding="utf-8",
+    with (reports / "relink.csv").open("w", newline="", encoding="utf-8",
                                         errors="surrogateescape") as fh:
         csv.writer(fh).writerows([("overlay_file", "collection_file", "bytes"), *relink.rows])
-    with (args.out / "problems.csv").open("w", newline="", encoding="utf-8",
+    with (reports / "problems.csv").open("w", newline="", encoding="utf-8",
                                           errors="surrogateescape") as fh:
         csv.writer(fh).writerows([("problem", "path", "detail"), *problems])
-    with (args.out / "torrents.csv").open("w", newline="", encoding="utf-8",
+    with (reports / "torrents.csv").open("w", newline="", encoding="utf-8",
                                           errors="surrogateescape") as fh:
         w = csv.DictWriter(fh, ["hash", "name", "state", "progress", "old_save_path",
                                 "new_save_path", "content_on_disk"])
         w.writeheader()
         w.writerows(rows)
     say(f"\n{'NOT READY: resolve the problems above' if blocked else 'READY'}"
-        f"  ({args.out})\n")
+        f"  ({reports})\n")
     if blocked or args.cmd != "copy":
         return int(blocked)
     entries = build_entries(scan.tree, relink.rows, sources, lambda p: is_overlay(p, sources),
@@ -556,6 +568,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--db", type=Path, default=DB)
         if name == "check":
             continue
+        p.add_argument("--lb", type=int, action="append", help="trial: only this LB (repeatable)")
         if name == "plan":
             p.add_argument("--no-qbt", action="store_true")
         else:
