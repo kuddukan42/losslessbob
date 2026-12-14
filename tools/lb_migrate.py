@@ -43,6 +43,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
+import requests
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
@@ -360,6 +362,14 @@ def plan(args: argparse.Namespace) -> int:
     if gone := [s for s in sources if not os.path.ismount(s)]:
         say(f"BLOCKED: not mounted: {', '.join(gone)}\n")
         return 1
+    torrents: list[dict] = []
+    if not args.no_qbt:      # before the walk, which takes far longer than this can fail
+        try:
+            torrents = qbt_torrents()
+        except (requests.RequestException, RuntimeError) as e:
+            say(f"BLOCKED: cannot list qBittorrent's torrents: {e}\n"
+                "Start qBittorrent and run again, or pass --no-qbt to plan without it.\n")
+            return 1
     units, problems = pick_units(conn, sources)
     scan, loose = walk_units(sources, units)
     if extra := linked_overlays(sources, units, loose):
@@ -367,9 +377,6 @@ def plan(args: argparse.Namespace) -> int:
         scan, _ = walk_units(sources, units)
     parents = {str(p) for u in units for p in PurePosixPath(u).parents}
 
-    torrents: list[dict] = []
-    if not args.no_qbt:
-        torrents = qbt_torrents()
     rows, staying, unseen = [], 0, 0
     unfinished: set[str] = set()
     for t in torrents:

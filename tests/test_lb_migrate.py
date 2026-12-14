@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+import requests
 
 from tools import lb_migrate as m
 
@@ -149,3 +150,20 @@ def test_ambiguous_or_resized_file_is_not_relinked(drives, tmp_path, monkeypatch
         (coll / disc / "1.flac").write_bytes(b"b" * 500)
     _, p, _ = _plan(drives, tmp_path / "out")
     assert p["relink_files"] == 0 and (tuit / "1.flac").exists()
+
+
+def test_unreachable_qbittorrent_stops_before_the_walk(
+        drives, tmp_path, monkeypatch, capsys) -> None:
+    def refuse() -> list[dict]:
+        raise requests.ConnectionError("refused")
+
+    def walked(*_args: object) -> None:
+        pytest.fail("walked the drives before checking qBittorrent")
+
+    monkeypatch.setattr(m, "qbt_torrents", refuse)
+    monkeypatch.setattr(m, "walk_units", walked)
+    src = [a for d in drives[:2] for a in ("--source", str(d))]
+    code = m.main(["plan", "--dest", str(tmp_path / "new"), *src,
+                   "--db", str(drives[2]), "--out", str(tmp_path / "out")])
+    assert code == 1
+    assert "BLOCKED: cannot list qBittorrent" in capsys.readouterr().out

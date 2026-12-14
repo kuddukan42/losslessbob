@@ -1,6 +1,7 @@
 [2026-12-13] — LB move plan removes duplicate overlay audio (TODO-378)
 Changed: tools/lb_migrate.py: the plan step reports the space needed with and without duplicate overlay audio, writes data/exports/lb_migrate/relink.csv (overlay file -> collection file, by name + size), and keeps separate copies for unfinished torrents; still read-only, not yet run on the real drives
-Changed: tests/test_lb_migrate.py: +3 tests
+Fixed: tools/lb_migrate.py: plan lists qBittorrent's torrents before walking the drives and stops with one BLOCKED line when that fails (it used to crash after the full walk)
+Changed: tests/test_lb_migrate.py: +4 tests
 Docs: TODO-378: measured seed-folder duplicates (1.43 TB) and the copy order that links them instead of copying
 [2026-12-13] — Non-LB folder quality comparison, unique-tape search, LB move planner; 28 missing collection folders fixed (TODO-377)
 Added: tools/compare_folder_quality.py: grades a folder of non-LB recordings with the concert ranker, parses dates out of mixed folder-name formats, and compares each with LB's best score for that date (BETTER/MAYBE/SIMILAR/WORSE/NO_LB/IN_LB/...); resumable, report in data/exports/quality_compare/
