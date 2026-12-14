@@ -343,6 +343,7 @@ losslessbob/
 │   ├── compare_folder_quality.py # CLI: grade a folder of non-LB recordings and compare with LB's best score per date (--list, --sample N, --workers, --margin); resumable; → data/exports/quality_compare/
 │   ├── tape_identity.py      # Shared: decode/features/compare — do two recordings come from the same tape? (aligned band-envelope correlation)
 │   ├── find_unique_tapes.py  # CLI: recordings that differ from every LB copy of their date, strict cutoffs; resumable; → data/exports/unique_tapes/
+│   ├── quality_review_page.py # CLI: builds review.html (+ .template.html) from a compare_folder_quality.py report: suggestions, score charts, verdicts/notes kept in the browser, CSV/JSON export
 │   ├── lb_migrate.py         # CLI: plan (read-only) the move of my_collection folders + seed overlays + torrents to one drive; size with/without duplicate overlay audio; → data/exports/lb_migrate/ incl. relink.csv (TODO-378)
 │   ├── ledger_dedup.py       # CLI: de-duplicate BUG/TODO ledger entries (tools/ledger.py helper)
 │   ├── wiki_staleness.py     # CLI: flag docs/wiki/ pages whose `> Sources:` paths have commits newer than their Status date; feeds the [wiki] session-briefing line + /wiki-update page picking

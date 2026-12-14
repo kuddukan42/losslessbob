@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>No LB listening review</title>
+<style>
+:root{color-scheme:dark;--bg:#10161d;--panel:#161e27;--raise:#1e2833;--line:#2b3744;--ink:#e6edf4;--dim:#9dacbb;
+--accent:#6ab4f5;--mark:#338ced;--grey:#8d857c;--good:#0aac23;--warn:#fbb315;--bad:#eb6263;--r:6px}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--grey)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+a{color:var(--accent)}h1{font-size:18px;margin:0}h2{font-size:20px;margin:0;overflow-wrap:anywhere}
+h3{font-size:14px;margin:22px 0 8px}
+header{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+.grow{flex:1}.dim{color:var(--dim)}.num{font-variant-numeric:tabular-nums}
+#filters{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line)}
+#q{min-width:200px;flex:1;max-width:320px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#left{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+#groups{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px 0}
+#groups button[aria-pressed=true],.seg button[aria-pressed=true],.chips button[aria-pressed=true]{background:#1d3f5e;border-color:var(--accent)}
+#bar{display:flex;gap:10px;align-items:center;padding:10px 16px}.seg{display:flex;gap:4px}
+#list,#chart{flex:1;min-height:0;overflow:auto}
+.row{display:grid;grid-template-columns:18px 84px minmax(0,1fr) 130px 48px;gap:10px;align-items:center;width:100%;text-align:left;
+background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 16px}
+.row:hover{background:var(--panel)}.row[aria-current=true]{background:#1a2f43}
+.row .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .d{text-align:right}
+#detail{overflow:auto;min-height:0;padding:18px 22px 40px}
+#detail ul{margin:10px 0;padding-left:18px}
+.quote{border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;margin:10px 0;background:var(--panel)}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}
+th{color:var(--dim)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.links{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.links a,.links button{border:1px solid var(--line);border-radius:var(--r);padding:5px 10px;text-decoration:none;background:var(--raise);color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-top:16px}
+.form label{display:block;margin:14px 0 5px;color:var(--dim)}textarea{width:100%;min-height:84px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two select{width:100%}
+#tip{position:fixed;pointer-events:none;background:var(--raise);border:1px solid var(--grey);border-radius:var(--r);padding:7px 10px;max-width:320px;display:none;z-index:9}
+#msg{color:var(--warn)}.empty{padding:30px 16px;color:var(--dim)}svg text{fill:var(--dim);font-size:12px}
+@media(max-width:900px){body{display:block}main{display:block}#left{border:0}#list{max-height:55vh}.row{grid-template-columns:18px 84px minmax(0,1fr) 48px}.row svg{display:none}}
+</style></head><body>
+<header><h1>No LB listening review</h1><span id="prog" class="dim num" aria-live="polite"></span><span class="grow"></span><span id="msg" role="status"></span>
+<button id="csv">Export CSV</button><button id="json">Save backup</button><button id="imp">Load backup</button><input type="file" id="file" accept=".json" hidden></header>
+<div id="filters"><input id="q" type="search" placeholder="Search place, date or LB number" aria-label="Search">
+<select id="fdec" aria-label="Decade"></select>
+<select id="fsrc" aria-label="Folder"><option value="">All folders</option><option value="g">G Files</option><option value="n">G Files with a note</option><option value="o">Other folders</option></select>
+<select id="fdone" aria-label="Review state"><option value="">Reviewed or not</option><option value="no">Not reviewed yet</option><option value="yes">Reviewed</option><option value="later">Come back later</option></select>
+<select id="sort" aria-label="Sort"><option value="lead">Biggest lead first</option><option value="date">By date</option><option value="weak">Weakest LB copy first</option></select></div>
+<main><section id="left"><div id="groups"></div><div id="bar"><span id="count" class="dim num"></span><span class="grow"></span>
+<span class="seg"><button id="vl" aria-pressed="true">List</button><button id="vc" aria-pressed="false">Chart</button></span></div>
+<div id="list"></div><div id="chart" hidden></div></section><section id="detail"></section></main><div id="tip"></div>
+<script>
+const D=/*DATA*/null;
+const $=s=>document.getElementById(s),KEY='lb-quality-review:'+D.root;
+const GROUPS=[['first','Listen first','Scores clearly above every LB copy'],['maybe','Maybe better','Ahead by a little, or ahead with a catch'],['note','His pick','His note rates it higher than the score does'],['gap','No LB entry','LB has nothing for this date'],['broken','Damaged','Audio the scan could not read'],['other','Everything else','Scored level with LB or below it, or a partial show'],['all','All','']];
+const ISSUES=['Hissy','Muffled','Muddy','Distorted','Crowd noise','Cuts','Missing songs','Wrong speed','Wrong date'];
+const NEXT=['Add to my collection','Offer to LB','Look for a better copy','Not needed'];
+const DEC={better:['▲','Better than LB'],same:['=','About the same'],worse:['▼','Worse than LB'],keep:['▲','Worth keeping'],skip:['▼','Not worth keeping'],later:['◷','Come back later']};
+const decs=i=>i.lbs.length?['better','same','worse','later']:['keep','skip','later'];
+const COL={better:'var(--good)',keep:'var(--good)',same:'var(--dim)',worse:'var(--bad)',skip:'var(--bad)',later:'var(--warn)'};
+let S={},group='first',view='list',cur=null,shown=200,rows=[];
+try{S=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){$('msg').textContent='This browser is blocking saved notes. Use Save backup before closing.'}
+function el(t,a={},...k){const e=document.createElement(t);for(const[n,v]of Object.entries(a)){if(n==='on')for(const[x,f]of Object.entries(v))e.addEventListener(x,f);else if(v!==null&&v!==false)e.setAttribute(n,v)}e.append(...k.filter(x=>x!==null));return e}
+function sv(t,a={},...k){const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const[n,v]of Object.entries(a))e.setAttribute(n,v);e.append(...k);return e}
+const st=i=>S[i.id]||{},done=i=>!!(st(i).dec&&st(i).dec!=='later');
+function save(i,p){const o={...st(i),...p,at:new Date().toISOString()};S[i.id]=o;store();progress()}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(S));$('msg').textContent=''}catch(e){$('msg').textContent='Could not save in this browser. Use Save backup now.'}}
+const lbn=n=>'LB-'+String(n).padStart(5,'0'),sign=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(0);
+const furl=p=>'file://'+p.split('/').map(encodeURIComponent).join('/')+'/';
+function progress(){const t=D.items.filter(i=>i.g!=='other'),n=t.filter(done).length;$('prog').textContent=`${n} of ${t.length} suggestions reviewed`;
+ $('groups').replaceChildren(...GROUPS.map(([k,l,h])=>{const a=k==='all'?D.items:D.items.filter(i=>i.g===k);return el('button',{'aria-pressed':group===k,title:h,on:{click(){group=k;shown=200;draw()}}},l+' ',el('span',{class:'dim num'},String(a.length)))}))}
+function filt(){const q=$('q').value.trim().toLowerCase(),d=$('fdec').value,s=$('fsrc').value,f=$('fdone').value;
+ rows=D.items.filter(i=>(q||group==='all'||i.g===group)&&(!d||i.date.slice(0,3)===d)&&(!s||(s==='g'?i.id.startsWith('G Files/'):s==='n'?i.note:!i.id.startsWith('G Files/')))
+ &&(!f||(f==='yes'?done(i):f==='later'?st(i).dec==='later':!st(i).dec))&&(!q||(i.date+' '+i.id+' '+i.lbs.map(n=>'lb-'+n+' '+lbn(n).toLowerCase()).join(' ')+' '+(st(i).notes||'').toLowerCase()).toLowerCase().includes(q)));
+ const o=$('sort').value;if(o==='date')rows.sort((a,b)=>a.date.localeCompare(b.date));
+ if(o==='weak')rows.sort((a,b)=>bs(a)-bs(b))}
+const bs=i=>i.best?D.lbs[i.best].score:999;
+function strip(i){const s=sv('svg',{width:130,height:18,viewBox:'0 0 130 18','aria-hidden':'true'}),x=v=>5+v*1.2;
+ s.append(sv('line',{x1:5,x2:125,y1:9,y2:9,stroke:'var(--line)'}));if(i.score===null)return s;
+ if(i.best){const b=bs(i);s.append(sv('line',{x1:x(b),x2:x(i.score),y1:9,y2:9,stroke:i.delta>0?'var(--mark)':'var(--grey)','stroke-width':2}),sv('line',{x1:x(b),x2:x(b),y1:3,y2:15,stroke:'var(--ink)','stroke-width':2}))}
+ s.append(sv('circle',{cx:x(i.score),cy:9,r:4.5,fill:'var(--mark)',stroke:'var(--bg)','stroke-width':1}));return s}
+function glyph(i){const d=st(i).dec;return el('span',{style:d?'color:'+COL[d]:'',title:d?DEC[d][1]:''},d?DEC[d][0]:'')}
+function tipOn(i,e){$('tip').replaceChildren(el('strong',{},i.score===null?'Not scored':`${i.score.toFixed(0)} against ${i.best?bs(i).toFixed(0):'no LB copy'}`),el('div',{},`${i.date} ${i.place}`),i.best?el('div',{class:'dim'},'LB best is '+lbn(i.best)):'' );
+ const t=$('tip');t.style.display='block';t.style.left=Math.min(e.clientX+14,innerWidth-330)+'px';t.style.top=Math.min(e.clientY+14,innerHeight-90)+'px'}
+const tipOff=()=>$('tip').style.display='none';
+function list(){const L=$('list');if(!rows.length){L.replaceChildren(el('p',{class:'empty'},'Nothing matches these filters.'));return}
+ L.replaceChildren(...rows.slice(0,shown).map(i=>el('button',{class:'row','aria-current':cur===i,'data-i':D.items.indexOf(i),on:{click(){sel(i)}}},glyph(i),el('span',{class:'num'},i.date),
+ el('span',{class:'t'},el('div',{class:'t'},i.place),i.src||i.note?el('div',{class:'t dim'},[i.src,i.note&&'“'+i.note+'”'].filter(Boolean).join('  ')):null),strip(i),el('span',{class:'d num'},i.delta===null?'':sign(i.delta)))));
+ if(rows.length>shown)L.append(el('button',{style:'margin:14px 16px',on:{click(){shown+=300;list()}}},`Show more (${rows.length-shown} left)`))}
+function chart(){const C=$('chart'),W=Math.max(340,C.clientWidth-24),H=Math.max(320,Math.min(W,C.clientHeight-70)),m={l:46,r:14,t:12,b:40},x=v=>m.l+v/100*(W-m.l-m.r),y=v=>H-m.b-v/100*(H-m.t-m.b);
+ const p=rows.filter(i=>i.score!==null&&i.best),s=sv('svg',{width:W,height:H,role:'img','aria-label':'Score of each recording against LB’s best copy; the list view holds the same data'});
+ for(const v of[0,25,50,75,100]){s.append(sv('line',{x1:x(v),x2:x(v),y1:y(0),y2:y(100),stroke:'var(--line)'}),sv('line',{x1:x(0),x2:x(100),y1:y(v),y2:y(v),stroke:'var(--line)'}),sv('text',{x:x(v),y:H-m.b+17,'text-anchor':'middle'},String(v)),sv('text',{x:m.l-8,y:y(v)+4,'text-anchor':'end'},String(v)))}
+ s.append(sv('line',{x1:x(0),y1:y(0),x2:x(100),y2:y(100),stroke:'var(--grey)'}),sv('text',{x:(m.l+W)/2,y:H-5,'text-anchor':'middle'},'LB’s best copy, score'),sv('text',{transform:`translate(12 ${H/2}) rotate(-90)`,'text-anchor':'middle'},'This recording, score'),sv('text',{x:x(6),y:y(93)},'Scores above LB'),sv('text',{x:x(97),y:y(5),'text-anchor':'end'},'Scores below LB'));
+ const up=i=>i.v==='BETTER'||i.v==='MAYBE';for(const i of[...p].sort((a,b)=>up(a)-up(b)))s.append(sv('circle',{cx:x(bs(i)),cy:y(i.score),r:4,fill:up(i)?'var(--mark)':'var(--grey)','fill-opacity':up(i)?1:.55,stroke:'var(--bg)'}));
+ if(cur&&p.includes(cur))s.append(sv('circle',{cx:x(bs(cur)),cy:y(cur.score),r:9,fill:'none',stroke:'var(--ink)','stroke-width':2}));
+ const near=e=>{const r=s.getBoundingClientRect(),a=e.clientX-r.left,b=e.clientY-r.top;let n=null,d=400;for(const i of p){const k=(x(bs(i))-a)**2+(y(i.score)-b)**2;if(k<=d){d=k;n=i}}return n};
+ s.addEventListener('pointermove',e=>{const n=near(e);s.style.cursor=n?'pointer':'';n?tipOn(n,e):tipOff()});s.addEventListener('pointerleave',tipOff);s.addEventListener('click',e=>{const n=near(e);if(n)sel(n)});
+ const key=(c,t)=>el('span',{},el('span',{style:`display:inline-block;width:9px;height:9px;border-radius:9px;margin-right:6px;background:${c}`}),t);
+ C.replaceChildren(el('div',{style:'display:flex;gap:18px;padding:0 16px 8px',class:'dim'},key('var(--mark)','Better or maybe better'),key('var(--grey)','Level, lower or partial')),el('div',{style:'padding:0 12px'},s));
+ if(rows.length>p.length)C.append(el('p',{class:'dim',style:'padding:0 16px'},`${rows.length-p.length} not plotted: no score or no LB copy to compare.`))}
+function draw(){filt();progress();$('count').textContent=`${rows.length} recording${rows.length===1?'':'s'}`+($('q').value.trim()?' found in all groups':group!=='all'?'. '+GROUPS.find(g=>g[0]===group)[2]:'');
+ $('vl').setAttribute('aria-pressed',view==='list');$('vc').setAttribute('aria-pressed',view==='chart');$('list').hidden=view!=='list';$('chart').hidden=view!=='chart';view==='list'?list():chart()}
+function copies(i){const all=[{n:'This recording',s:i.score,g:i.grade,r:'',c:i.cls,m:i.min,me:1},...i.lbs.map(n=>{const b=D.lbs[n];return{n:lbn(n),lb:n,s:b.score,g:b.grade,r:b.rating,c:b.cls,m:b.min,p:b.path}})].sort((a,b)=>(b.s??-1)-(a.s??-1));
+ return el('table',{},el('thead',{},el('tr',{},...['Copy','Score','','LB rating','Source','Minutes'].map((h,k)=>el('th',{class:k===2||k===5?'n':''},h)))),el('tbody',{},...all.map(a=>{const s=sv('svg',{width:150,height:14,'aria-hidden':'true'});s.append(sv('line',{x1:0,x2:150,y1:7,y2:7,stroke:'var(--line)'}));
+ if(a.s!==null)s.append(sv('rect',{x:0,y:3,width:Math.max(2,a.s*1.5),height:8,rx:3,fill:a.me?'var(--mark)':'var(--grey)'}));
+ return el('tr',{},el('td',{},a.me?el('strong',{},a.n):el('span',{},el('a',{href:'http://www.losslessbob.wonderingwhattochoose.com/detail/LB-'+String(a.lb).padStart(5,'0')+'.html',target:'_blank',rel:'noreferrer'},a.n),a.p?' ':'',a.p?el('a',{href:furl(a.p),target:'_blank',title:a.p},'folder'):'')),el('td',{},s),el('td',{class:'n'},a.s===null?'not scanned':`${a.s.toFixed(0)} ${a.g||''}`),el('td',{},a.r||''),el('td',{},a.c&&a.c!=='UNKNOWN'?a.c:''),el('td',{class:'n'},a.m?String(a.m):''))})))}
+function measures(i){const b=i.best&&D.lbs[i.best].m;if(!b||i.m.every(v=>v===null))return null;
+ return el('div',{},el('h3',{},'What the scan measured'),el('table',{},el('thead',{},el('tr',{},el('th',{},''),el('th',{class:'n'},'This recording'),el('th',{class:'n'},lbn(i.best)),el('th',{},'Favours'))),el('tbody',{},...D.metrics.map(([n,u,dir],k)=>{const a=i.m[k],c=b[k],f=a===null||c===null||!dir||Math.abs(a-c)<.5?'':(a-c)*dir>0?'This recording':lbn(i.best),w=v=>v===null?'':u==='Hz'?(v/1000).toFixed(1)+' kHz':v.toFixed(1)+' '+u;
+ return el('tr',{},el('td',{},n),el('td',{class:'n'},w(a)),el('td',{class:'n'},w(c)),el('td',{},dir?f||'About even':''))}))))}
+function detail(){const i=cur,P=$('detail');if(!i){P.replaceChildren(el('h2',{},'Pick a recording'),el('p',{},'Start with Listen first. In each row, the blue dot is this recording’s score and the white tick is LB’s best copy for the same date.'),
+ el('p',{class:'dim'},'Scores run from 0 to 100 and are automatic estimates, so your ears decide. Notes in G Files names are the giver’s own opinion.'),el('p',{class:'dim'},'Keys: J and K move through the list, 1 to 4 set your verdict.'),
+ el('p',{class:'dim'},`Not shown: ${Object.entries(D.skipped).map(([k,v])=>v+' '+({IN_LB:'already in LB',NO_DATE:'with no date',LOSSY:'lossy',DTS:'surround rips',UNSCORED:'with no scored LB copy'}[k]||k)).join(', ')}.`));return}
+ const s=st(i),full=D.root+'/'+i.id,upd=(p,r)=>{save(i,p);if(r){detail();mark(i)}};
+ const pick=(k,opts,first)=>{const e=el('select',{id:'f-'+k,on:{change(){upd({[k]:e.value})}}},el('option',{value:''},first),...opts.map(o=>el('option',{value:o},o)));e.value=s[k]||'';return e};
+ const ta=el('textarea',{id:'f-notes',placeholder:'What you heard, track problems, which parts to compare',on:{input(){upd({notes:ta.value})}}});ta.value=s.notes||'';
+ P.replaceChildren(...[el('h2',{},i.date+' '+i.place),el('div',{class:'dim'},[i.src,i.min&&i.min+' min',i.cls!=='UNKNOWN'&&i.cls].filter(Boolean).join(', ')),
+ el('ul',{},...i.why.map(w=>el('li',{},w))),i.note?el('div',{class:'quote'},el('span',{class:'dim'},'His note: '),i.note):null,
+ el('div',{class:'links'},el('a',{href:furl(full),target:'_blank'},'Open folder'),el('button',{on:{click(e){const b=e.currentTarget;(navigator.clipboard?navigator.clipboard.writeText(full):Promise.reject()).then(()=>b.textContent='Path copied',()=>prompt('Copy this path',full))}}},'Copy path')),
+ el('div',{class:'form'},el('div',{class:'chips',role:'group','aria-label':'Your verdict'},...decs(i).map((d,k)=>el('button',{'aria-pressed':s.dec===d,title:'Key '+(k+1),on:{click(){upd({dec:s.dec===d?'':d},1)}}},el('span',{style:'color:'+COL[d]},DEC[d][0]),' '+DEC[d][1]))),
+ el('label',{},'What you noticed in this recording'),el('div',{class:'chips'},...ISSUES.map(t=>{const on=(s.iss||[]).includes(t);return el('button',{'aria-pressed':on,on:{click(){upd({iss:on?s.iss.filter(v=>v!==t):[...(s.iss||[]),t]},1)}}},t)})),
+ el('div',{class:'two'},el('div',{},el('label',{for:'f-grade'},'Your grade'),pick('grade',['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','F'],'No grade')),el('div',{},el('label',{for:'f-next'},'Next step'),pick('next',NEXT,'None')),
+ i.lbs.length?el('div',{},el('label',{for:'f-fav'},'Best copy for this date'),pick('fav',['This recording',...i.lbs.map(lbn)],'Not decided')):null),
+ el('label',{for:'f-notes'},'Notes'),ta,s.at?el('button',{style:'margin-top:10px',on:{click(){if(confirm('Clear your verdict and notes for this recording?')){delete S[i.id];store();progress();detail();mark(i)}}}},'Clear my entries'):null),
+ i.lbs.length?el('h3',{},`Copies of ${i.date}`):null,i.lbs.length?copies(i):null,measures(i),el('h3',{},'Folder'),el('div',{class:'dim',style:'overflow-wrap:anywhere'},full)].filter(Boolean))}
+function mark(i){const r=$('list').querySelector(`[data-i="${D.items.indexOf(i)}"]`);if(r)r.firstChild.replaceWith(glyph(i))}
+function sel(i){const same=cur===i;cur=i;detail();if(!same)$('detail').scrollTop=0;if(view==='chart')chart();else{for(const r of $('list').querySelectorAll('.row'))r.setAttribute('aria-current',+r.dataset.i===D.items.indexOf(i))}}
+function step(n){if(!rows.length)return;const k=rows.indexOf(cur),j=k<0?0:Math.max(0,Math.min(rows.length-1,k+n));if(j>=shown){shown+=300;list()}sel(rows[j]);$('list').querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})}
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='j')step(1);else if(e.key==='k')step(-1);else if(cur&&decs(cur)[+e.key-1]){save(cur,{dec:decs(cur)[+e.key-1]});detail();mark(cur)}});
+function dl(n,t,b){const a=el('a',{href:URL.createObjectURL(new Blob([b],{type:t})),download:n});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const day=()=>new Date().toLocaleDateString('sv');
+$('csv').onclick=()=>{const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"',h=['date','folder','my_verdict','my_grade','issues','next_step','best_copy','notes','score','lb_best','lb_best_score','lead','giver_note','updated'];
+ const a=D.items.filter(i=>S[i.id]);if(!a.length){$('msg').textContent='Nothing to export yet.';return}
+ dl(`no-lb-review-${day()}.csv`,'text/csv','﻿'+[h,...a.map(i=>{const s=st(i);return[i.date,i.id,s.dec?DEC[s.dec][1]:'',s.grade,(s.iss||[]).join('; '),s.next,s.fav,s.notes,i.score,i.best?lbn(i.best):'',i.best?bs(i):'',i.delta,i.note,s.at]})].map(r=>r.map(c).join(',')).join('\r\n'))};
+$('json').onclick=()=>dl(`no-lb-review-${day()}.json`,'application/json',JSON.stringify({root:D.root,reviews:S},null,1));
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j.reviews||typeof j.reviews!=='object')throw 0;let n=0;for(const[k,v]of Object.entries(j.reviews))if(!S[k]||(v.at||'')>(S[k].at||'')){S[k]=v;n++}store();draw();detail();$('msg').textContent=`Loaded ${n} newer entries.`}catch(x){$('msg').textContent='That file is not a review backup.'}};
+for(const s of['fdec','fsrc','fdone','sort'])$(s).onchange=()=>{shown=200;draw()};$('q').oninput=()=>{shown=200;draw()};
+$('vl').onclick=()=>{view='list';draw()};$('vc').onclick=()=>{view='chart';draw()};addEventListener('resize',()=>view==='chart'&&chart());
+$('fdec').append(el('option',{value:''},'All years'),...[...new Set(D.items.map(i=>i.date.slice(0,3)))].sort().map(d=>el('option',{value:d},d+'0s')));
+draw();detail();
+</script></body></html>

@@ -1,3 +1,7 @@
+[2026-12-13] — Listening review page for the No LB quality scan
+Added: tools/quality_review_page.py + .template.html: standalone page from a compare_folder_quality.py report; suggestion groups, score against every LB copy of the date, verdict/issues/grade/notes saved in the browser, CSV/JSON export; output data/exports/quality_compare/<root>/review.html
+Added: tests/test_quality_review_page.py: 5 tests
+Docs: TODO-378: results of the first real plan run (10.35 TiB with duplicates linked, fits /mnt/MEDIA8, 2 blockers)
 [2026-12-13] — LB move plan removes duplicate overlay audio (TODO-378)
 Changed: tools/lb_migrate.py: the plan step reports the space needed with and without duplicate overlay audio, writes data/exports/lb_migrate/relink.csv (overlay file -> collection file, by name + size), and keeps separate copies for unfinished torrents; still read-only, not yet run on the real drives
 Fixed: tools/lb_migrate.py: plan lists qBittorrent's torrents before walking the drives and stops with one BLOCKED line when that fails (it used to crash after the full walk)
