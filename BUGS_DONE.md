@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-403: Taper credits written 'Recorded by: <handle>' or 'Source: <handle>' were not counted
+Status: Fixed
+File(s): backend/taper_attribution.py:296
+Reported: 2026-12-14
+Fixed: 2026-12-14
+Root cause: _BOUND_CREDIT_PREFIX required whitespace straight after 'by' and had no 'source' form
+Fix: Accept an optional ':'/'-' after 'recorded by', add a bound 'Source: <handle>' credit with a gear guard (MM-HLSC-2, Radio Shack 33-1065); 519 new Layer-0 credits, none changed; live recompute 5,160 -> 5,711, conflicts 74 -> 73
+
 BUG-402: Scraper takes 'CD2' for a taper name
 Status: Fixed
 File(s): backend/db/taper.py

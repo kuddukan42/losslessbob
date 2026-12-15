@@ -295,7 +295,14 @@ def mention_has_taper_context(description: str, canonical_taper: str) -> bool:
 # explicit credit (plan E5). Unlike "Taper:" and "taped ... by", these phrases
 # also appear around other people's work ("mixed by", "a different recording"),
 # so they confirm a taper only when the handle itself is the one they name.
-_BOUND_CREDIT_PREFIX = r'\brecord(?:ed|ing)\s+by\s+(?:the\s+)?'
+# "Recorded by: soomlos" is the same credit with a label colon, and
+# "Source: soomlos" names the taper directly (tj, 2026-12-14) -- both only when
+# the handle itself follows.
+_BOUND_CREDIT_PREFIX = r'\brecord(?:ed|ing)\s+by\s*[:\-]?\s*(?:the\s+)?'
+_SOURCE_CREDIT_PREFIX = r'\bsource\s*[:\-]\s*(?:the\s+)?'
+# A handle glued to a model number is gear, not a taper: "Source: MM-HLSC-2
+# cardioids", "Source: Radio Shack 33-1065 stereo mic".
+_NOT_GEAR = r'(?!\s*-?\s*\d|-\w)'
 # "most likely a Schubert recording" is a guess, not a credit.
 _HEDGE_RE = re.compile(r'\b(?:likely|probably|possibly|maybe|perhaps|presumably)\s*$',
                        re.IGNORECASE)
@@ -327,7 +334,8 @@ def explicit_credit(description: str, canonical_taper: str) -> bool:
             return True
     for key in _ALIAS_KEYS_BY_CANONICAL.get(canonical_taper, ()):
         alias = r'\b' + re.escape(key) + r'\b'
-        if re.search(_BOUND_CREDIT_PREFIX + alias, window, re.IGNORECASE):
+        if (re.search(_BOUND_CREDIT_PREFIX + alias, window, re.IGNORECASE)
+                or re.search(_SOURCE_CREDIT_PREFIX + alias + _NOT_GEAR, window, re.IGNORECASE)):
             return True
         for m in re.finditer(r'\ban?\s+' + alias + r'\s+recording\b', window, re.IGNORECASE):
             if not _HEDGE_RE.search(window[max(0, m.start() - 20):m.start()]):

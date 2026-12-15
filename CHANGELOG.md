@@ -1,3 +1,8 @@
+[2026-12-14] — Taper credits with a colon or "Source:" now count (BUG-403); setlist crunch leads
+Fixed: backend/taper_attribution.py: "Recorded by: <handle>" and "Source: <handle>" are explicit credits; a handle glued to a model number stays gear. soomlos goes from 19 to 536 attributions
+Added: tests/test_taper_attribution.py: colon/source credits and the gear guard
+Changed: live DB: derived chain recomputed (taper_attributions 5,160 -> 5,711, conflicts 74 -> 73; show_picks, song index) (backup data/backups/pre_taper_colon_20261214_225510.db)
+Added: BUG-404 (13 wrong-continent venue geocodes), TODO-380 (misdated LB-12679/12816, LB-11593 mm alias, bobserve lag, Olof setlist gaps) from the setlist atlas crunch
 [2026-12-14] — LB move: trial switch on real data (TODO-378)
 Changed: live DB + qBittorrent: LB-12171 and LB-16308 switched to MEDIA8 with 3 torrents, confirmed, then rolled back; nothing points at MEDIA8 (backups data/backups/pre_lb_switch_20261214_165845_*, pre_lb_rollback_20261214_171557_*)
 Changed: live DB: date, place and category filled for 16 private/missing LBs without any (backup data/backups/pre_private_names_20261214_165321.db)

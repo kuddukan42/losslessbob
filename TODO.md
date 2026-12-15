@@ -1,3 +1,9 @@
+TODO-380: Act on setlist-atlas archive leads
+Priority: Medium
+Status: Open
+Added: 2026-12-14
+Description: From the 2026-12-14 setlist crunch (.debug/setlist_atlas/misdate.py): LB-12679 dated 4/23/94 matches Rochester 4/24/94 exactly (Olof: Milwaukee on 4/23); LB-12816 dated 10/15/95 Austin matches Austin Music Hall 11/5/95 (Olof: Thibodaux on 10/15). LB-11593 (2011) 'Recorded by: MM / Mr M' is now attributed to mike millard via the ambiguous 'mm' alias - reject it. Olof/bobserve setlists stop 2026-07-12 while LB has 43 later entries - refresh bobserve. LB holds full tracklists Olof lacks: Mobile 4/29/76 (LB-61), Portland 5/10/80 (LB-2420), Fort Worth 5/16/76, Austin 5/12/76, Kezar 3/23/75.
+
 TODO-379: Re-parse the cached LB pages so older descriptions get their linked LB numbers back
 Priority: Medium
 Status: Open

@@ -1085,3 +1085,20 @@ def test_drop_rejected_edges_without_table_is_noop():
     conn = sqlite3.connect(":memory:")
     adj = {1: [2], 2: [1]}
     assert taper_attribution._drop_rejected_edges(conn, adj, {}) == (adj, {})
+
+
+def test_explicit_credit_accepts_label_colon_and_source():
+    """'Recorded by: soomlos' and 'Source: soomlos' credit the taper (522 soomlos misses)."""
+    taper_attribution._rebuild_alias_index()
+    ec = taper_attribution.explicit_credit
+    assert ec("mk4v soomlos 24, Recorded by: soomlos, schoeps mk4v > mixpre-3", "soomlos")
+    assert ec("skm140 soomlos, source: soomlos, neumann skm140 > pcm-m10", "soomlos")
+    assert ec("Source - stevemtl audience recording", "stevemtl")
+
+
+def test_source_credit_ignores_gear_model_numbers():
+    """'Source: MM-HLSC-2 cardioids' names a microphone, not Mike Millard."""
+    taper_attribution._rebuild_alias_index()
+    ec = taper_attribution.explicit_credit
+    assert not ec('Source: MM-HLSC-2 "Sennheiser Driven" Cardioids', "mike millard")
+    assert not ec("Source: Radio Shack 33-1065 stereo mic > Sony WM-D6", "radioshack")
