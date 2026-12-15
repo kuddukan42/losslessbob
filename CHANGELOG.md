@@ -1,3 +1,5 @@
+[2026-12-14] — Setlist sources refreshed
+Changed: live DB: bobserve 2025–26 re-fetched and parsed (setlists now to 2026-12-08, was 2026-07-12; 419 events, 6,851 songs); setlist.fm +60 shows; bobdylan.com +34 shows; Olof had no new pages; derived chain recomputed (backup data/backups/pre_scrape_refresh_20261214_230235.db)
 [2026-12-14] — Taper credits with a colon or "Source:" now count (BUG-403); setlist crunch leads
 Fixed: backend/taper_attribution.py: "Recorded by: <handle>" and "Source: <handle>" are explicit credits; a handle glued to a model number stays gear. soomlos goes from 19 to 536 attributions
 Added: tests/test_taper_attribution.py: colon/source credits and the gear guard
