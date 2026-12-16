@@ -18,7 +18,7 @@ OWN_NAMES = Path(__file__).resolve().parent / "lb_migrate_names.csv"
 
 # What ntfs-3g's windows_names option refuses (the new drive is NTFS).
 _NTFS_BAD = re.compile(r'[\x00-\x1f"*/:<>?\\|]')
-_NTFS_RESERVED = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\.|$)", re.IGNORECASE)
+_NTFS_RESERVED = re.compile(r"^(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\.|$)", re.IGNORECASE)
 _ESCAPED = re.compile(r"[\udc80-\udcff]+")     # bytes that were not UTF-8 (surrogateescape)
 
 

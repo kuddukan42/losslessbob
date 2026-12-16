@@ -70,6 +70,11 @@ def test_hand_written_names_are_usable():
     ("nul.txt", "nul_.txt"),
     ("COM1.flac", "COM1_.flac"),
     ("CONCERT.txt", "CONCERT.txt"),
+    ("10 Crossing The Rubicon.flac", "10 Crossing The Rubicon.flac"),
+    ("1994-07-04 Besancon.jpg", "1994-07-04 Besancon.jpg"),
+    ("beacon.js", "beacon.js"),
+    ("my CON.txt", "my CON.txt"),
+    ("Icon\r", "Icon_"),
     (os.fsdecode(b"Caf\xe9 \x92live\x92"), "Café ’live’"),
     (os.fsdecode(b"x\x81y"), "x_y"),
 ])
