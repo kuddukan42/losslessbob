@@ -79,7 +79,7 @@ from tools.lb_migrate_copy import (  # noqa: E402
     copy_all,
     verify_all,
 )
-from tools.lb_migrate_names import folder_names  # noqa: E402
+from tools.lb_migrate_names import folder_names, ntfs_safe, ntfs_safe_path  # noqa: E402
 
 DB = REPO / "data" / "losslessbob.db"
 OUT = REPO / "data" / "exports" / "lb_migrate"
@@ -222,6 +222,7 @@ def find_homes(conn: sqlite3.Connection, units: set[str], sources: list[str], de
             new = rel
         if u in names and not is_overlay(u, sources):
             new = str(PurePosixPath(new).with_name(names[u]))
+        new = ntfs_safe_path(new)
         homes[u] = f"{dest}/{new}"
         if is_overlay(u, sources):
             continue       # the same overlay on two drives merges; its files are compared
@@ -229,17 +230,21 @@ def find_homes(conn: sqlite3.Connection, units: set[str], sources: list[str], de
             problems.append(("refused: two folders want the same new place", u, owner[new]))
         owner.setdefault(new, u)
     for p in sorted(nested):        # outer folders first
-        if names[p] != PurePosixPath(p).name:
-            homes[p] = f"{moved(str(PurePosixPath(p).parent), homes)}/{names[p]}"
+        if ntfs_safe(names[p]) != PurePosixPath(p).name:
+            homes[p] = f"{moved(str(PurePosixPath(p).parent), homes)}/{ntfs_safe(names[p])}"
     return homes, problems
 
 
 def moved(path: str, homes: dict[str, str]) -> str | None:
-    """Translate an old path to the new drive, or None when it does not move."""
+    """Translate an old path to the new drive, or None when it does not move.
+
+    Every name below a moved folder is made NTFS-safe (:func:`ntfs_safe`); the folders'
+    own new places in *homes* already are.
+    """
     path = path.rstrip("/")
     for p in (path, *map(str, PurePosixPath(path).parents)):
         if p in homes:
-            return homes[p] + path[len(p):]
+            return homes[p] + ntfs_safe_path(path[len(p):])
     return None
 
 
@@ -406,7 +411,7 @@ def walk_units(sources: list[str], units: set[str], homes: dict[str, str],
                         continue
                     scan.files += 1
                     progress.add(1)
-                    rel = f"{new_dir}/{n}"
+                    rel = f"{new_dir}/{ntfs_safe(n)}"     # two names may become one
                     if rel in seen:
                         same = "same size" if seen[rel][1] == st.st_size else "DIFFERENT size"
                         scan.collisions.append((rel, f"{seen[rel][0]} + {source}", same))
@@ -665,6 +670,10 @@ def plan(args: argparse.Namespace) -> int:
         say(f"  {n:>7,}  {old} -> {new}\n")
     others = renamed(scan.homes)
     say(f"  {len(others):>7,}  folders get their canonical name (names.csv)\n")
+    unsafe = sorted((f"{root}/{rel}", moved(f"{root}/{rel}", scan.homes))
+                    for root, files in scan.tree.items() for rel in files
+                    if ntfs_safe_path(rel) != rel)
+    say(f"  {len(unsafe):>7,}  files renamed to suit NTFS (ntfs_names.csv)\n")
     if checked := private_checked(conn):
         say(f"LB's private list last checked {checked}; tools/check_private_pages.py"
             " --again checks it anew\n")
@@ -726,6 +735,9 @@ def plan(args: argparse.Namespace) -> int:
                                        errors="surrogateescape") as fh:
         csv.writer(fh).writerows([("old_name", "new_name", "old_folder"), *sorted(
             (PurePosixPath(u).name, PurePosixPath(new).name, u) for u, new in others.items())])
+    with (reports / "ntfs_names.csv").open("w", newline="", encoding="utf-8",
+                                            errors="surrogateescape") as fh:
+        csv.writer(fh).writerows([("old_path", "new_path"), *unsafe])
     with (reports / "relink.csv").open("w", newline="", encoding="utf-8",
                                         errors="surrogateescape") as fh:
         csv.writer(fh).writerows([("overlay_file", "collection_file", "bytes"), *relink.rows])

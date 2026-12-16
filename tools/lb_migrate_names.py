@@ -8,12 +8,43 @@ Seed overlays are not handled here: their names belong to the torrents.
 from __future__ import annotations
 
 import csv
+import re
 import sqlite3
 from pathlib import Path
 
 from backend.folder_naming import canonical_name
 
 OWN_NAMES = Path(__file__).resolve().parent / "lb_migrate_names.csv"
+
+# What ntfs-3g's windows_names option refuses (the new drive is NTFS).
+_NTFS_BAD = re.compile(r'[\x00-\x1f"*/:<>?\\|]')
+_NTFS_RESERVED = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\.|$)", re.IGNORECASE)
+_ESCAPED = re.compile(r"[\udc80-\udcff]+")     # bytes that were not UTF-8 (surrogateescape)
+
+
+def ntfs_safe(name: str) -> str:
+    """Make one file or folder name acceptable to NTFS as ntfs-3g mounts it here.
+
+    Bytes that are not UTF-8 are read as Windows-1252 (the old checksum tools wrote
+    that); a character Windows forbids becomes ``_``; trailing spaces and dots go; a
+    reserved device name such as ``CON`` or ``nul.txt`` gets ``_`` after its stem.
+    A name that is already safe comes back unchanged.
+
+    Args:
+        name: One path component, as ``os.fsdecode`` gives it.
+
+    Returns:
+        The safe name, never empty.
+    """
+    out = _ESCAPED.sub(lambda m: bytes(ord(c) - 0xDC00 for c in m[0]).decode(
+        "cp1252", errors="replace").replace("\ufffd", "_"), name)
+    out = _NTFS_BAD.sub("_", out).rstrip(" .") or "_"
+    return _NTFS_RESERVED.sub(lambda m: m[1] + "_" + m[2], out, count=1)
+
+
+def ntfs_safe_path(rel: str) -> str:
+    """Apply :func:`ntfs_safe` to every component of a ``/``-separated path."""
+    return "/".join(p if p == "" else ntfs_safe(p) for p in rel.split("/"))
 
 
 def own_names(path: Path = OWN_NAMES) -> dict[int, str]:

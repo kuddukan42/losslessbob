@@ -1,6 +1,7 @@
 """Tests for the canonical folder names of the move (TODO-378)."""
 from __future__ import annotations
 
+import os
 import sqlite3
 
 import pytest
@@ -55,3 +56,29 @@ def test_first_or_mainline_number_names_the_folder():
 def test_hand_written_names_are_usable():
     for lb, name in n.own_names().items():
         assert name and safe_folder_text(name) == name, lb
+
+
+@pytest.mark.parametrize(("name", "safe"), [
+    ("1975-11-21 Boston (LB-00005)", "1975-11-21 Boston (LB-00005)"),
+    ("Is Your Love In Vain?.flac", "Is Your Love In Vain_.flac"),
+    ('d1t01 "Blowin\' In The Wind": live.flac', "d1t01 _Blowin' In The Wind__ live.flac"),
+    ("a<b>c|d*e\\f", "a_b_c_d_e_f"),
+    ("tab\there", "tab_here"),
+    ("Live... ", "Live"),
+    ("...", "_"),
+    ("CON", "CON_"),
+    ("nul.txt", "nul_.txt"),
+    ("COM1.flac", "COM1_.flac"),
+    ("CONCERT.txt", "CONCERT.txt"),
+    (os.fsdecode(b"Caf\xe9 \x92live\x92"), "Café ’live’"),
+    (os.fsdecode(b"x\x81y"), "x_y"),
+])
+def test_ntfs_safe(name: str, safe: str) -> None:
+    """Names ntfs-3g's windows_names refuses come out acceptable; safe ones unchanged."""
+    assert n.ntfs_safe(name) == safe
+    assert n.ntfs_safe(safe) == safe
+
+
+def test_ntfs_safe_path_keeps_separators() -> None:
+    """Each component is cleaned on its own; a leading slash stays."""
+    assert n.ntfs_safe_path("/Seeds/What?/CON/a:b.txt") == "/Seeds/What_/CON_/a_b.txt"

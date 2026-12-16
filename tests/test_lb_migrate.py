@@ -258,3 +258,11 @@ def test_private_check_date_counts_only_a_complete_answer_file(tmp_path):
     assert m.private_checked(conn, pages) == "2026-10-14"
     pages.write_text(rows + "2,no,2026-12-14 15:00:01\n")
     assert m.private_checked(conn, pages) == "2026-12-14"
+
+
+def test_moved_makes_names_below_a_moved_folder_ntfs_safe() -> None:
+    """Files and subfolders below a moved folder get NTFS-safe names on the new drive."""
+    homes = {"/mnt/DYLAN1/Concerts/x": "/mnt/NEW/LB-Public/1975/x"}
+    assert (m.moved("/mnt/DYLAN1/Concerts/x/CD 1: Live?/t01 <intro>.flac", homes)
+            == "/mnt/NEW/LB-Public/1975/x/CD 1_ Live_/t01 _intro_.flac")
+    assert m.moved("/mnt/DYLAN1/Concerts/y/a.flac", homes) is None
