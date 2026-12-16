@@ -1,3 +1,7 @@
+[2026-12-15] — LB move: MEDIA8 reformatted to NTFS, moved names made NTFS-safe (TODO-378)
+Changed: MEDIA8: reformatted ext4 -> NTFS (16M MSR + data partition, 8K clusters), ntfs-3g mount, NFS export fsid=18 (one-off tools/_format_media8.sh, untracked; log data/logs/format_media8_20261215_215703.log). The jellyfin container's rprivate bind of MEDIA8 held the disk busy; the script now stops all containers around the wipe
+Fixed: tools/lb_migrate.py, tools/lb_migrate_names.py: names ntfs-3g windows_names refuses (" * : < > ? \ |, control chars, trailing space/dot, CON/NUL/COM1…, non-UTF-8 bytes read as cp1252) get a safe form in moved()/find_homes, so copy, verify, switch (mapped_files) and DB rewrite agree; plan clash-checks the cleaned names and lists them in ntfs_names.csv
+Added: tests/test_lb_migrate_names.py, tests/test_lb_migrate.py: ntfs_safe cases and moved() below a moved folder
 [2026-12-14] — Setlist sources refreshed
 Changed: live DB: bobserve 2025–26 re-fetched and parsed (setlists now to 2026-12-08, was 2026-07-12; 419 events, 6,851 songs); setlist.fm +60 shows; bobdylan.com +34 shows; Olof had no new pages; derived chain recomputed (backup data/backups/pre_scrape_refresh_20261214_230235.db)
 [2026-12-14] — Taper credits with a colon or "Source:" now count (BUG-403); setlist crunch leads
