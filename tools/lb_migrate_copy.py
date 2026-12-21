@@ -613,6 +613,19 @@ def verify_all(dest: str, out: Path, again: bool) -> int:
     return 0
 
 
+def mac_junk(rel: bytes) -> bool:
+    """Tell whether a path is macOS metadata, not audio.
+
+    Args:
+        rel: Path relative to the drive root.
+
+    Returns:
+        True inside a ``__MACOSX`` folder or for an AppleDouble ``._`` file.
+    """
+    parts = rel.split(b"/")
+    return b"__MACOSX" in parts or parts[-1].startswith(b"._")
+
+
 def judge_audio(path: bytes, flac: str = "flac") -> str:
     """Judge one audio file that LB's checksums could not confirm.
 
@@ -671,7 +684,8 @@ def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
             state = State(out / "copy_state.db", dest)
             rows = [r for r in state.conn.execute(
                 "SELECT rel, size, md5, audio FROM files WHERE current=1 AND status='copied'"
-                " ORDER BY rel") if os.path.splitext(r["rel"])[1].lower() in MAGIC]
+                " ORDER BY rel") if os.path.splitext(r["rel"])[1].lower() in MAGIC
+                and not mac_junk(r["rel"])]
             listed = [r for r in rows if r["audio"] is None and r["md5"] in md5_lbs]
             for r in listed:
                 state.update(r["rel"], audio="good")
@@ -700,6 +714,7 @@ def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
             final = state.conn.execute(
                 "SELECT rel, src, md5, audio FROM files WHERE current=1 AND status='copied' AND audio"
                 " IS NOT NULL ORDER BY rel").fetchall()
+            final = [r for r in final if not mac_junk(r["rel"])]
     except DestError as e:
         say(f"STOPPED: {e}\n")
         return 1

@@ -252,3 +252,14 @@ def test_trial_moves_one_lb_and_the_full_copy_keeps_it(rig: Rig, monkeypatch, ca
 def test_trial_of_an_unknown_lb_stops(rig: Rig) -> None:
     assert rig.run("copy", "--apply", "--lb", "99") == 1
     assert not list(rig.new.iterdir())
+
+
+@pytest.mark.parametrize(("rel", "junk"), [
+    (b"LB-Public/1987/x (LB-05608)/__MACOSX/y/._d1t01.flac", True),
+    (b"LB-Public/1987/x (LB-05608)/._d1t01.flac", True),
+    (b"LB-Public/1987/x (LB-05608)/d1t01.flac", False),
+    (b"LB-Public/1987/x (LB-05608)/a._d1t01.flac", False),
+])
+def test_mac_junk(rel: bytes, junk: bool) -> None:
+    """macOS metadata is skipped by the audio check; real tracks are not."""
+    assert c.mac_junk(rel) is junk

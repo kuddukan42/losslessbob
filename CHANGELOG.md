@@ -1,3 +1,6 @@
+[2026-12-21] — LB move: audio check skips macOS metadata files
+Fixed: tools/lb_migrate_copy.py: check_audio skipped nothing, so __MACOSX folders and AppleDouble "._" files were reported as "not a FLAC file" (287 of 551 damaged on the 2026-12-21 MEDIA8 check). New mac_junk() drops them from the files tested and from the totals and damaged.csv; the 264 real damaged files are inherited from the source drives (the 12-20 verify matched every copied file)
+Added: tests/test_lb_migrate_copy.py: mac_junk cases
 [2026-12-18] — No LB listening review: open each LB copy's folder from the page
 Changed: tools/quality_review_page.template.html: the links row gains an "Open LB-xxxxx" button per LB copy of the date (best copy first and marked), beside "Open this folder", so both sides of a comparison open from the page; the copies table link reads "open folder" and copies not on disk say so. data/exports/quality_compare/mnt_DYLAN3_No_LB/review.html rebuilt (6,588 of 6,622 LB copies have a folder)
 [2026-12-15] — LB move: MEDIA8 reformatted to NTFS, moved names made NTFS-safe (TODO-378)
