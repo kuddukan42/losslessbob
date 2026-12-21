@@ -1,3 +1,9 @@
+TODO-381: Re-source the 22 LB-Public shows on MEDIA8 that still have damaged audio
+Priority: High
+Status: Open
+Added: 2026-12-21
+Description: 2026-12-21: 68 tracks in 13 shows repaired; 46 tracks in 22 shows left (data/exports/lb_migrate/damaged_shows.html, notes per show). LB-10415 track 3 was overwritten by qBittorrent on 2026-09-01 and missed by the BUG-387 restore list: restore the Backblaze version from before that date; TUIT rec 1320 has the bad audio. WTRF torrents for LB-16047, 16053, 6625, 9845 (good) and 5709 (undecided) are waiting in qBittorrent for a seeder, tag lb-damaged-fix, folder /mnt/DATA0/tmp/lb_damaged_fix: ask for a reseed. The rest have no good copy on the drives, TUIT or WTRF. LB-6641 and LB-5455 are still listed but LB's own tracks are good (extras only). After more fixes: lb_migrate.py copy, verify, check.
+
 TODO-380: Act on setlist-atlas archive leads
 Priority: Medium
 Status: Open
