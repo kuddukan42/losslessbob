@@ -70,9 +70,9 @@ class Config:
 
     def argv(self, cmd: str, *flags: str) -> list[str]:
         """Arguments of one lb_migrate.py command."""
-        out = [cmd, "--dest", self.dest, "--out", str(self.out)]
+        out = [cmd, "--dest", self.dest, "--out", str(self.out),
+               "--db", str(self.db)]
         if cmd != "verify":
-            out += ["--db", str(self.db)]
             for s in self.sources:
                 out += ["--source", s]
         if cmd in ("switch", "confirm", "rollback"):
@@ -484,7 +484,8 @@ TEXT = {
     "copy": "Plans again, then copies to the new drive. The old drives are only read. It can be "
             "stopped and continued at any time. qBittorrent must be running.",
     "verify": "Reads the new drive back and compares every file with what was copied. It can be "
-              "stopped and continued.",
+              "stopped and continued. Where an original cannot be read, a file you put in its "
+              "place is accepted when it matches LB's checksum.",
     "check": "Looks for audio that was already damaged on the old drives. It can be stopped and "
              "continued.",
     "switch": "Points the app and qBittorrent at the new drive. Both must be closed for the real "

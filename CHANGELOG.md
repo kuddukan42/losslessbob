@@ -1,3 +1,7 @@
+[2026-12-21] — LB move: verify accepts a hand-placed replacement (TODO-378)
+Fixed: tools/lb_migrate_copy.py, tools/lb_migrate.py: a file whose original cannot be read (LB-09567 track 16 on DYLAN2, EIO) stayed "error" forever, so verify kept asking for another copy even with a good file placed on the new drive. New adopt_replacements(): verify takes such a file over when LB lists its MD5 under that name and the size equals the original's, then reads it back like any other; otherwise it says why not
+Changed: tools/lb_migrate_menu.py: verify gets --db; help text explains replacements
+Added: tests/test_lb_migrate_copy.py: accepted and refused replacement
 [2026-12-21] — LB move: audio check skips macOS metadata files
 Fixed: tools/lb_migrate_copy.py: check_audio skipped nothing, so __MACOSX folders and AppleDouble "._" files were reported as "not a FLAC file" (287 of 551 damaged on the 2026-12-21 MEDIA8 check). New mac_junk() drops them from the files tested and from the totals and damaged.csv; the 264 real damaged files are inherited from the source drives (the 12-20 verify matched every copied file)
 Added: tests/test_lb_migrate_copy.py: mac_junk cases

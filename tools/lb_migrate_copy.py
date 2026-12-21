@@ -548,13 +548,62 @@ def copy_all(entries: list[Entry], folders: list[str], dest: str, sources: list[
     return int(bool(counts["error"]))
 
 
-def verify_all(dest: str, out: Path, again: bool) -> int:
+def adopt_replacements(state: State, dest: str,
+                       listed: Callable[[str, str], bool]) -> int:
+    """Take over good files put by hand where the original could not be read.
+
+    A file counts only when LB lists its MD5 under its name and it has the size
+    of the original. The file itself is only read, never changed.
+
+    Args:
+        state: Progress database.
+        dest: New drive root.
+        listed: Whether LB lists this file name with this MD5.
+
+    Returns:
+        How many files were taken over; ``verify`` still has to read them.
+    """
+    say, taken = sys.stdout.write, 0
+    for r in state.conn.execute("SELECT * FROM files WHERE current=1 AND kind='copy'"
+                                " AND status='error' ORDER BY rel").fetchall():
+        path = os.path.join(os.fsencode(dest), r["rel"])
+        if os.path.islink(path) or not os.path.isfile(path):
+            continue
+        blake, md5, size = hashlib.blake2b(), hashlib.md5(usedforsecurity=False), 0
+        try:
+            with open(path, "rb", buffering=0) as fh:
+                while chunk := fh.read(CHUNK):
+                    blake.update(chunk)
+                    md5.update(chunk)
+                    size += len(chunk)
+            mtime = os.stat(r["src"]).st_mtime_ns
+        except OSError as e:
+            say(f"REPLACEMENT NOT USED {show(r['rel'])}: {e.strerror}\n")
+            continue
+        if not listed(os.fsdecode(os.path.basename(r["src"])), md5.hexdigest()):
+            why = f"its MD5 {md5.hexdigest()} is not the one LB lists for this file"
+        elif size != r["size"]:
+            why = f"it has {size:,} bytes, the original {r['size']:,}"
+        else:
+            state.update(r["rel"], status="copied", hash=blake.hexdigest(), md5=md5.hexdigest(),
+                         mtime=mtime, error=None, audio=None, verified=0)
+            taken += 1
+            say(f"REPLACEMENT ACCEPTED {show(r['rel'])}: matches LB's checksum\n")
+            continue
+        say(f"REPLACEMENT NOT USED {show(r['rel'])}: {why}\n")
+    state.conn.commit()
+    return taken
+
+
+def verify_all(dest: str, out: Path, again: bool,
+               listed: Callable[[str, str], bool] = lambda name, md5: False) -> int:
     """Read the new drive back and compare every copy with its recorded hash.
 
     Args:
         dest: New drive root.
         out: Folder of the state database.
         again: Check files an earlier verify already passed as well.
+        listed: Whether LB lists a file name with an MD5, see :func:`adopt_replacements`.
 
     Returns:
         0 only when every planned file is present and correct.
@@ -566,6 +615,7 @@ def verify_all(dest: str, out: Path, again: bool) -> int:
     try:
         with single_run(out):
             state = State(out / "copy_state.db", dest)
+            adopt_replacements(state, dest, listed)
             root = os.fsencode(dest)
             todo = state.conn.execute(
                 "SELECT * FROM files WHERE current=1 AND status IN ('copied','linked')"
@@ -607,7 +657,8 @@ def verify_all(dest: str, out: Path, again: bool) -> int:
         f"{counts['copied'] + counts['linked']:,} of {sum(counts.values()):,} files are good.\n")
     if open_rows:
         _failures(state)
-        say("NOT COMPLETE: run copy again for the files above, then verify.\n")
+        say("NOT COMPLETE: run copy again for the files above, then verify. If an original cannot "
+            "be read, put a good file in its place on the new drive and run verify.\n")
         return 1
     say("VERIFIED: every file of the last copy plan is on the new drive and matches.\n")
     return 0

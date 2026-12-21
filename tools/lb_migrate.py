@@ -762,6 +762,19 @@ def plan(args: argparse.Namespace) -> int:
                     args.out, reserve, args.apply)
 
 
+def verify(args: argparse.Namespace) -> int:
+    """Compare the new drive with what was copied; LB's checksums vouch for replacements."""
+    def listed(name: str, md5: str) -> bool:
+        conn = sqlite3.connect(f"{args.db.resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            return any(PurePosixPath(f.replace("\\", "/")).name == name for f, in conn.execute(
+                "SELECT filename FROM checksums WHERE chk_type='m' AND lower(checksum)=?", (md5,)))
+        finally:
+            conn.close()
+
+    return verify_all(str(PurePosixPath(args.dest)), args.out, args.again, listed)
+
+
 def check(args: argparse.Namespace) -> int:
     """Look for damaged audio among the copied files."""
     conn = sqlite3.connect(f"{args.db.resolve().as_uri()}?mode=ro", uri=True)
@@ -791,11 +804,11 @@ def main(argv: list[str] | None = None) -> int:
         p = sub.add_parser(name, help=text)
         p.add_argument("--dest", required=True)
         p.add_argument("--out", type=Path, default=OUT)
+        p.add_argument("--db", type=Path, default=DB)
         if name == "verify":
             p.add_argument("--again", action="store_true", help="recheck files that passed before")
             continue
         p.add_argument("--source", action="append")
-        p.add_argument("--db", type=Path, default=DB)
         if name in ("switch", "confirm", "rollback"):
             p.add_argument("--qbt-db", type=Path, default=QBT_DB, help="qBittorrent's torrents.db")
             p.add_argument("--backups", type=Path, default=REPO / "data" / "backups")
@@ -815,7 +828,7 @@ def main(argv: list[str] | None = None) -> int:
             p.set_defaults(no_qbt=False)
     args = ap.parse_args(argv)
     if args.cmd == "verify":
-        return verify_all(str(PurePosixPath(args.dest)), args.out, args.again)
+        return verify(args)
     if args.cmd == "check":
         return check(args)
     if args.cmd in ("switch", "confirm", "rollback"):

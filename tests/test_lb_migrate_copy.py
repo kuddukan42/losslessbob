@@ -66,9 +66,10 @@ class Rig:
         monkeypatch.setattr(c.os, "stat", fake)
 
     def run(self, cmd: str, *extra: str) -> int:
-        args = [cmd, "--dest", str(self.new), "--out", str(self.out), *extra]
+        args = [cmd, "--dest", str(self.new), "--out", str(self.out), "--db", str(self.db),
+                *extra]
         if cmd != "verify":
-            args += ["--db", str(self.db), "--source", str(self.d1), "--source", str(self.d2)]
+            args += ["--source", str(self.d1), "--source", str(self.d2)]
         return m.main(args)
 
     def old_drives(self) -> dict[str, tuple]:
@@ -170,6 +171,33 @@ def test_unreadable_source_is_reported_and_the_rest_copied(rig: Rig, monkeypatch
     # The overlay's own copy still gets through.
     assert (rig.new / "TUIT Seeds/other/1.flac").read_bytes() == b"b" * 500
     monkeypatch.undo()
+
+
+@pytest.mark.parametrize(("placed", "good"), [(b"b" * 500, True), (b"z" * 500, False)])
+def test_replacement_for_an_unreadable_file_needs_lbs_checksum(
+        rig: Rig, monkeypatch, placed: bytes, good: bool) -> None:
+    import builtins
+    real, victim = open, os.fsencode(rig.other / "1.flac")
+
+    def flaky(p, *a, **k):
+        if p == victim:
+            raise OSError(5, "Input/output error")
+        return real(p, *a, **k)
+
+    conn = sqlite3.connect(rig.db)
+    conn.execute("CREATE TABLE checksums (checksum TEXT, filename TEXT, chk_type TEXT)")
+    conn.execute("INSERT INTO checksums VALUES (?,'1.flac','m')",
+                 (hashlib.md5(b"b" * 500).hexdigest(),))
+    conn.commit()
+    monkeypatch.setattr(builtins, "open", flaky)
+    assert rig.run("copy", "--apply") == 1
+    mine = rig.new / "LB-Public/other (LB-00002)/1.flac"
+    mine.write_bytes(placed)
+    assert rig.run("verify") == (0 if good else 1)
+    # A later copy neither replaces it nor trips over it.
+    assert rig.run("copy", "--apply") == (0 if good else 1)
+    assert mine.read_bytes() == placed
+    assert rig.run("verify") == (0 if good else 1)
 
 
 def test_verify_reports_incomplete_when_a_file_is_missing(rig: Rig) -> None:
