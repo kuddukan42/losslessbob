@@ -1,3 +1,7 @@
+[2026-12-22] — 50 corrupted TUIT/WTRF overlays removed
+Removed: live collection + qBittorrent: 50 seed overlay folders with damaged audio (DYLAN1/DYLAN2 and their MEDIA8 copies) and their 50 torrents; all 1,088 linked originals still present on both drives. The .torrent files and the 67 text/artwork files found only there are kept in /mnt/DATA0/tmp/lb_removed_overlays
+Changed: live DB: 53 tuit_downloads/wtrf_downloads rows set to retired, seed_folder cleared (backup data/backups/pre_overlay_removal_20261222_*.db); copy_state.db: 1,318 rows marked not current (backup copy_state_pre_overlay_removal_20261222_*.db)
+Changed: data/exports/lb_migrate: damaged list re-run, LB-Public and LB-Private only (76 tracks in 28 folders)
 [2026-12-22] — Torrents seeding damaged audio stopped; Backblaze advice on the damaged list
 Changed: live qBittorrent: 51 more torrents whose files are on the damaged list stopped (53 stopped in all, with LB-14862 and LB-11145), matched by path, inode and MD5 over all 13,150 torrents; list in data/exports/lb_migrate/stopped_torrents.csv
 Changed: data/exports/lb_migrate/damaged_shows.html/.csv: table of 12 shows worth restoring from Backblaze, with file names and backup dates
