@@ -1,3 +1,6 @@
+[2026-12-22] — Torrents seeding damaged audio stopped; Backblaze advice on the damaged list
+Changed: live qBittorrent: 51 more torrents whose files are on the damaged list stopped (53 stopped in all, with LB-14862 and LB-11145), matched by path, inode and MD5 over all 13,150 torrents; list in data/exports/lb_migrate/stopped_torrents.csv
+Changed: data/exports/lb_migrate/damaged_shows.html/.csv: table of 12 shows worth restoring from Backblaze, with file names and backup dates
 [2026-12-21] — 68 damaged tracks in 13 LB-Public shows replaced with good copies (TODO-378)
 Changed: live collection (MEDIA8/LB-Public and the matching DYLAN1/DYLAN2 folders): LB-3050, 3883, 3921, 4821, 6423, 7482, 7663, 13058, 13569, 14862, 14881, 14908 (LB MD5) and 15007 (LB fingerprint; the file with LB's MD5 does not decode). Sources: LB HOPPER, LK Collections, DYLAN3, other LB folders, TUIT recs 1865, 3534, 6356 and WTRF topic 48701. All 68 re-read on both drives: MD5 right, decode clean. Record in data/exports/lb_migrate/repaired.csv; damaged originals in /mnt/DATA0/tmp/lb_damaged_originals
 Changed: data/exports/lb_migrate: copy_state.db rows updated for the replaced tracks (backups data/backups/copy_state_pre_repair_20261221_*.db), damaged.csv re-run (264 -> 196 tracks), damaged_shows.csv/.html rebuilt (85 -> 72 folders) with a note per LB-Public show
