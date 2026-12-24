@@ -1,3 +1,11 @@
+BUG-405: WTRF post edit reports failure although the edit was saved
+Status: Open
+File(s): backend/wtrf_post_editor.py:215
+Reported: 2026-12-23
+Description: WTRF answers a successful edit with a redirect to the board (board=10.0), not to the topic. edit_post only accepts topic=<id>, so it returns ok False 'Unexpected redirect after edit' for a saved edit. Seen 2026-12-23 on topic 63181. post_lb_topic and post_reply already handle the board redirect; fix: on board= read the post back and compare.
+Root cause: Unknown
+Fix: —
+
 BUG-404: venue_geocoded puts 13 venues on the wrong continent
 Status: Open
 File(s): data/losslessbob.db:venue_geocoded

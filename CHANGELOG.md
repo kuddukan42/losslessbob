@@ -2,6 +2,8 @@
 Changed: live collection (MEDIA8/LB-Public and the matching DYLAN1/DYLAN2 folders): LB-15561 05/06/08/16 new, LB-3915 1-03, LB-11145 17 (LB MD5) and LB-10866 d2t03 (LB fingerprint) cut at the end of the audio; the rest was the tail of another, larger file with the same name. LB-10415 t03 replaced from /mnt/DATA0/tmp/batch1 (LB MD5). All 16 files re-read, decode clean. Damaged originals in /mnt/DATA0/tmp/lb_damaged_originals
 Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261223_222515.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (63 tracks in 18 folders left)
 Found: the four LB-15561 files in batch1 are other songs from another version of the recording with the same file names; not used
+Changed: WTRF request topic 63181: opening post cut to the 11 shows still needed, updated list posted at the bottom of the thread
+Found: BUG-405 (edit_post reports a failure for a saved edit), TODO-382 (qBittorrent's HTTP tracker announces hang)
 [2026-12-23] — 5 more damaged tracks repaired from WTRF reseeds (TODO-381)
 Changed: live collection (MEDIA8/LB-Public and the matching DYLAN1/DYLAN2 folders): LB-16047 t12, 16053 t16, 6625 t14, 9845 Track26, 5709 Disc 3/Track24 replaced from WTRF topics 45075, 44763, 60217, 60350, 59529 (LB MD5); all ten files re-read, MD5 right, decode clean. Damaged originals in /mnt/DATA0/tmp/lb_damaged_originals
 Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261223_105141.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (71 tracks in 23 folders left)

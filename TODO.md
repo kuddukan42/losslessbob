@@ -1,8 +1,14 @@
+TODO-382: Check why qBittorrent's HTTP tracker announces hang
+Priority: Medium
+Status: Open
+Added: 2026-12-23
+Description: 2026-12-23, about an hour or more after a start with some 13,000 torrents: http://tracker.opentrackr.org:1337 stayed 'not contacted' on all five lb-damaged-fix torrents, a forced announce did nothing, and the tracker answered a direct scrape at once. LB-16047 had only the HTTP address and found its seeder within seconds once it was swapped for the UDP one. Torrents with only HTTP trackers may therefore be neither seeding nor downloading. Check first whether the queue drains by itself (max_concurrent_http_announces is 50) and how many torrents are affected.
+
 TODO-381: Re-source the 12 LB-Public shows on MEDIA8 that still have damaged audio
 Priority: High
 Status: Open
 Added: 2026-12-21
-Description: 81 tracks in 23 shows repaired (68 on 2026-12-21, 13 on 2026-12-23: LB-16047, 16053, 6625, 9845, 5709 reseeded by strophob on WTRF, LB-10415 from a file tj found, LB-15561, 3915, 11145, 10866 by cutting leftover bytes off the end of a complete track); 33 tracks in 12 shows left (data/exports/lb_migrate/damaged_shows.html, notes per show). The rest have no good copy on the drives, TUIT or WTRF; a request is open at http://www.watchingtheriverflow.org/index.php?topic=63181.0 (updated 2026-12-23 to the 11 shows left; not LB-12181, an official release: use a store copy). A track that decodes every sample and only then loses sync is whole: cut the tail and compare with LB (none of the 33 left is like that). Backblaze is a dead end for all shows (tj, 2026-12-22: the 9 shows restored came back with the same bad files; don't re-propose). LB-6641 and LB-5455 are still listed but LB's own tracks are good (extras only). After more fixes: lb_migrate.py copy, verify, check.
+Description: 81 tracks in 23 shows repaired (68 on 2026-12-21, 13 on 2026-12-23: LB-16047, 16053, 6625, 9845, 5709 reseeded by strophob on WTRF, LB-10415 from a file pdonovan shared on WTRF, LB-15561, 3915, 11145, 10866 by cutting leftover bytes off the end of a complete track); 33 tracks in 12 shows left (data/exports/lb_migrate/damaged_shows.html, notes per show). The rest have no good copy on the drives, TUIT or WTRF; a request is open at http://www.watchingtheriverflow.org/index.php?topic=63181.0 (updated 2026-12-23 to the 11 shows left; not LB-12181, an official release: use a store copy). A track that decodes every sample and only then loses sync is whole: cut the tail and compare with LB (none of the 33 left is like that). Backblaze is a dead end for all shows (tj, 2026-12-22: the 9 shows restored came back with the same bad files; don't re-propose). LB-6641 and LB-5455 are still listed but LB's own tracks are good (extras only). After more fixes: lb_migrate.py copy, verify, check.
 
 TODO-380: Act on setlist-atlas archive leads
 Priority: Medium
