@@ -4,6 +4,8 @@ Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backup
 Found: LB-5989 is disc 5 only and good; the damaged files are extras on disc 4 of the full SNACK set (xref-02143), so it needs no replacement
 Changed: WTRF request topic 63181: both lists cut to the 6 shows still needed, thank-you reply posted
 Changed: live qBittorrent: alternative speed limits off; torrents for LB-3884 and LB-6548 (needed track only) and LB-5989 (complete) added, seeding from /mnt/DATA0/tmp/lb_damaged_fix
+Changed: live DB: file_inventory re-baselined for LB-3884 d2t01 and LB-6548 09 (backup data/backups/pre_rebaseline_20261224_135400.db); LB-8432 is not in the inventory
+Changed: .claude/settings.json: 10 read-only commands added to the permission allowlist
 [2026-12-23] — 8 more damaged tracks repaired: 7 only had leftover bytes at the end (TODO-381)
 Changed: live collection (MEDIA8/LB-Public and the matching DYLAN1/DYLAN2 folders): LB-15561 05/06/08/16 new, LB-3915 1-03, LB-11145 17 (LB MD5) and LB-10866 d2t03 (LB fingerprint) cut at the end of the audio; the rest was the tail of another, larger file with the same name. LB-10415 t03 replaced from /mnt/DATA0/tmp/batch1 (LB MD5). All 16 files re-read, decode clean. Damaged originals in /mnt/DATA0/tmp/lb_damaged_originals
 Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261223_222515.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (63 tracks in 18 folders left)

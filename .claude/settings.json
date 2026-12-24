@@ -6,7 +6,17 @@
       "Bash(npm run build --prefix gui_next*)",
       "Read(/home/tjenkins/Documents/losslessbob/.debug/**)",
       "Bash(npx tsc *)",
-      "Bash(.venv/bin/python3 -m py_compile *)"
+      "Bash(.venv/bin/python3 -m py_compile *)",
+      "Bash(findmnt *)",
+      "Bash(command -v *)",
+      "Bash(lsblk *)",
+      "Bash(crontab -l)",
+      "Bash(tmux ls)",
+      "Bash(shellcheck *)",
+      "Bash(dmesg -T)",
+      "mcp__claude_ai_Claude_Docs__read",
+      "Bash(systemctl --user list-timers)",
+      "Bash(virsh -c qemu:///system list --all)"
     ],
     "deny": [
       "Read(/home/tjenkins/.ssh/**)",
