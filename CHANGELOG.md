@@ -1,8 +1,11 @@
+[2026-12-23] — 8 more damaged tracks repaired: 7 only had leftover bytes at the end (TODO-381)
+Changed: live collection (MEDIA8/LB-Public and the matching DYLAN1/DYLAN2 folders): LB-15561 05/06/08/16 new, LB-3915 1-03, LB-11145 17 (LB MD5) and LB-10866 d2t03 (LB fingerprint) cut at the end of the audio; the rest was the tail of another, larger file with the same name. LB-10415 t03 replaced from /mnt/DATA0/tmp/batch1 (LB MD5). All 16 files re-read, decode clean. Damaged originals in /mnt/DATA0/tmp/lb_damaged_originals
+Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261223_222515.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (63 tracks in 18 folders left)
+Found: the four LB-15561 files in batch1 are other songs from another version of the recording with the same file names; not used
 [2026-12-23] — 5 more damaged tracks repaired from WTRF reseeds (TODO-381)
 Changed: live collection (MEDIA8/LB-Public and the matching DYLAN1/DYLAN2 folders): LB-16047 t12, 16053 t16, 6625 t14, 9845 Track26, 5709 Disc 3/Track24 replaced from WTRF topics 45075, 44763, 60217, 60350, 59529 (LB MD5); all ten files re-read, MD5 right, decode clean. Damaged originals in /mnt/DATA0/tmp/lb_damaged_originals
 Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261223_105141.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (71 tracks in 23 folders left)
 Changed: live qBittorrent: alternative speed limits off; LB-16047 announces to opentrackr over UDP only (its HTTP announces were stuck)
-
 [2026-12-22] — 50 corrupted TUIT/WTRF overlays removed
 Removed: live collection + qBittorrent: 50 seed overlay folders with damaged audio (DYLAN1/DYLAN2 and their MEDIA8 copies) and their 50 torrents; all 1,088 linked originals still present on both drives. The .torrent files and the 67 text/artwork files found only there are kept in /mnt/DATA0/tmp/lb_removed_overlays
 Changed: live DB: 53 tuit_downloads/wtrf_downloads rows set to retired, seed_folder cleared (backup data/backups/pre_overlay_removal_20261222_*.db); copy_state.db: 1,318 rows marked not current (backup copy_state_pre_overlay_removal_20261222_*.db)

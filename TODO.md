@@ -1,8 +1,8 @@
-TODO-381: Re-source the 17 LB-Public shows on MEDIA8 that still have damaged audio
+TODO-381: Re-source the 12 LB-Public shows on MEDIA8 that still have damaged audio
 Priority: High
 Status: Open
 Added: 2026-12-21
-Description: 73 tracks in 18 shows repaired (68 on 2026-12-21, 5 on 2026-12-23: LB-16047, 16053, 6625, 9845, 5709, reseeded by strophob on WTRF); 41 tracks in 17 shows left (data/exports/lb_migrate/damaged_shows.html, notes per show). The rest have no good copy on the drives, TUIT or WTRF; a request is open at http://www.watchingtheriverflow.org/index.php?topic=63181.0 (all but LB-12181, an official release: use a store copy). LB-10415 track 3 was overwritten by qBittorrent on 2026-09-01 (BUG-387): TUIT rec 1320 has the bad audio. Backblaze is a dead end for all shows (tj, 2026-12-22: the 9 shows restored came back with the same bad files; don't re-propose). LB-6641 and LB-5455 are still listed but LB's own tracks are good (extras only). After more fixes: lb_migrate.py copy, verify, check.
+Description: 81 tracks in 23 shows repaired (68 on 2026-12-21, 13 on 2026-12-23: LB-16047, 16053, 6625, 9845, 5709 reseeded by strophob on WTRF, LB-10415 from a file tj found, LB-15561, 3915, 11145, 10866 by cutting leftover bytes off the end of a complete track); 33 tracks in 12 shows left (data/exports/lb_migrate/damaged_shows.html, notes per show). The rest have no good copy on the drives, TUIT or WTRF; a request is open at http://www.watchingtheriverflow.org/index.php?topic=63181.0 (the post still lists the shows repaired since; all but LB-12181, an official release: use a store copy). A track that decodes every sample and only then loses sync is whole: cut the tail and compare with LB (none of the 33 left is like that). Backblaze is a dead end for all shows (tj, 2026-12-22: the 9 shows restored came back with the same bad files; don't re-propose). LB-6641 and LB-5455 are still listed but LB's own tracks are good (extras only). After more fixes: lb_migrate.py copy, verify, check.
 
 TODO-380: Act on setlist-atlas archive leads
 Priority: Medium
