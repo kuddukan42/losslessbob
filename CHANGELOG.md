@@ -1,3 +1,9 @@
+[2026-12-25] — 25 more damaged tracks repaired, 22 of them from WTRF reseeds (TODO-381)
+Changed: live collection (MEDIA8 and the matching DYLAN1/DYLAN2 folders): LB-14993 (6), 5852 cd1/09, 14924 t07 and 4965 (14) replaced from strophob's reseeds (WTRF topics 63211-63214); private LB-14706 d1t09 and d2t07 from PRIVATE LB on DYLAN2; private LB-16006 cd-1/11 rebuilt from the LB-16278 track with FLAC 1.3.2 -8. All match LB's MD5 and FFP; all 50 files re-read, decode clean. Damaged originals in /mnt/DATA0/tmp/lb_damaged_originals
+Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261225_092007.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (33 tracks in 8 folders left, 27 of them unlisted extras)
+Changed: WTRF request topic 63181: both lists cut to the 2 shows still needed (LB-15943, LB-9905), thank-you reply posted
+Changed: live qBittorrent: alternative speed limits off; torrents for LB-14993, 5852, 14924 and 4965 (needed tracks only) added, seeding from /mnt/DATA0/tmp/lb_damaged_fix
+Changed: live DB: file_inventory re-baselined for 21 repaired files (backup data/backups/pre_rebaseline_20261225_092106.db); LB-5852 is listed there under DYLAN1 although the folder is on DYLAN2, left as is; the private shows are not in it
 [2026-12-24] — 3 more damaged tracks repaired from WTRF (TODO-381)
 Changed: live collection (MEDIA8/LB-Public and the matching DYLAN2 folders): LB-3884 d2t01 and LB-6548 09 (WTRF topics 63206, 63207, reseeded by strophob) and LB-8432 Disc02Track07 (shared by pdonovan) replaced (LB MD5); all six files re-read, MD5 right, decode clean. Damaged originals in /mnt/DATA0/tmp/lb_damaged_originals
 Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261224_114140.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (58 tracks in 14 folders left)
