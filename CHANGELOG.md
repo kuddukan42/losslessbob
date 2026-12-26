@@ -1,3 +1,7 @@
+[2026-12-26] — 5 more damaged tracks repaired, one LB track left (TODO-381)
+Changed: live collection (MEDIA8 and the matching DYLAN1/DYLAN2 folders): LB-9905 d2t05, private LB-11805 d1t10 and LB-5839 d2t05 (LB MD5 and FFP), LB-12181 d18 2 and d18 7 (the folder's own MD5 and FFP; LB lists none) replaced from a Dropbox folder tj was sent; all 10 files re-read, MD5 right, decode clean. Damaged originals in /mnt/DATA0/tmp/lb_damaged_originals
+Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261226_174651.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (28 tracks in 4 folders left, 27 of them unlisted extras)
+Found: LB-15943 Disc Two Track 12 in the Dropbox and WeTransfer sets is the same broken file as ours; none of the 5 repaired tracks are in file_inventory, so no re-baseline was needed
 [2026-12-26] — LB-10866 d2t03 marked complete (TODO-381)
 Added: live collection (MEDIA8/LB-Public and DYLAN2 LB-10866 folders): "LB-10866 d2t03 note.txt", why d2t03 has the uploader's MD5 and not LB's (Jeff's copy was altered); no audio changed
 Changed: data/exports/lb_migrate: copy_state.db row added for the note (backup in data/backups/copy_state_pre_note_20261226_*.db), repaired.csv and damaged_shows.html show LB-10866 as matching LB's fingerprint and the uploader's MD5
