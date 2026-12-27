@@ -1,3 +1,6 @@
+[2026-12-26] — LB-5989 disc 4 taken out of the collection (TODO-381)
+Removed: live collection (MEDIA8/LB-Public and DYLAN2 LB-05989): the d4 folder (9 tracks LB lists only under xref-02143, 2 of them broken, with its md5, text and artwork), kept in /mnt/DATA0/tmp/lb_removed_extras (tj). LB-5989 is disc 5 only; its 8 tracks pass. The show's top .md5 still lists d4, so the pipeline's verify shows 9 missing
+Changed: live DB: 15 file_inventory rows deleted (backup data/backups/pre_rebaseline_20261226_183646.db); copy_state.db: 15 rows marked not current (backup data/backups/copy_state_pre_repair_20261226_183646.db); damaged_shows.html updated. lbmove check: 0 damaged, 1 left out
 [2026-12-26] — lbmove's audio check is clean: 28 leftover files dealt with (TODO-381)
 Fixed: live collection (MEDIA8/LB-Public and DYLAN1 LB-06641): 20 extra FLACs (D1_*, D2_*) had ID3 tags at the front and the end; both removed, audio matches the folder's fingerprint.ffp, decode clean, verify 40/40. Originals in /mnt/DATA0/tmp/lb_damaged_originals
 Removed: live collection (MEDIA8 and DYLAN1 LB-05455): the 9 Phil Lesh tracks LB does not list (dylan-lesh-1999-11-17-*pl.shn, 5 of them broken), kept in /mnt/DATA0/tmp/lb_removed_extras (tj). The uploader's .md5 still lists them, so the pipeline's verify shows 9 missing
