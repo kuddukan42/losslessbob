@@ -4,9 +4,10 @@ Added: tools/fill_info_files.py: places missing lbdir-listed info files from MD5
 Added: tools/restore_lbdir_paths.py: gives files the names and folders the lbdir lists, torrents follow through qBittorrent; --undo. 57 tests for both
 Changed: live collection (MEDIA8): about 5,950 info files placed, names and folders restored
 Fixed: live collection (MEDIA8), each with tj's OK: tags removed from 164 tracks (LB-4746, 5766, 6129, 7277, 9131, 10698), LB-13288's WAVs converted to LB's FLACs (20 of 21), LB-11487/11489 swapped back, LB-14860's empty track replaced, 335 tracks from TUIT put into 21 LBs. All match LB's MD5. The replaced originals are in /mnt/DATA0/tmp/lb_audio_originals_20261227
+Added: live collection (MEDIA8): 243 absent tracks copied into 11 LBs (141 from the DYLAN drives; 102 also in another LB folder, real copies, not hardlinks, tj); LB-16055's 23 non-matching tracks moved to the same backup folder
 Changed: live qBittorrent: the 21 TUIT torrents seed from MEDIA8/TUIT Seeds, hardlinked to the collection; LB-1198 and LB-11188's older torrents got their own folders in WTRF Seeds. All 100%
 Changed: live DB: 21 tuit_downloads rows, file_inventory and paths updated (backups data/backups/pre_*_20261226_*.db and *_20261227_*.db)
-Result: 16,471 LBs hold every MD5 LB lists; 15,150 of 15,694 match their lbdir in full
+Result: 16,482 LBs hold every MD5 LB lists; 15,152 of 15,694 match their lbdir in full
 Found: BUG-407 (lbdir check pairs shntool hashes by name only); open gaps in TODO-384
 
 [2026-12-26] — Security fixes: backend is local-only, path checks, separate share server

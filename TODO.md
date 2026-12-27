@@ -2,7 +2,7 @@ TODO-384: MEDIA8 collection: audio and info files that still do not match LB
 Priority: Medium
 Status: Open
 Added: 2026-12-27
-Description: Checked with tools/audit_media8.py (reads the MD5s stored by the lbmove, not the audio). Open on 2026-12-27: 20 tracks need a new copy (13 empty FLACs in 10 LBs, 7 damaged SHNs in LB-137, 246, 599, 710, 738; TUIT's LB-599 set is xref-00237 and does not match). About 200 tracks have the right audio but LB's exact file cannot be rebuilt yet (older FLAC builds could be tried). LB-3958, 7422, 7543, 11187 and 16635 hold another LB's recording. LB-8164 and LB-4812 are on TUIT, match unproven. LB-2883 has 2 tracks in another folder than its lbdir says. 951 info files in 412 or fewer LBs are missing or differ, with no exact source. Lists in data/exports/media8_audit; per-track inspection in track_inspection.jsonl there.
+Description: Checked with tools/audit_media8.py (reads the MD5s stored by the lbmove, not the audio). Open on 2026-12-27: 20 tracks need a new copy (13 empty FLACs in 10 LBs, 7 damaged SHNs in LB-137, 246, 599, 710, 738; TUIT's LB-599 set is xref-00237 and does not match). About 200 tracks have the right audio but LB's exact file cannot be rebuilt yet (older FLAC builds could be tried). LB-3958, 7422, 7543, 11187 and 16635 hold another LB's recording. LB-8164 and LB-4812 are on TUIT, match unproven. LB-2883 has 2 tracks in another folder than its lbdir says. 951 info files in 412 or fewer LBs are missing or differ, with no exact source. Every track still wanted, with LB's MD5, is in wanted_audio.csv. Lists in data/exports/media8_audit; per-track inspection in track_inspection.jsonl there.
 
 TODO-383: Update build tools when electron-builder drops its vulnerable packages
 Priority: Low
