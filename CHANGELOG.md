@@ -5,9 +5,10 @@ Added: tools/restore_lbdir_paths.py: gives files the names and folders the lbdir
 Changed: live collection (MEDIA8): about 5,950 info files placed, names and folders restored
 Fixed: live collection (MEDIA8), each with tj's OK: tags removed from 164 tracks (LB-4746, 5766, 6129, 7277, 9131, 10698), LB-13288's WAVs converted to LB's FLACs (20 of 21), LB-11487/11489 swapped back, LB-14860's empty track replaced, 335 tracks from TUIT put into 21 LBs. All match LB's MD5. The replaced originals are in /mnt/DATA0/tmp/lb_audio_originals_20261227
 Added: live collection (MEDIA8): 243 absent tracks copied into 11 LBs (141 from the DYLAN drives; 102 also in another LB folder, real copies, not hardlinks, tj); LB-16055's 23 non-matching tracks moved to the same backup folder
+Fixed: live collection (MEDIA8): 54 tracks rebuilt to LB's exact MD5 with older FLAC builds (LB-5223 and 7998: later-added tags removed; LB-6120 disc 1: 1.1.2 -8 with a 1.1.0 vendor string, no seektable or padding; LB-6926, 11051, 14602: 1.2.1 -6, SSE maths). Encoders in /mnt/DATA0/tmp/lb_flac_versions/bin, test scripts in data/exports/media8_audit/encoder_tools
 Changed: live qBittorrent: the 21 TUIT torrents seed from MEDIA8/TUIT Seeds, hardlinked to the collection; LB-1198 and LB-11188's older torrents got their own folders in WTRF Seeds. All 100%
 Changed: live DB: 21 tuit_downloads rows, file_inventory and paths updated (backups data/backups/pre_*_20261226_*.db and *_20261227_*.db)
-Result: 16,482 LBs hold every MD5 LB lists; 15,152 of 15,694 match their lbdir in full
+Result: 16,487 LBs hold every MD5 LB lists; 15,155 of 15,694 match their lbdir in full
 Found: BUG-407 (lbdir check pairs shntool hashes by name only); open gaps in TODO-384
 
 [2026-12-26] — Security fixes: backend is local-only, path checks, separate share server
