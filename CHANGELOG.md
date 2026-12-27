@@ -1,3 +1,9 @@
+[2026-12-26] — LB collection switched to MEDIA8; TUIT and WTRF seeding tested there (TODO-378)
+Changed: live DB + qBittorrent: tools/lb_migrate.py switch --apply moved 12,854 torrents and 307,523 app rows to /mnt/MEDIA8, confirm passed (backups data/backups/pre_lb_switch_20261226_191113_*.db); overlay_isolate --apply locked 3,125 files in 206 torrents, then the 144 torrents left stopped were started
+Changed: live DB: 608 old tuit_downloads/wtrf_downloads rows got their current MEDIA8 seed_folder (backup losslessbob_preSeedFolders_20261226_200542.db, list data/logs/seed_folder_update_20261226_200542.csv); 1,274 rows of retired or removed torrents left as they were
+Changed: live qBittorrent: LB-1186 (WTRF) and LB-11000 (TUIT) pointed at folders that no longer exist, now seed from MEDIA8 overlays. Scraper catch-up: TUIT LB-7248, 2745, 6551, 7229; WTRF LB-6902 and 20 more. 51 dead TUIT records could not be re-added, their pages are gone (404). 17 WTRF posts not seeded, 13 of them 99.7% or more complete
+Verified: all 424,236 files in LB-Public and LB-Private have the same inode, size and date as before the scraper runs; the 605 files the new overlays link to match their stored MD5. Overlays stay hardlinked, no full copies (tj)
+
 [2026-12-26] — lbmove menu no longer counts macOS files as damaged
 Fixed: tools/lb_migrate_copy.py: check marks macOS metadata ("._" files, __MACOSX) as ignored; 287 of them kept a "damaged" mark from before the check skipped them, and the menu counted those. Test extended. Menu count on MEDIA8 is now 0 damaged, 0 unchecked
 Changed: data/exports/lb_migrate/copy_state.db: 287 marks updated (backup data/backups/copy_state_pre_macmarks_20261226_*.db)
