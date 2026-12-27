@@ -150,6 +150,8 @@ def test_init_db_does_not_build_bloom():
 def test_lookup_builds_bloom_lazily_and_finds_checksums():
     db_path, tmp_dir = _make_db()
     try:
+        # init_db()'s lb_master backfill would otherwise change lb_status between lookups.
+        db.join_init_bg_threads()
         conn = db.get_connection(db_path)
         _seed_entry(conn, 7, "6/1/00")
         chk = "ab12" * 8
