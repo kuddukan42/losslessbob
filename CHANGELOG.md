@@ -1,3 +1,10 @@
+[2026-12-26] — lbmove's audio check is clean: 28 leftover files dealt with (TODO-381)
+Fixed: live collection (MEDIA8/LB-Public and DYLAN1 LB-06641): 20 extra FLACs (D1_*, D2_*) had ID3 tags at the front and the end; both removed, audio matches the folder's fingerprint.ffp, decode clean, verify 40/40. Originals in /mnt/DATA0/tmp/lb_damaged_originals
+Removed: live collection (MEDIA8 and DYLAN1 LB-05455): the 9 Phil Lesh tracks LB does not list (dylan-lesh-1999-11-17-*pl.shn, 5 of them broken), kept in /mnt/DATA0/tmp/lb_removed_extras (tj). The uploader's .md5 still lists them, so the pipeline's verify shows 9 missing
+Changed: live collection (MEDIA8 and DYLAN2 LB-15943): the "-original broken.flac" file moved to extras/Disc Two, note updated (tj)
+Changed: tools/lb_migrate.py, lb_migrate_copy.py: check leaves out files in an extras folder and tracks LB lists only as an xref (tj: only mainline LBs are verified), and says how many; files LB does not know at all are still checked. 6 tests added. Result on MEDIA8: 0 damaged, 3 left out
+Changed: live DB: file_inventory re-baselined for the 20 files, 9 removed rows deleted (backup data/backups/pre_rebaseline_20261226_183150.db); copy_state.db updated (backup data/backups/copy_state_pre_repair_20261226_183150.db); repaired.csv, damaged_shows.csv/.html updated
+Found: LB-5989 d4t01 and d4t02 are zeros, and LB does list them, but only under xref-02143; left as they are
 [2026-12-26] — Lookup and verify ignore outdated _mychecksums lines (BUG-406)
 Fixed: backend/checksum_utils.py: new read_folder_checksums(); a *_mychecksums* line is used only when no other sidecar covers the same track and hash type. verify_folder() uses it, so the uploader's checksum wins whatever the file names
 Fixed: backend/routes/pipeline.py: the lookup step uses it too; LB-15943 no longer gives a false "Incomplete match" (58 of 58, verify 29/29 on DYLAN2 and MEDIA8)

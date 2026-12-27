@@ -782,9 +782,14 @@ def check(args: argparse.Namespace) -> int:
     for md5, lb in conn.execute(
             "SELECT lower(checksum), lb_number FROM checksums WHERE chk_type='m'"):
         md5_lbs.setdefault(md5, set()).add(lb)
+    listed: dict[tuple[int, str], bool] = {}
+    if any(r[1] == "xref" for r in conn.execute("PRAGMA table_info(checksums)")):
+        for lb, name, xref in conn.execute("SELECT lb_number, filename, xref FROM checksums"):
+            key = lb, name.replace("\\", "/").lower()
+            listed[key] = listed.get(key, False) or not xref
     folders = {path.rstrip("/"): lb for lb, path in conn.execute(
         "SELECT lb_number, disk_path FROM my_collection WHERE disk_path LIKE '/%'")}
-    return check_audio(str(PurePosixPath(args.dest)), args.out, md5_lbs, folders)
+    return check_audio(str(PurePosixPath(args.dest)), args.out, md5_lbs, folders, listed)
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -291,3 +291,42 @@ def test_trial_of_an_unknown_lb_stops(rig: Rig) -> None:
 def test_mac_junk(rel: bytes, junk: bool) -> None:
     """macOS metadata is skipped by the audio check; real tracks are not."""
     assert c.mac_junk(rel) is junk
+
+
+@pytest.mark.parametrize(("path", "want"), [
+    ("d5/t01.flac", None),                          # LB's own track
+    ("d4/t01.flac", "xref only"),                   # listed, but only as an xref
+    ("renamed.flac", None),                         # unknown: may be a listed track renamed
+    ("extras/d5/t01.flac", "extras folder"),        # set aside, even with a listed name
+    ("extras/bonus.flac", None),                    # the set's own extras folder
+])
+def test_ignore_reason(path: str, want: str | None) -> None:
+    """Only the LB's own tracks, and files LB does not know, are checked for damage."""
+    listed = {(1, "d5/t01.flac"): True, (1, "d4/t01.flac"): False, (1, "extras/bonus.flac"): True}
+    rel = f"LB-Public/1975/show (LB-00001)/{path}".encode()
+    assert c.ignore_reason(rel, 1, listed) == want
+
+
+def test_check_leaves_out_extras_and_xref_tracks(rig: Rig) -> None:
+    """Broken files outside the LB's own list are marked ignored, not damaged."""
+    (rig.show / "extras").mkdir()
+    (rig.show / "extras" / "old.flac").write_bytes(b"junk")
+    (rig.show / "x.flac").write_bytes(b"junk")
+    (rig.show / "1.flac").write_bytes(b"listed")
+    for f in (*rig.other.iterdir(), *rig.orphan.iterdir(), *rig.twin.iterdir()):
+        f.unlink()
+    conn = sqlite3.connect(rig.db)
+    conn.execute("CREATE TABLE checksums (checksum TEXT, lb_number INT, chk_type TEXT,"
+                 " filename TEXT, xref INT)")
+    conn.executemany("INSERT INTO checksums VALUES (?,1,'m',?,?)", [
+        (hashlib.md5(b"listed").hexdigest(), "1.flac", 0), ("0" * 32, "x.flac", 7)])
+    conn.commit()
+    assert rig.run("copy", "--apply") == 0
+    state = sqlite3.connect(rig.out / "copy_state.db")
+    state.execute("UPDATE files SET audio='damaged: old verdict' WHERE CAST(rel AS TEXT) LIKE '%x.flac'")
+    state.commit()
+    rig.run("check")
+    got = {os.path.basename(os.fsdecode(r)): a for r, a in state.execute(
+        "SELECT rel, audio FROM files WHERE CAST(rel AS TEXT) LIKE 'LB-Public/show%'")}
+    assert got["old.flac"] == "ignored: extras folder" and got["x.flac"] == "ignored: xref only"
+    assert "show (LB-00001)" not in (rig.out / "damaged.csv").read_text()

@@ -677,6 +677,33 @@ def mac_junk(rel: bytes) -> bool:
     return b"__MACOSX" in parts or parts[-1].startswith(b"._")
 
 
+def ignore_reason(rel: bytes, lb: int | None, listed: dict[tuple[int, str], bool]) -> str | None:
+    """Tell why the audio check leaves a file out, if it does.
+
+    Only an LB's own (mainline) tracks are checked for damage. Files LB does not
+    know at all are still checked: they may be listed tracks under another name.
+
+    Args:
+        rel: Path relative to the drive root.
+        lb: LB number of the folder the file is in.
+        listed: ``(lb, lower-case posix filename)`` to True when the LB's own
+            list has it, False when only an xref list does.
+
+    Returns:
+        ``extras folder``, ``xref only``, or None when the file must be checked.
+    """
+    parts = os.fsdecode(rel).lower().split("/")
+    found = [(i, listed[lb, name]) for i in range(len(parts))
+             if lb is not None and (lb, name := "/".join(parts[i:])) in listed]
+    if "extras" in parts[:-1]:
+        # A set may have its own "extras" folder that LB does list.
+        at = parts.index("extras")
+        return None if any(own and i <= at for i, own in found) else "extras folder"
+    if found and not any(own for _, own in found):
+        return "xref only"
+    return None
+
+
 def judge_audio(path: bytes, flac: str = "flac") -> str:
     """Judge one audio file that LB's checksums could not confirm.
 
@@ -703,7 +730,8 @@ def judge_audio(path: bytes, flac: str = "flac") -> str:
 
 
 def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
-                lb_folders: dict[str, int]) -> int:
+                lb_folders: dict[str, int],
+                listed_names: dict[tuple[int, str], bool] | None = None) -> int:
     """Find damaged audio among the copied files and write ``damaged.csv``.
 
     Args:
@@ -711,6 +739,7 @@ def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
         out: Folder of the state database.
         md5_lbs: MD5 to the LB numbers that list it.
         lb_folders: Recorded collection folder to its LB number.
+        listed_names: See :func:`ignore_reason`; its files are marked ``ignored``.
 
     Returns:
         0 when nothing is damaged.
@@ -734,13 +763,29 @@ def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
         with single_run(out):
             state = State(out / "copy_state.db", dest)
             rows = [r for r in state.conn.execute(
-                "SELECT rel, size, md5, audio FROM files WHERE current=1 AND status='copied'"
+                "SELECT rel, src, size, md5, audio FROM files WHERE current=1 AND status='copied'"
                 " ORDER BY rel") if os.path.splitext(r["rel"])[1].lower() in MAGIC
                 and not mac_junk(r["rel"])]
             listed = [r for r in rows if r["audio"] is None and r["md5"] in md5_lbs]
             for r in listed:
                 state.update(r["rel"], audio="good")
+            left_out = 0
+            for r in rows:
+                if (r["audio"] or "").startswith("good") or r["md5"] in md5_lbs:
+                    continue
+                why = ignore_reason(r["rel"], lb_of(r), listed_names or {})
+                left_out += bool(why)
+                if why and r["audio"] != f"ignored: {why}":
+                    state.update(r["rel"], audio=f"ignored: {why}")
+                elif not why and (r["audio"] or "").startswith("ignored"):
+                    state.update(r["rel"], audio=None)
             state.conn.commit()
+            rows = [r for r in state.conn.execute(
+                "SELECT rel, src, size, md5, audio FROM files WHERE current=1 AND status='copied'"
+                " ORDER BY rel") if os.path.splitext(r["rel"])[1].lower() in MAGIC
+                and not mac_junk(r["rel"])]
+            if left_out:
+                say(f"{left_out:,} left out: in an extras folder, or listed by LB only as an xref\n")
             todo = [r for r in rows if r["audio"] is None and r["md5"] not in md5_lbs]
             say(f"{len(rows):,} audio files: {len(listed):,} match LB's checksums, "
                 f"{len(todo):,} to test now\n")
