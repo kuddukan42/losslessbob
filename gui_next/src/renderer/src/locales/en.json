@@ -849,8 +849,6 @@
   },
   "map": {
     "title": "Concert map",
-    "geocoded": "{{count}} geocoded",
-    "awaitingGeocode": "{{count}} awaiting geocoding",
     "desc": "Filter venues by year, ownership, or status. Live map opens in your browser at 127.0.0.1:5174/map.",
     "copyShareUrl": "Copy share URL",
     "openLiveMap": "Open live map ↗",
@@ -865,9 +863,7 @@
     "display": "Display",
     "applyFilters": "Apply filters",
     "resetDefaults": "Reset to defaults",
-    "selected": "Selected · {{era}}",
-    "shows": "{{count}} shows",
-    "openInSearch": "Open list in Search",
+    "selected": "Selected location",
     "entriesHere": "Entries at this location",
     "trail": {
       "title": "Travel trail",
@@ -878,12 +874,24 @@
       "gapDays": "Break line after gap (days)",
       "hint": "One point per show date, joined in date order and coloured by decade. Click a point for details."
     },
-    "mapInfoHint": "Double-click any entry to open it on losslessbob.com. Use Open in Search to bring this list into the main search view.",
+    "mapInfoHint": "Click an entry to open it in the Library.",
     "displayOpts": {
       "clusterMarkers": "Cluster markers",
       "colorByDecade": "Color by decade",
       "heatmapOverlay": "Heatmap overlay",
       "showVenueLabels": "Show venue labels"
+    },
+    "onMap": "{{n}} on the map",
+    "offMap": "{{n}} not on the map",
+    "nothingSelected": "Click a pin on the map to see its entries.",
+    "entryCount": "{{n}} entries",
+    "ownedCount": "{{n}} owned",
+    "copyList": "Copy list",
+    "status": {
+      "all": "All entries",
+      "public": "Public",
+      "private": "Private",
+      "missing": "Missing on archive"
     }
   },
   "setup": {

@@ -1,46 +1,28 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../components/Icon'
 import { Button, Chip, Input, Pill } from '../components'
 import { copyText } from '../lib/clipboard'
-import { BASE } from '../lib/api'
+import { BASE, getJson } from '../lib/api'
+import { lbLabel } from '../lib/lbUrl'
 
-const PINS = [
-  { x: 22, y: 28, c: '#3b6a99',                  n: 3,   l: 'Hibbing, MN',              era: '1957'    },
-  { x: 36, y: 36, c: '#2a8b6f',                  n: 87,  l: 'Greenwich Village, NY',    era: '1961–63' },
-  { x: 28, y: 48, c: 'var(--lbb-accent-mid)',    n: 124, l: 'San Francisco Bay',         era: '1965–80' },
-  { x: 44, y: 42, c: '#c25a48',                  n: 56,  l: 'Texas (Houston / Dallas)',  era: '1981–86' },
-  { x: 56, y: 30, c: 'var(--lbb-accent-mid)',    n: 290, l: 'NYC area',                  era: '1980s'   },
-  { x: 60, y: 50, c: '#b58a3a',                  n: 67,  l: 'Florida',                  era: '2000s+'  },
-  { x: 72, y: 28, c: '#2a8b6f',                  n: 32,  l: "London / Earl's Court",    era: '1978–81' },
-  { x: 78, y: 36, c: '#c25a48',                  n: 22,  l: 'Paris / Avignon',          era: '1990s'   },
-  { x: 82, y: 50, c: '#b58a3a',                  n: 14,  l: 'Cairo',                    era: '1995'    },
-  { x: 50, y: 68, c: '#2a8b6f',                  n: 9,   l: 'Sydney',                   era: '1986'    },
-  { x: 30, y: 64, c: 'var(--lbb-accent-mid)',    n: 18,  l: 'Buenos Aires',              era: '1990s'   },
-]
-
-const SELECTED_LBS = [
-  { lb: 'LB-280',  d: '1980-11-09', v: 'Fox Warfield, San Francisco', owned: true,  status: 'current' },
-  { lb: 'LB-281',  d: '1980-11-10', v: 'Fox Warfield, San Francisco', owned: true,  status: 'current' },
-  { lb: 'LB-282',  d: '1980-11-11', v: 'Fox Warfield, San Francisco', owned: true,  status: 'current' },
-  { lb: 'LB-283',  d: '1980-11-12', v: 'Fox Warfield, San Francisco', owned: false, status: 'current' },
-  { lb: 'LB-294',  d: '1980-11-22', v: 'Berkeley Comm. Theatre',      owned: true,  status: 'current' },
-  { lb: 'LB-2841', d: '1986-09-13', v: 'Greek Theatre, Berkeley',     owned: true,  status: 'current' },
-  { lb: 'LB-7710', d: '2002-10-13', v: 'Berkeley Comm. Theatre',      owned: false, status: 'missing' },
-  { lb: 'LB-7716', d: '2002-10-15', v: 'Berkeley Comm. Theatre',      owned: false, status: 'current' },
-]
+interface MapMarker {
+  lb_number: number
+  date_str: string | null
+  location: string | null
+  lb_status: string | null
+  owned: boolean
+}
+interface MapCounts { plotted: number; unplotted: number; by_status: Record<string, number> }
 
 const DECADE_CHIPS: Array<[string, number, number]> = [
   ['60s', 1960, 1969], ['70s', 1970, 1979], ['80s', 1980, 1989],
   ['90s', 1990, 1999], ['00s', 2000, 2009], ['10s+', 2010, 2030],
 ]
 
-const STATUS_OPTIONS = [
-  { k: 'all',     l: 'All entries',        n: 6676 },
-  { k: 'public',  l: 'Public',             n: 5184 },
-  { k: 'private', l: 'Private',            n: 1404 },
-  { k: 'missing', l: 'Missing on archive', n: 88   },
-]
+const STATUS_KEYS = ['all', 'public', 'private', 'missing'] as const
 
 const DISPLAY_OPTS = [
   { l: 'Cluster markers',   v: true  },
@@ -58,8 +40,9 @@ const MAP_URL = `${BASE}/map`
 
 export function ScreenMap(): React.JSX.Element {
   const { t } = useTranslation()
-  const [yearMin, setYearMin] = useState(1980)
-  const [yearMax, setYearMax] = useState(1989)
+  const navigate = useNavigate()
+  const [yearMin, setYearMin] = useState('')
+  const [yearMax, setYearMax] = useState('')
   const [owned,   setOwned]   = useState('all')
   const [status,  setStatus]  = useState('all')
   const [search,  setSearch]  = useState('')
@@ -70,7 +53,30 @@ export function ScreenMap(): React.JSX.Element {
   const [trailMax, setTrailMax] = useState('')
   const [trailGap, setTrailGap] = useState(60)
 
-  const selectedPinData = PINS[2]
+  const { data: counts } = useQuery<MapCounts>({
+    queryKey: ['map-counts'],
+    queryFn: () => getJson('/api/map/counts'),
+  })
+  const [pin, setPin] = useState<{ lat: number; lon: number } | null>(null)
+  const { data: atPin } = useQuery<{ markers: MapMarker[] }>({
+    queryKey: ['map-pin', pin?.lat, pin?.lon],
+    queryFn: () => getJson(`/api/map/data?lat=${pin!.lat}&lon=${pin!.lon}`),
+    enabled: pin !== null,
+  })
+  const entries = pin ? atPin?.markers ?? [] : []
+
+  // The map page reports only the coordinates of a clicked pin.
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== iframeRef.current?.contentWindow || e.data?.type !== 'mapSelect') return
+      const { lat, lon } = e.data
+      if (typeof lat === 'number' && typeof lon === 'number') setPin({ lat, lon })
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+
+  const statusCount = (k: string) => (k === 'all' ? counts?.plotted : counts && (counts.by_status[k] ?? 0))
 
   function postTrail(on: boolean, min: string, max: string, gap: number) {
     iframeRef.current?.contentWindow?.postMessage(
@@ -80,16 +86,16 @@ export function ScreenMap(): React.JSX.Element {
   function handleApplyFilters() {
     const filters: Record<string, string | boolean> = {}
     if (status && status !== 'all') filters.status = status
-    if (owned === 'owned')   filters.owned = true
-    if (yearMin)             filters.year_min = String(yearMin)
-    if (yearMax)             filters.year_max = String(yearMax)
+    if (owned !== 'all')     filters.owned = owned === 'owned'
+    if (/^\d{4}$/.test(yearMin)) filters.year_min = yearMin
+    if (/^\d{4}$/.test(yearMax)) filters.year_max = yearMax
     if (search.trim())       filters.q = search.trim()
     iframeRef.current?.contentWindow?.postMessage({ type: 'applyFilters', filters }, '*')
   }
 
   function handleResetFilters() {
-    setYearMin(1900)
-    setYearMax(2030)
+    setYearMin('')
+    setYearMax('')
     setOwned('all')
     setStatus('all')
     setSearch('')
@@ -114,8 +120,10 @@ export function ScreenMap(): React.JSX.Element {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <h1 style={{ margin: 0, fontSize: 'var(--lbb-fs-18)', fontWeight: 700, letterSpacing: -0.01 }}>{t('map.title')}</h1>
-            <Pill tone="ok"   soft>{t('map.geocoded', { count: 6676 })}</Pill>
-            <Pill tone="warn" soft>{t('map.awaitingGeocode', { count: 9954 })}</Pill>
+            {counts && <>
+              <Pill tone="ok"   soft>{t('map.onMap', { n: counts.plotted.toLocaleString() })}</Pill>
+              <Pill tone="warn" soft>{t('map.offMap', { n: counts.unplotted.toLocaleString() })}</Pill>
+            </>}
           </div>
           <div style={{ fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-fg3)', marginTop: 2 }}>
             {t('map.desc')}
@@ -139,24 +147,19 @@ export function ScreenMap(): React.JSX.Element {
               <span style={SECTION_LABEL}>{t('map.yearRange')}</span>
               <div style={{ flex: 1 }} />
               <span style={{ fontFamily: 'var(--lbb-mono)', fontSize: 'var(--lbb-fs-11-5)', fontWeight: 600, color: 'var(--lbb-accent-mid)' }}>
-                {yearMin} – {yearMax}
+                {yearMin || yearMax ? `${yearMin || '…'} – ${yearMax || '…'}` : t('map.ownerAll')}
               </span>
             </div>
-            {/* Dual-handle slider (visual stand-in) */}
-            <div style={{ position: 'relative', height: 28, padding: '10px 0' }}>
-              <div style={{ position: 'absolute', top: 13, left: 0, right: 0, height: 4, background: 'var(--lbb-border)', borderRadius: 2 }} />
-              <div style={{ position: 'absolute', top: 13, left: '28%', right: '33%', height: 4, background: 'var(--lbb-accent-mid)', borderRadius: 2 }} />
-              <div style={{ position: 'absolute', top: 7, left: '28%', width: 14, height: 14, borderRadius: '50%', background: '#fff', border: '2px solid var(--lbb-accent-mid)', transform: 'translateX(-50%)' }} />
-              <div style={{ position: 'absolute', top: 7, left: '67%', width: 14, height: 14, borderRadius: '50%', background: '#fff', border: '2px solid var(--lbb-accent-mid)', transform: 'translateX(-50%)' }} />
-            </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-              <Input size="sm" placeholder="1961" style={{ flex: 1 }} />
+              <Input size="sm" placeholder="1961" style={{ flex: 1, minWidth: 0 }} value={yearMin}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setYearMin(e.target.value.trim())} />
               <span style={{ alignSelf: 'center', color: 'var(--lbb-fg3)' }}>–</span>
-              <Input size="sm" placeholder="2030" style={{ flex: 1 }} />
+              <Input size="sm" placeholder="2030" style={{ flex: 1, minWidth: 0 }} value={yearMax}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setYearMax(e.target.value.trim())} />
             </div>
             <div style={{ display: 'flex', gap: 4, marginTop: 6, flexWrap: 'wrap' }}>
               {DECADE_CHIPS.map(([l, a, b]) => (
-                <Chip key={l} size="sm" active={yearMin === a && yearMax === b} onClick={() => { setYearMin(a); setYearMax(b) }}>
+                <Chip key={l} size="sm" active={yearMin === String(a) && yearMax === String(b)} onClick={() => { setYearMin(String(a)); setYearMax(String(b)) }}>
                   {l}
                 </Chip>
               ))}
@@ -184,18 +187,18 @@ export function ScreenMap(): React.JSX.Element {
           <section>
             <div style={{ ...SECTION_LABEL, marginBottom: 8 }}>{t('map.lbStatus')}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {STATUS_OPTIONS.map(o => (
-                <label key={o.k} style={{
+              {STATUS_KEYS.map(k => (
+                <label key={k} style={{
                   display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', borderRadius: 6,
-                  background: status === o.k ? 'var(--lbb-accent-soft)' : 'transparent',
+                  background: status === k ? 'var(--lbb-accent-soft)' : 'transparent',
                   cursor: 'pointer', fontSize: 'var(--lbb-fs-12)',
                 }}>
-                  <input type="radio" name="status" checked={status === o.k} onChange={() => setStatus(o.k)} />
-                  <span style={{ flex: 1, color: status === o.k ? 'var(--lbb-accent-mid)' : 'var(--lbb-fg2)', fontWeight: status === o.k ? 600 : 500 }}>
-                    {o.l}
+                  <input type="radio" name="status" checked={status === k} onChange={() => setStatus(k)} />
+                  <span style={{ flex: 1, color: status === k ? 'var(--lbb-accent-mid)' : 'var(--lbb-fg2)', fontWeight: status === k ? 600 : 500 }}>
+                    {t(`map.status.${k}`)}
                   </span>
                   <span style={{ fontSize: 'var(--lbb-fs-10-5)', color: 'var(--lbb-fg3)', fontFamily: 'var(--lbb-mono)' }}>
-                    {o.n.toLocaleString()}
+                    {statusCount(k)?.toLocaleString() ?? ''}
                   </span>
                 </label>
               ))}
@@ -288,26 +291,33 @@ export function ScreenMap(): React.JSX.Element {
           display: 'flex', flexDirection: 'column', minHeight: 0,
         }}>
           <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--lbb-border)' }}>
-            <div style={{ ...SECTION_LABEL, marginBottom: 6 }}>
-              {t('map.selected', { era: selectedPinData.era })}
-            </div>
-            <div style={{ fontSize: 'var(--lbb-fs-16)', fontWeight: 700, color: 'var(--lbb-fg)' }}>{selectedPinData.l}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
-              <Pill tone="info" soft>{t('map.shows', { count: selectedPinData.n })}</Pill>
-              <span style={{ fontSize: 'var(--lbb-fs-11)', color: 'var(--lbb-fg3)' }}>· 4 owned · 3 wishlist · 1 missing</span>
-            </div>
-            <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-              <Button size="sm" variant="primary" icon="search" block>{t('map.openInSearch')}</Button>
-              <Button size="sm" variant="ghost" icon="copy">Copy</Button>
-            </div>
+            <div style={{ ...SECTION_LABEL, marginBottom: 6 }}>{t('map.selected')}</div>
+            {entries.length === 0 ? (
+              <div style={{ fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-fg3)' }}>{t('map.nothingSelected')}</div>
+            ) : (
+              <>
+                <div style={{ fontSize: 'var(--lbb-fs-16)', fontWeight: 700, color: 'var(--lbb-fg)' }}>{entries[0].location}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                  <Pill tone="info" soft>{t('map.entryCount', { n: entries.length })}</Pill>
+                  <span style={{ fontSize: 'var(--lbb-fs-11)', color: 'var(--lbb-fg3)' }}>
+                    {t('map.ownedCount', { n: entries.filter(e => e.owned).length })}
+                  </span>
+                  <div style={{ flex: 1 }} />
+                  <Button size="sm" variant="ghost" icon="copy"
+                    onClick={() => { void copyText(entries.map(e => lbLabel(e.lb_number)).join('\n')) }}>
+                    {t('map.copyList')}
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
 
-          <div style={{ padding: '10px 14px 4px', ...SECTION_LABEL }}>
-            {t('map.entriesHere')}
-          </div>
+          {entries.length > 0 && (
+            <div style={{ padding: '10px 14px 4px', ...SECTION_LABEL }}>{t('map.entriesHere')}</div>
+          )}
           <div style={{ flex: 1, overflowY: 'auto', padding: '0 6px 8px' }}>
-            {SELECTED_LBS.map((r, i) => (
-              <button key={i} style={{
+            {entries.map(r => (
+              <button key={r.lb_number} onClick={() => { void navigate(`/library?lb=${r.lb_number}`) }} style={{
                 width: '100%', display: 'flex', alignItems: 'center', gap: 8,
                 padding: '7px 10px', marginBottom: 1, borderRadius: 6,
                 background: 'transparent', color: 'var(--lbb-fg2)',
@@ -316,15 +326,15 @@ export function ScreenMap(): React.JSX.Element {
               }}>
                 <span style={{
                   width: 6, height: 6, borderRadius: '50%',
-                  background: r.status === 'missing' ? 'var(--lbb-bad-bar)' : 'var(--lbb-ok-bar)',
+                  background: r.lb_status === 'missing' ? 'var(--lbb-bad-bar)' : 'var(--lbb-ok-bar)',
                 }} />
                 <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontFamily: 'var(--lbb-mono)', fontWeight: 600, fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-accent-mid)' }}>{r.lb}</span>
-                    <span style={{ fontFamily: 'var(--lbb-mono)', fontSize: 'var(--lbb-fs-10-5)', color: 'var(--lbb-fg3)' }}>{r.d}</span>
+                    <span style={{ fontFamily: 'var(--lbb-mono)', fontWeight: 600, fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-accent-mid)' }}>{lbLabel(r.lb_number)}</span>
+                    <span style={{ fontFamily: 'var(--lbb-mono)', fontSize: 'var(--lbb-fs-10-5)', color: 'var(--lbb-fg3)' }}>{r.date_str}</span>
                     {r.owned && <Icon name="check" size={10} style={{ color: 'var(--lbb-ok-bar)' }} />}
                   </span>
-                  <span style={{ fontSize: 'var(--lbb-fs-10-5)', color: 'var(--lbb-fg3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.v}</span>
+                  <span style={{ fontSize: 'var(--lbb-fs-10-5)', color: 'var(--lbb-fg3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.location}</span>
                 </span>
               </button>
             ))}

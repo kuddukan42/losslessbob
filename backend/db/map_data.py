@@ -1,6 +1,33 @@
 """Map feature payload: geocoded shows with filters (from backend.db, TODO-369 S2)."""
 
+from collections import Counter
+
 from backend.db import get_connection
+
+# entries.date_str is M/D/YY (a few M/D/YYYY): the text after the second slash, with
+# 00-30 read as 20xx and other two-digit years as 19xx. NULL without a year ("xx").
+_YEAR_TAIL = ("SUBSTR(SUBSTR(e.date_str, INSTR(e.date_str, '/') + 1),"
+              " INSTR(SUBSTR(e.date_str, INSTR(e.date_str, '/') + 1), '/') + 1)")
+_YEAR_SQL = (f"(CASE WHEN e.date_str NOT LIKE '%/%/%' OR {_YEAR_TAIL} NOT GLOB '[0-9]*' THEN NULL"
+             f" WHEN CAST({_YEAR_TAIL} AS INTEGER) <= 30 THEN CAST({_YEAR_TAIL} AS INTEGER) + 2000"
+             f" WHEN CAST({_YEAR_TAIL} AS INTEGER) < 100 THEN CAST({_YEAR_TAIL} AS INTEGER) + 1900"
+             f" ELSE CAST({_YEAR_TAIL} AS INTEGER) END)")
+
+
+def get_map_counts(db_path=None) -> dict:
+    """Count the entries on the map, by LB status.
+
+    Args:
+        db_path: Optional path to the SQLite database file. Defaults to DB_PATH.
+
+    Returns:
+        Dict with ``plotted``, ``unplotted`` (both totals) and ``by_status``
+        (plotted entries per ``lb_status``).
+    """
+    data = get_map_data({}, db_path)
+    by_status = Counter(m["lb_status"] or "unknown" for m in data["markers"])
+    return {"plotted": len(data["markers"]), "unplotted": data["unplottable_count"],
+            "by_status": dict(by_status)}
 
 
 def get_map_data(filters: dict, db_path=None) -> dict:
@@ -8,7 +35,7 @@ def get_map_data(filters: dict, db_path=None) -> dict:
 
     Args:
         filters: Dict with optional keys: status (str), owned (bool),
-                 year_min (int), year_max (int), q (str).
+                 year_min (int), year_max (int), q (str), at ((lat, lon) of one pin).
         db_path: Optional path to the SQLite database file. Defaults to DB_PATH.
 
     Returns:
@@ -33,25 +60,22 @@ def get_map_data(filters: dict, db_path=None) -> dict:
     elif owned is False:
         clauses.append("mc.lb_number IS NULL")
 
-    year_min = filters.get("year_min")
-    if year_min is not None:
-        clauses.append("CAST(SUBSTR(e.date_str, INSTR(e.date_str, '/') + INSTR(SUBSTR(e.date_str,"
-                       " INSTR(e.date_str, '/') + 1), '/') + INSTR(e.date_str, '/'), 10) AS INTEGER)"
-                       " >= ?")
-        params.append(int(year_min))
-
-    year_max = filters.get("year_max")
-    if year_max is not None:
-        clauses.append("CAST(SUBSTR(e.date_str, INSTR(e.date_str, '/') + INSTR(SUBSTR(e.date_str,"
-                       " INSTR(e.date_str, '/') + 1), '/') + INSTR(e.date_str, '/'), 10) AS INTEGER)"
-                       " <= ?")
-        params.append(int(year_max))
+    for key, op in (("year_min", ">="), ("year_max", "<=")):
+        year = filters.get(key)
+        if year is not None:
+            clauses.append(f"{_YEAR_SQL} {op} ?")
+            params.append(int(year))
 
     q = filters.get("q")
     if q:
         like = f"%{q}%"
         clauses.append("(e.lb_number LIKE ? OR e.location LIKE ?)")
         params.extend([like, like])
+
+    at = filters.get("at")
+    if at is not None:
+        clauses.append("ABS(geo.lat - ?) < 1e-6 AND ABS(geo.lon - ?) < 1e-6")
+        params.extend(at)
 
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
 

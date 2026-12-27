@@ -39,10 +39,11 @@ def api_map_data():
 
     Query params:
         status (str): lb_master status filter (public/private/missing).
-        owned (str): "true" to restrict to my_collection entries.
+        owned (str): "true" for my_collection entries only, "false" for the others only.
         year_min (int): inclusive lower year bound.
         year_max (int): inclusive upper year bound.
         q (str): free-text search against location/date fields.
+        lat, lon (float): only the entries pinned at this exact point.
 
     Returns:
         JSON list of map marker dicts from db.get_map_data().
@@ -50,16 +51,25 @@ def api_map_data():
     _owned_param = request.args.get("owned")
     filters = {
         "status":   request.args.get("status") or None,
-        "owned":    True if _owned_param in ("true", "1") else None,
+        "owned":    {"true": True, "1": True, "false": False}.get(_owned_param),
         "year_min": int(request.args.get("year_min")) if request.args.get("year_min") else None,
         "year_max": int(request.args.get("year_max")) if request.args.get("year_max") else None,
         "q":        request.args.get("q") or None,
     }
+    lat, lon = request.args.get("lat", type=float), request.args.get("lon", type=float)
+    if lat is not None and lon is not None:
+        filters["at"] = (lat, lon)
     try:
         result = database.get_map_data(filters)
     except AttributeError:
         return jsonify({"error": "get_map_data not yet available in db module"}), 503
     return jsonify(result)
+
+
+@bp.route("/api/map/counts")
+def api_map_counts():
+    """Return how many entries are on the map, off it, and per LB status."""
+    return jsonify(database.get_map_counts())
 
 
 @bp.route("/api/geocode/run", methods=["POST"])

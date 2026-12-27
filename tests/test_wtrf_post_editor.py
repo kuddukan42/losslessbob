@@ -134,6 +134,29 @@ class TestEdit:
         got = ed.edit_post(s, TOPIC_URL, "New", "", dry_run=False)
         assert not got["ok"] and "Unexpected redirect" in got["error"]
 
+    def test_board_redirect_is_checked_against_the_post(self):
+        """BUG-405: the board answers a saved edit with its topic list."""
+        board = _Resp(status=302, headers={"Location": f"{FORUM_BASE}/index.php?board=10.0"})
+
+        def run(applied: bool):
+            s = _session(post_resp=board)
+            real_post = s.post
+
+            def post(url, **kw):
+                if applied:
+                    html = _html("edit_form.html").replace("Old body text", "New body text")
+                    s.pages[EDIT_URL] = _Resp(html, EDIT_URL)
+                return real_post(url, **kw)
+            s.post = post
+            got = ed.edit_post(s, TOPIC_URL, "", "[b]PLEASE DO NOT SHARE[/b]\nNew body text",
+                               dry_run=False)
+            assert len(s.posts) == 1
+            return got
+
+        assert run(applied=True)["saved"] is True
+        got = run(applied=False)
+        assert not got["ok"] and "does not match" in got["error"] and "body" in got["error"]
+
 
 # ── Flask routes ─────────────────────────────────────────────────────────────
 

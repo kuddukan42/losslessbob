@@ -329,7 +329,8 @@ def test_setlistfm_city_coord_respects_state(tmp_path):
     assert vg._setlistfm_city_coord(c, "portland", None, "Vermont") is None
     # No/unrecognised region: old first-match behaviour.
     assert vg._setlistfm_city_coord(c, "portland") == (45.52, -122.68)
-    assert vg._setlistfm_city_coord(c, "portland", None, "Holland") == (45.52, -122.68)
+    # BUG-404: a region that names another country never matches.
+    assert vg._setlistfm_city_coord(c, "portland", None, "Holland") is None
 
 
 def test_reset_region_conflicts(tmp_path, monkeypatch):
@@ -615,3 +616,94 @@ def test_migrate_missing_columns_is_a_noop(tmp_path, monkeypatch):
     conn2 = sqlite3.connect(str(tmp_path / "empty.db"))
     conn2.row_factory = sqlite3.Row
     assert vg.migrate_city_norm_with_country(conn2) == 0
+
+
+# ── BUG-404: same-named cities in other countries ────────────────────────────
+
+def _setlistfm(conn):
+    conn.execute("CREATE TABLE IF NOT EXISTS setlistfm_shows (venue_name TEXT, city TEXT,"
+                 " city_state TEXT, country TEXT, city_lat REAL, city_lon REAL)")
+    conn.executemany(
+        "INSERT INTO setlistfm_shows (venue_name, city, city_state, country, city_lat, city_lon)"
+        " VALUES (?,?,?,?,?,?)", [
+            ("BJCC", "Birmingham", "AL", "United States", 33.52, -86.80),
+            ("NEC", "Birmingham", "ENG", "United Kingdom", 52.47, -1.92),
+            ("NCE", "Newcastle", "NSW", "Australia", -32.93, 151.78),
+            ("City Hall", "Newcastle upon Tyne", "ENG", "United Kingdom", 54.97, -1.61),
+            ("Rec Center", "San Luis Obispo", "CA", "United States", 35.0, 120.0),
+            ("Millett Hall", "Oxford", "OH", "United States", 39.51, -84.75),
+            ("Tad Smith Coliseum", "Oxford", "MS", "United States", 34.37, -89.52),
+        ])
+
+
+@pytest.mark.parametrize("city,region,country,place", [
+    ("Birmingham", "", "England", ("united kingdom", "")),
+    ("Birmingham", "Alabama", "", ("united states", "AL")),
+    ("Athens, Greece", "", "", ("greece", "")),
+    ("Athens", "Georgia", "", ("united states", "GA")),
+    ("Hamburg, NY", "", "", ("united states", "NY")),
+    ("Hamilton", "Ontario", "Canada", ("canada", "ON")),
+    ("Newcastle", "New South Wales", "Australia", ("australia", "")),
+    ("Magdeburg", "", "", ("", "")),
+])
+def test_place(city, region, country, place):
+    assert vg._place(city, region, country) == place
+
+
+def test_city_coord_stays_in_its_country():
+    c = sqlite3.connect(":memory:")
+    _setlistfm(c)
+    assert vg._setlistfm_city_coord(c, "birmingham|england", "England") == (52.47, -1.92)
+    assert vg._setlistfm_city_coord(c, "birmingham", None, "Alabama") == (33.52, -86.80)
+    assert vg._setlistfm_city_coord(c, "newcastle|england", "England") == (54.97, -1.61)
+    assert vg._setlistfm_city_coord(c, "birmingham|france", "France") is None
+    # Wrong upstream coordinate, corrected here also when the row has no state.
+    assert vg._setlistfm_city_coord(c, "san luis obispo|united states",
+                                    "United States") == (35.2828, -120.6596)
+
+
+def test_anchor_cache_keeps_bare_city_keys_of_two_countries_apart():
+    c = sqlite3.connect(":memory:")
+    _setlistfm(c)
+    cache: dict = {}
+    uk, _ = vg._city_anchor(c, _row(city="Birmingham, England", city_norm="birmingham"), cache)
+    us, _ = vg._city_anchor(c, _row(city="Birmingham, AL", city_norm="birmingham"), cache)
+    assert (uk, us) == ((52.47, -1.92), (33.52, -86.80))
+
+
+def test_misplaced_rows_and_the_map_locations_that_inherited_them():
+    from tools.fix_misplaced_venues import inherited
+    c = sqlite3.connect(":memory:")
+    c.row_factory = sqlite3.Row
+    _setlistfm(c)
+    c.execute("CREATE TABLE venue_geocoded (venue_norm, city_norm, venue, city, region, country,"
+              " lat REAL, lon REAL, source, confidence, manual_override)")
+    al, uk = (33.52, -86.80), (52.47, -1.92)
+    c.executemany("INSERT INTO venue_geocoded VALUES (?,?,?,?,?,?,?,?,?,?,?)", [
+        ("nec", "birmingham|england", "NEC", "Birmingham", "", "England", *al,
+         "setlistfm_city", "city", 0),
+        ("nec", "birmingham|united kingdom", "NEC", "Birmingham", "", "United Kingdom",
+         52.45, -1.72, "wikidata", "high", 0),
+        ("odeon", "birmingham|england", "Odeon", "Birmingham", "", "England", *al,
+         "setlistfm_city", "city", 1),
+        ("bjcc", "birmingham", "BJCC", "Birmingham", "Alabama", "", *al,
+         "setlistfm_city", "city", 0),
+        ("tad smith coliseum", "oxford|united states", "Tad Smith Coliseum", "Oxford", "",
+         "United States", 51.75, -1.26, "setlistfm_city", "city", 0),
+        ("some hall", "oxford|united states", "Some Hall", "Oxford", "", "United States",
+         51.75, -1.26, "setlistfm_city", "city", 0),
+    ])
+    fixes = {f["row"]["venue_norm"]: f for f in vg.misplaced_rows(c)}
+    assert set(fixes) == {"nec", "tad smith coliseum", "some hall"}  # manual row untouched
+    assert (fixes["nec"]["lat"], fixes["nec"]["confidence"]) == (52.45, "high")
+    assert (fixes["tad smith coliseum"]["lat"], fixes["tad smith coliseum"]["lon"]) \
+        == (34.37, -89.52)  # its own shows say which Oxford
+    assert fixes["some hall"]["lat"] is None  # Ohio or Mississippi: not guessed
+
+    c.execute("CREATE TABLE location_geocoded (location_text, lat REAL, lon REAL, note,"
+              " manual_override)")
+    note = "venue_geocoded: nec | birmingham (setlistfm_city)"
+    c.executemany("INSERT INTO location_geocoded VALUES (?,?,?,?,?)", [
+        ("Birmingham NEC", *al, note, 0), ("fixed by hand", *al, note, 1),
+        ("already moved", *uk, note, 0)])
+    assert [n for n, _ in inherited(c, list(fixes.values()))] == ["Birmingham NEC"]

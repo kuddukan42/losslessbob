@@ -11,7 +11,8 @@ SMF 2.x edit flow, reusing :mod:`backend.forum_poster`'s login:
    *name* is random (SMF 1.x called it ``sesc``; 2.x uses ``<var>=<sc>``).
 3. POST all hidden fields back with the new subject/message to the form's own
    ``action`` (``action=post2;…;msg=<m>``). SMF answers a successful save with a
-   redirect to the topic; anything else is an error page.
+   redirect to the topic, or on some boards to the board (the post is then read back
+   and compared); anything else is an error page.
 
 Steps 1–2 are read-only and back the GUI preview; step 3 only runs from
 :func:`edit_post` with ``dry_run=False``.
@@ -216,6 +217,17 @@ def edit_post(
         location = _resolve_url(resp.headers.get("Location", ""))
         if f"topic={cur['topic_id']}" in location:
             return {**result, "saved": True}
+        if "board=" in location:
+            # This board answers a save with its topic list, so read the post back.
+            now = fetch_post_for_edit(session, topic_url)
+            if not now["ok"]:
+                return {"ok": False, "error": "The edit was sent, but reading the post back to"
+                        f" check it failed: {now['error']}"}
+            wrong = [k for k in changed if _norm(now[k]) != _norm(result["proposed"][k])]
+            if not wrong:
+                return {**result, "saved": True}
+            return {"ok": False, "error": "The edit was sent, but the post does not match it"
+                    f" ({', '.join(wrong)}). Check the topic before trying again."}
         return {"ok": False, "error": f"Unexpected redirect after edit (Location: {location})"}
     smf_error = _extract_smf_error(BeautifulSoup(resp.text, "lxml"))
     return {"ok": False,

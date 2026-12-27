@@ -858,8 +858,6 @@
   },
   "map": {
     "title": "Mappa del concerto",
-    "geocoded": "{{count}} geocodificato",
-    "awaitingGeocode": "{{count}} in attesa di geocodifica",
     "desc": "Filtrare le sedi per anno, proprietà o stato. La mappa live si apre nel browser all'indirizzo 127.0.0.1:5174/map.",
     "copyShareUrl": "Copiare l'URL di condivisione",
     "openLiveMap": "Aprire la mappa live",
@@ -874,11 +872,9 @@
     "display": "Visualizzazione",
     "applyFilters": "Applicare i filtri",
     "resetDefaults": "Ripristino delle impostazioni predefinite",
-    "selected": "Selezionato - {{era}}",
-    "shows": "{{count}} mostra",
-    "openInSearch": "Aprire l'elenco in Ricerca",
+    "selected": "Luogo selezionato",
     "entriesHere": "Voci in questa località",
-    "mapInfoHint": "Fare doppio clic su una voce per aprirla su losslessbob.com. Usare Apri in ricerca per portare questo elenco nella vista di ricerca principale.",
+    "mapInfoHint": "Fare clic su una voce per aprirla nella libreria.",
     "displayOpts": {
       "clusterMarkers": "Marcatori di cluster",
       "colorByDecade": "Colore per decennio",
@@ -893,6 +889,18 @@
       "to": "A",
       "gapDays": "Interruzione di riga dopo un intervallo (giorni)",
       "hint": "Un punto per ogni data di spettacolo, raggruppati in ordine cronologico e colorati in base al decennio. Clicca su un punto per i dettagli."
+    },
+    "onMap": "{{n}} sulla mappa",
+    "offMap": "{{n}} non sulla mappa",
+    "nothingSelected": "Fare clic su un segnaposto della mappa per vederne le voci.",
+    "entryCount": "{{n}} voci",
+    "ownedCount": "{{n}} possedute",
+    "copyList": "Copia elenco",
+    "status": {
+      "all": "Tutte le voci",
+      "public": "Pubblico",
+      "private": "Privato",
+      "missing": "Mancante nell'archivio"
     }
   },
   "setup": {

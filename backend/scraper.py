@@ -222,6 +222,49 @@ def _extract_setlist_from_lbbcd(lb_number: int, db_path: str) -> str:
     return "\n".join(lines)
 
 
+def _is_setlist_para(text: str) -> bool:
+    """True for a paragraph with at least three track-number markers."""
+    from backend.db import _SL_DOT, _SL_NUM
+    if len(_SL_DOT.findall(text)) >= 3:
+        return True
+    nums = _SL_NUM.findall(text)
+    return len(nums) >= 3 and min(int(n) for n in nums) <= 2
+
+
+def page_texts(soup: BeautifulSoup, keep_links: bool = True) -> list[str]:
+    """Return a detail page's paragraphs: every ``<p>``, then the loose body text.
+
+    Args:
+        soup: Parsed detail page; with *keep_links* its LB links are replaced by text.
+        keep_links: Keep linked LB numbers in their sentence. False gives what the
+            scraper stored before BUG-401, for tools/relink_descriptions.py.
+
+    Returns:
+        The non-empty paragraphs in page order.
+    """
+    texts = [p.get_text(strip=True) for p in soup.find_all("p")]
+    body = soup.find("body")
+    if body:
+        if keep_links:
+            # "same recording as <a>LB-1706</a> but ..." is one sentence: turn the links
+            # into plain text, or the number would be lost with the tag.
+            for a in body.find_all("a", href=_LB_PAGE_HREF, recursive=False):
+                if re.match(r"\s*LB-?\s*\d", a.get_text(), re.IGNORECASE):
+                    a.replace_with(a.get_text())
+            body.smooth()
+        texts += [str(n).strip() for n in body.children if isinstance(n, NavigableString)]
+    return [t for t in texts if t]
+
+
+def split_setlist(texts: list[str]) -> tuple[list[str], list[str]]:
+    """Split paragraphs into ``(description, setlist)`` ones."""
+    desc_parts: list[str] = []
+    setlist_parts: list[str] = []
+    for text in texts:
+        (setlist_parts if _is_setlist_para(text) else desc_parts).append(text)
+    return desc_parts, setlist_parts
+
+
 def scrape_entry(
     lb_number: int,
     force: bool = False,
@@ -363,46 +406,8 @@ def scrape_entry(
             entry_data["timing"] = row_dict.get("timing", "")
         break
 
-    # Collect text content — classify each paragraph as description or setlist.
-    # A paragraph is treated as a setlist if it contains >= 3 track-number markers.
-    from backend.db import _SL_DOT, _SL_NUM
     from backend.db import extract_setlist_from_description as _extract_sl
-    desc_parts = []
-    setlist_parts = []
-
-    def _is_setlist_para(text: str) -> bool:
-        if len(_SL_DOT.findall(text)) >= 3:
-            return True
-        nums = _SL_NUM.findall(text)
-        return len(nums) >= 3 and min(int(n) for n in nums) <= 2
-
-    for p in soup.find_all("p"):
-        text = p.get_text(strip=True)
-        if not text:
-            continue
-        if _is_setlist_para(text):
-            setlist_parts.append(text)
-        else:
-            desc_parts.append(text)
-
-    body = soup.find("body")
-    if body:
-        # "same recording as <a>LB-1706</a> but ..." is one sentence: turn the links
-        # into plain text, or the number would be lost with the tag.
-        for a in body.find_all("a", href=_LB_PAGE_HREF, recursive=False):
-            if re.match(r"\s*LB-?\s*\d", a.get_text(), re.IGNORECASE):
-                a.replace_with(a.get_text())
-        body.smooth()
-        for node in body.children:
-            if not isinstance(node, NavigableString):
-                continue
-            text = str(node).strip()
-            if not text:
-                continue
-            if _is_setlist_para(text):
-                setlist_parts.append(text)
-            else:
-                desc_parts.append(text)
+    desc_parts, setlist_parts = split_setlist(page_texts(soup))
 
     entry_data["description"] = "\n\n".join(desc_parts)
     # If the HTML parser found no setlist paragraphs, fall back to extracting

@@ -2163,6 +2163,7 @@ from backend.db.dylan_performances import (  # re-export (TODO-369 S2)
     import_dylan_performances,
 )
 from backend.db.map_data import (  # re-export (TODO-369 S2)
+    get_map_counts,
     get_map_data,
 )
 from backend.db.schema import (  # re-export (TODO-369 S2)

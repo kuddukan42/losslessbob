@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-379: Re-parse the cached LB pages so older descriptions get their linked LB numbers back
+Priority: Medium
+Status: Done
+Added: 2026-12-14
+Closed: 2026-12-27
+Description: BUG-401 fixed the scraper, but about half of the stored descriptions (733 of 1,500 sampled) still lack numbers such as 'same recording as LB-1706'. The pages in data/site/detail hold the links. Update the description only: a full re-scrape would also replace taper_name with today's parser output (about 5,000 rows differ).
+tools/relink_descriptions.py --apply: 8,474 descriptions got their linked LB numbers back, no other column changed. 79 were left alone because their stored text is not what either old parser produced.
+
 TODO-381: Re-source LB-15943 Disc Two Track 12, the last damaged LB track on MEDIA8
 Priority: High
 Status: Done

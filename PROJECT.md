@@ -305,6 +305,8 @@ losslessbob/
 │   ├── make_fixture_db.py    # CLI: builds a deterministic synthetic install (~101 entries) for CI/onboarding tests, no real data required (TODO-261); --golden instead cuts the show-dossier golden fixture (tests/golden/dossier/fixture.jsonl.gz) from live data for the spec dates, private-entry metadata scrubbed (TODO-342 C31)
 │   ├── dossier_audit.py      # CLI: adversarial audit of an exported dossier set — link sweep, setlist diff vs bobserve/bobdylan.com, structural lints, 390px overflow; exit 1 on structural findings (C32g)
 │   ├── import_boblinks_index.py # CLI: crawl boblinks.com tour guides → boblinks_pages (dry run default, --apply writes) (C32f)
+│   ├── fix_misplaced_venues.py # Offline: move venue/map pins out of same-named cities elsewhere (BUG-404)
+│   ├── relink_descriptions.py  # Put linked LB numbers back into old descriptions from cached pages (TODO-379)
 │   ├── venue_wiki_lookup.py  # CLI: Wikidata → venue_wiki_links (dry run default, --apply writes; --set-override/--no-link) (TODO-346)
 │   ├── dossier_golden.py     # CLI + helpers for the dossier golden set: load_fixture(), snapshot() (anchor value/confidence/source + rows + claims + map marker + gate outcome, timestamps stripped), --check (fixture vs live per spec, must be 15/15 before committing a re-cut), --show NAME (snapshot for tj's C32 verification) (TODO-342)
 │   ├── dossier_sweep.py      # CLI: nightly corpus sweep — builds every date's dossier through the gate, writes data/logs/dossier_sweep_<date>.md/.json, --notify (notify-send) when refused/withheld/gate/build errors rise night over night; cron via data/dossier_sweep_cron.sh 03:15 (C33)
@@ -2511,7 +2513,8 @@ share server on 127.0.0.1:5180, which is what the tunnel points at. The rest are
 |--------|-------|-------------|
 | GET | `/map` | Serve `backend/resources/map.html` — Leaflet map page (OpenStreetMap tiles, OSM attribution); embedded by gui_next's ScreenMap iframe. |
 | GET | `/leaflet/<filename>` | Serve bundled Leaflet JS/CSS from `backend/resources/leaflet/`. |
-| GET | `/api/map/data` | Marker data with optional query filters (`year`, `owned`, `lb_status`). Returns `[{lb_number, lat, lon, date_str, location, display_name, owned, city_level}]`. |
+| GET | `/api/map/data` | Marker data: `{markers: [{lb_number, lat, lon, date_str, location, display_name, lb_status, owned, city_level}], unplottable_count}`. Filters: `status`, `owned` (true/false), `year_min`, `year_max`, `q`, `lat`+`lon` (one pin). |
+| GET | `/api/map/counts` | `{plotted, unplotted, by_status}` for the Map screen. |
 
 ### Geocoding
 | Method | Route | Description |

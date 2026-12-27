@@ -858,8 +858,6 @@
   },
   "map": {
     "title": "Konzertkarte",
-    "geocoded": "{{count}} geokodiert",
-    "awaitingGeocode": "{{count}} wartet auf Geokodierung",
     "desc": "Filtern Sie die Veranstaltungsorte nach Jahr, Eigentümer oder Status. Die Live-Karte wird in Ihrem Browser unter 127.0.0.1:5174/map geöffnet.",
     "copyShareUrl": "Kopieren Sie die Freigabe-URL",
     "openLiveMap": "Live-Karte öffnen",
@@ -874,11 +872,9 @@
     "display": "Anzeige",
     "applyFilters": "Filter anwenden",
     "resetDefaults": "Auf Standardwerte zurücksetzen",
-    "selected": "Ausgewählt - {{era}}",
-    "shows": "{{count}} zeigt",
-    "openInSearch": "Liste in der Suche öffnen",
+    "selected": "Ausgewählter Ort",
     "entriesHere": "Einträge an diesem Standort",
-    "mapInfoHint": "Doppelklicken Sie auf einen beliebigen Eintrag, um ihn auf losslessbob.com zu öffnen. Verwenden Sie In Suche öffnen, um diese Liste in die Hauptsuchansicht zu bringen.",
+    "mapInfoHint": "Klicken Sie auf einen Eintrag, um ihn in der Bibliothek zu öffnen.",
     "displayOpts": {
       "clusterMarkers": "Cluster-Marker",
       "colorByDecade": "Farbe nach Jahrzehnt",
@@ -893,6 +889,18 @@
       "to": "Zu",
       "gapDays": "Zeilenumbruch nach einer Pause von (Tagen)",
       "hint": "Ein Punkt pro Sendetermin, in chronologischer Reihenfolge angeordnet und nach Jahrzehnten farblich gekennzeichnet. Klicken Sie auf einen Punkt, um Details anzuzeigen."
+    },
+    "onMap": "{{n}} auf der Karte",
+    "offMap": "{{n}} nicht auf der Karte",
+    "nothingSelected": "Klicken Sie auf eine Markierung, um die Einträge dort zu sehen.",
+    "entryCount": "{{n}} Einträge",
+    "ownedCount": "{{n}} im Besitz",
+    "copyList": "Liste kopieren",
+    "status": {
+      "all": "Alle Einträge",
+      "public": "Öffentlich",
+      "private": "Privat",
+      "missing": "Fehlt im Archiv"
     }
   },
   "setup": {

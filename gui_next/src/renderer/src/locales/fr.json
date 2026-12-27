@@ -858,8 +858,6 @@
   },
   "map": {
     "title": "Carte des concerts",
-    "geocoded": "{{count}} géocodé",
-    "awaitingGeocode": "{{count}} en attente de géocodage",
     "desc": "Filtrez les sites par année, par propriétaire ou par statut. La carte en direct s'ouvre dans votre navigateur à l'adresse suivante : 127.0.0.1:5174/map.",
     "copyShareUrl": "Copier l'URL de partage",
     "openLiveMap": "Ouvrir la carte en direct",
@@ -874,11 +872,9 @@
     "display": "Affichage",
     "applyFilters": "Appliquer les filtres",
     "resetDefaults": "Réinitialisation aux valeurs par défaut",
-    "selected": "Sélectionné - {{era}}",
-    "shows": "{{count}} montre",
-    "openInSearch": "Ouvrir la liste dans la recherche",
+    "selected": "Lieu sélectionné",
     "entriesHere": "Entrées sur ce site",
-    "mapInfoHint": "Double-cliquez sur une entrée pour l'ouvrir sur losslessbob.com. Utilisez l'option Ouvrir dans la recherche pour faire apparaître cette liste dans l'affichage principal de la recherche.",
+    "mapInfoHint": "Cliquez sur une entrée pour l'ouvrir dans la bibliothèque.",
     "displayOpts": {
       "clusterMarkers": "Marqueurs de grappes",
       "colorByDecade": "Couleur par décennie",
@@ -893,6 +889,18 @@
       "to": "À",
       "gapDays": "Saut de ligne après un intervalle de (jours)",
       "hint": "Un point par date de concert, regroupés par ordre chronologique et colorés par décennie. Cliquez sur un point pour plus de détails."
+    },
+    "onMap": "{{n}} sur la carte",
+    "offMap": "{{n}} hors de la carte",
+    "nothingSelected": "Cliquez sur un repère de la carte pour voir ses entrées.",
+    "entryCount": "{{n}} entrées",
+    "ownedCount": "{{n}} possédées",
+    "copyList": "Copier la liste",
+    "status": {
+      "all": "Toutes les entrées",
+      "public": "Public",
+      "private": "Privé",
+      "missing": "Absent de l'archive"
     }
   },
   "setup": {

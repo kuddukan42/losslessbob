@@ -1,3 +1,12 @@
+[2026-12-27] — Map shows real data, WTRF edits report correctly, venue pins and linked LB numbers repaired
+Fixed: gui_next ScreenMap.tsx, backend/resources/map.html: sample counts and the sample location panel replaced by real data; clicking a pin lists its entries, an entry opens in the Library (BUG-399)
+Fixed: backend/db/map_data.py: the map's year filter never matched anything (two-digit years); "Not owned" works too. Added: /api/map/counts, lat/lon filter on /api/map/data
+Fixed: backend/wtrf_post_editor.py: a saved edit that redirects to the board is read back and reported as saved (BUG-405)
+Fixed: backend/venue_gazetteer.py: a city is only matched in its own country and state; nine wrong or missing setlist.fm coordinates corrected (BUG-404)
+Added: tools/fix_misplaced_venues.py, tools/relink_descriptions.py: dry run by default, --apply backs up first; tests for all of the above
+Changed: live DB: 74 venue pins and 88 map locations moved to the right city (backup data/backups/losslessbob_preVenueFix_20261227_144429.db); 8,474 descriptions got their linked LB numbers back, nothing else in those rows changed (TODO-379, backup losslessbob_preRelink_20261227_144510.db). Lists in data/logs/fix_misplaced_venues_*.csv and relink_descriptions_*.csv
+Found: the Map's Display checkboxes are not connected to anything (new bug)
+
 [2026-12-27] — MEDIA8 collection checked against LB from the lbmove's stored MD5s, and repaired
 Added: tools/audit_media8.py: read-only audit against each LB's own lbdir and LB's MD5s, without reading the audio; lists in data/exports/media8_audit
 Added: tools/fill_info_files.py: places missing lbdir-listed info files from MD5-exact sources (site copies, seeds, TUIT, rebuilt checksum files); dry run by default

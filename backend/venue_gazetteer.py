@@ -31,9 +31,11 @@ import math
 import re
 import sqlite3
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 
 from backend.db import get_connection, init_db
 from backend.geocoder import (
@@ -155,6 +157,86 @@ def _region_code(region: str | None) -> str | None:
     if key.upper() in _KNOWN_CODES:
         return key.upper()
     return _REGION_CODES.get(key)
+
+
+# BUG-404: the sources name countries differently (olof_events "England", setlist.fm
+# "United Kingdom"); one form per country, so a city is only matched in its own.
+_COUNTRY_ALIASES: dict[str, str] = {
+    "england": "united kingdom", "scotland": "united kingdom", "wales": "united kingdom",
+    "northern ireland": "united kingdom", "uk": "united kingdom",
+    "great britain": "united kingdom", "usa": "united states", "us": "united states",
+    "west germany": "germany", "east germany": "germany", "holland": "netherlands",
+    "the netherlands": "netherlands", "czech republic": "czechia",
+    "slovak republic": "slovakia", "macedonia": "north macedonia",
+    "republic of singapore": "singapore", "hong kong": "hong kong sar china",
+    "irelandw": "ireland", "south australia": "australia", "new south wales": "australia",
+    "west australia australia": "australia",
+}
+_COUNTRIES = frozenset({
+    "andorra", "argentina", "australia", "austria", "belgium", "brazil", "bulgaria", "canada",
+    "chile", "china", "costa rica", "croatia", "czechia", "denmark", "estonia", "finland",
+    "france", "germany", "greece", "hong kong sar china", "hungary", "iceland", "ireland",
+    "israel", "italy", "japan", "lithuania", "luxembourg", "malaysia", "mexico",
+    "netherlands", "new zealand", "north macedonia", "norway", "poland", "portugal",
+    "romania", "russia", "serbia", "singapore", "slovakia", "slovenia", "south korea",
+    "spain", "sweden", "switzerland", "taiwan", "turkey", "united kingdom", "united states",
+    "uruguay", "vietnam",
+})
+_CANADA_CODES = frozenset({"AB", "BC", "MB", "NB", "NL", "NS", "ON", "PE", "QC", "SK"})
+_CITY_ALIASES = {("newcastle", "united kingdom"): "newcastle upon tyne"}
+# Cities setlist.fm has wrong or not at all: (city, country, state code) -> coordinate.
+_CITY_COORDS: dict[tuple[str, str, str], tuple[float, float]] = {
+    ("san luis obispo", "united states", "CA"): (35.2828, -120.6596),  # sign lost upstream
+    ("hamburg", "united states", "NY"): (42.7159, -78.8295),  # upstream: another Hamburg, NY
+    ("medford", "united states", "OR"): (42.3265, -122.8756),
+    ("cordoba", "spain", ""): (37.8882, -4.7794),
+    ("leeds", "united kingdom", ""): (53.7974, -1.5438),  # upstream: Leeds in Kent
+    ("thunder bay", "canada", "ON"): (48.3822, -89.2461),
+    ("barrie", "canada", "ON"): (44.3893, -79.6901),
+    ("johnstown", "united states", "PA"): (40.3267, -78.9220),
+    ("williamsport", "united states", "PA"): (41.2412, -77.0011),
+}
+
+
+def _country(text: str | None) -> str:
+    """Return the one name used here for a country, or ``''`` if *text* is not one."""
+    key = _normalize(text)
+    key = _COUNTRY_ALIASES.get(key, key)
+    return key if key in _COUNTRIES else ""
+
+
+def _place(city: str | None, region: str | None, country: str | None) -> tuple[str, str]:
+    """Work out which country and state a venue row's city is in.
+
+    The sources put this in different fields: ``country``; ``region`` ("Alabama", but
+    also "The Netherlands"); or the end of the city text ("Athens, Greece", "Hamburg, NY").
+
+    Args:
+        city: City text, possibly with a state or country after a comma.
+        region: Region text.
+        country: Country text.
+
+    Returns:
+        ``(country, state_code)``, each ``''`` when the row doesn't say.
+    """
+    tail = city.rsplit(",", 1)[1] if city and "," in city else ""
+    land, state = "", ""
+    for text in (country, region, tail):
+        code = _region_code(text)
+        # "Georgia" and friends are the state here; no show was in the country.
+        land = land or _country(text) or (
+            ("canada" if code in _CANADA_CODES else "united states") if code else "")
+        state = state or code or ""
+    return land, state if land in ("united states", "canada") else ""
+
+
+def _city_key(city: str | None, country: str) -> str:
+    """City name for matching between sources: no accents, "St." spelled out."""
+    base = _normalize((city or "").split(",", 1)[0])
+    base = "".join(ch for ch in unicodedata.normalize("NFKD", base)
+                   if not unicodedata.combining(ch))
+    base = re.sub(r"^st ", "saint ", base)
+    return _CITY_ALIASES.get((base, country), base)
 
 
 _NUMERIC_VENUE_RE = re.compile(r"^[\d\s]+$")
@@ -486,48 +568,59 @@ def _geocode_retry(query: str, viewbox: str | None = None, bounded: bool = False
     return {"lat": None, "lon": None, "source": "failed", "confidence": None}
 
 
-def _setlistfm_city_coord(
+def _setlistfm_city_coords(
     conn, city_norm: str, country: str | None = None, region: str | None = None,
-) -> tuple[float, float] | None:
-    """Return a stored setlist.fm city coordinate for *city_norm*, if any.
+    venue_norm: str | None = None,
+) -> list[tuple[float, float]]:
+    """Return setlist.fm's coordinates for a city, the most used one first.
 
-    setlist.fm ships ``venue.city.coords`` which :mod:`backend.setlistfm` stores
-    in ``setlistfm_shows.city_lat``/``city_lon`` (TODO-222). Those are NULL until
-    a force re-scrape backfills them, so this is best-effort — the ladder falls
-    back to a Nominatim city geocode when it returns ``None``.
-
-    BUG-370: when *region* is a US state / Canadian province, a candidate must
-    carry the same ``city_state`` -- otherwise Portland, ME took Portland, OR's
-    coordinate (first match wins) and every Maine venue was searched for in Oregon.
+    A candidate must be in the row's own country (BUG-404: Birmingham, England took
+    Birmingham, Alabama's coordinate) and state (BUG-370: Portland, ME took Portland,
+    OR's). There can be several: setlist.fm has a few wrong ones, and a US row without
+    a state matches the city in every state.
 
     Args:
         conn: SQLite connection.
         city_norm: The gazetteer city key to match (C6: city+country).
-        country: The row's country text, re-applied to each candidate city
-            string so the comparison uses the same key shape as *city_norm*.
-        region: The row's region text; constrains the match when it maps to a
-            North American state/province code.
+        country: The row's country text.
+        region: The row's region text, or its state code.
+        venue_norm: Only count shows at this venue.
     """
+    land, state = _place(None, region, country)
+    want = _city_key(city_norm.partition("|")[0], land)
+    if (want, land, state) in _CITY_COORDS:
+        return [_CITY_COORDS[want, land, state]]
     if not _table_exists(conn, "setlistfm_shows"):
-        return None
+        return []
     cols = {r[1] for r in conn.execute("PRAGMA table_info(setlistfm_shows)")}
-    if "city_lat" not in cols:
-        return None
-    want = _region_code(region)
-    has_state = "city_state" in cols
-    if want and not has_state:
-        return None
-    state_col = "city_state" if has_state else "''"
-    for row in conn.execute(
-        f"SELECT city, city_lat, city_lon, {state_col} FROM setlistfm_shows "
+    if "city_lat" not in cols or (state and "city_state" not in cols):
+        return []
+    sel = ", ".join(c if c in cols else "''" for c in ("city_state", "country", "venue_name"))
+    found: Counter = Counter()
+    for city, lat, lon, row_state, row_country, venue in conn.execute(
+        f"SELECT city, city_lat, city_lon, {sel} FROM setlistfm_shows "
         "WHERE city_lat IS NOT NULL AND city_lon IS NOT NULL"
     ):
-        if _norm_city(row[0], country) != city_norm:
+        row_land = _country(row_country)
+        code = _region_code(row_state) or ""
+        if (_city_key(city, row_land) != want or (land and row_land and row_land != land)
+                or (state and code != state)
+                or (venue_norm and _norm_venue(venue) != venue_norm)):
             continue
-        if want and _region_code(row[3]) != want:
-            continue
-        return float(row[1]), float(row[2])
-    return None
+        found[_CITY_COORDS.get((want, row_land, code), (float(lat), float(lon)))] += 1
+    return [coord for coord, _n in found.most_common()]
+
+
+def _setlistfm_city_coord(
+    conn, city_norm: str, country: str | None = None, region: str | None = None,
+) -> tuple[float, float] | None:
+    """Return the best setlist.fm coordinate for a city, or ``None``.
+
+    Best-effort (TODO-222): the ladder falls back to a Nominatim city geocode on
+    ``None``. See :func:`_setlistfm_city_coords` for the matching and the arguments.
+    """
+    coords = _setlistfm_city_coords(conn, city_norm, country, region)
+    return coords[0] if coords else None
 
 
 def _city_anchor(conn, row, cache: dict) -> tuple[tuple[float, float] | None, str]:
@@ -535,9 +628,9 @@ def _city_anchor(conn, row, cache: dict) -> tuple[tuple[float, float] | None, st
 
     Anchors the bounded venue search and the city fallback. Prefers a stored
     setlist.fm city coordinate; when absent, geocodes the city text once via
-    Nominatim. Cached by ``city_norm`` so each city costs at most one Nominatim
-    call across all its venues. The cache key includes the region (BUG-370):
-    Portland, ME and Portland, OR share ``city_norm`` but not an anchor.
+    Nominatim. Cached so each city costs at most one Nominatim call across all
+    its venues. The cache key includes the place (BUG-370, BUG-404): Portland, ME
+    and Portland, OR share ``city_norm`` but not an anchor.
 
     Returns:
         ``((lat, lon), anchor_source)`` where ``anchor_source`` is
@@ -545,11 +638,12 @@ def _city_anchor(conn, row, cache: dict) -> tuple[tuple[float, float] | None, st
         cannot be anchored (empty city, or the city geocode failed).
     """
     city_norm = row["city_norm"]
-    key = (city_norm, _region_code(row["region"]) or _normalize(row["region"]))
+    land, state = _place(row["city"], row["region"], row["country"])
+    key = (city_norm, land, state or _normalize(row["region"]))
     if key in cache:
         return cache[key]
 
-    coord = _setlistfm_city_coord(conn, city_norm, row["country"], row["region"])
+    coord = _setlistfm_city_coord(conn, city_norm, land, state)
     if coord is not None:
         cache[key] = (coord, "setlistfm_city")
         return cache[key]
@@ -676,6 +770,58 @@ def region_conflict_rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
     for rows in by_city.values():
         if len({_region_code(r["region"]) for r in rows}) > 1:
             out.extend(rows)
+    return out
+
+
+def misplaced_rows(conn: sqlite3.Connection, max_km: float = 150.0) -> list[dict]:
+    """Rows pinned far from every place their city could be (BUG-404).
+
+    Uses stored coordinates only, no network. A better pin is taken from another row
+    of the same venue in the right city, else it is the city's own coordinate.
+
+    Args:
+        conn: Connection with ``row_factory = sqlite3.Row``.
+        max_km: Distance from the city coordinate that still counts as right.
+
+    Returns:
+        One dict per misplaced row: ``row``, ``km`` (how far off the pin is) and the new
+        ``lat``, ``lon``, ``source`` and ``confidence``. ``lat`` is ``None`` when the row
+        names no state and the city exists in several.
+    """
+    rows = conn.execute("SELECT * FROM venue_geocoded WHERE lat IS NOT NULL"
+                        " AND source NOT IN ('seeded', 'failed')").fetchall()
+    places: dict = {}
+    good: dict[str, list[sqlite3.Row]] = {}
+    bad = []
+    for row in rows:
+        land, state = _place(row["city"], row["region"], row["country"])
+        key = (row["city_norm"], land, state)
+        if not land:
+            continue
+        if key not in places:
+            places[key] = _setlistfm_city_coords(conn, row["city_norm"], land, state)
+        if not places[key]:
+            continue
+        km = min(_haversine_km(row["lat"], row["lon"], *p) for p in places[key])
+        if km <= max_km:
+            good.setdefault(row["venue_norm"], []).append(row)
+        elif not row["manual_override"]:
+            bad.append((row, km, land, state, places[key]))
+    out = []
+    for row, km, land, state, coords in bad:
+        if any(_haversine_km(*coords[0], *p) > max_km for p in coords[1:]) and not state:
+            coords = _setlistfm_city_coords(conn, row["city_norm"], land, state,
+                                            row["venue_norm"])
+        fix = {"row": row, "km": km, "lat": None, "lon": None, "source": None,
+               "confidence": None}
+        if coords:
+            twin = next((g for g in good.get(row["venue_norm"], [])
+                         if g["confidence"] != "city"
+                         and _haversine_km(g["lat"], g["lon"], *coords[0]) <= 50), None)
+            fix.update({k: twin[k] for k in ("lat", "lon", "source", "confidence")} if twin
+                       else {"lat": coords[0][0], "lon": coords[0][1],
+                             "source": "setlistfm_city", "confidence": "city"})
+        out.append(fix)
     return out
 
 

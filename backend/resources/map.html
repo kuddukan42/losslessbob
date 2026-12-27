@@ -293,6 +293,7 @@
 
     // All fetched marker data — retained for viewport filtering without re-fetch
     let _allMarkerData = [];
+    let _stats = {};   // counts for the whole loaded set, shown in the stats bar
 
     // Viewport filter state
     let viewportFilterOn = false;
@@ -304,7 +305,7 @@
     function buildQuery(filters) {
         const params = new URLSearchParams();
         if (filters.status)   params.set('status',   filters.status);
-        if (filters.owned)    params.set('owned',    'true');
+        if (filters.owned != null) params.set('owned', String(filters.owned));
         if (filters.year_min) params.set('year_min', filters.year_min);
         if (filters.year_max) params.set('year_max', filters.year_max);
         if (filters.q)        params.set('q',        filters.q);
@@ -327,15 +328,27 @@
             })
             .then(function(data) {
                 _allMarkerData = data.markers || [];
-                const stats    = data.stats   || {};
+                _stats = {
+                    plotted: _allMarkerData.length,
+                    unique: new Set(_allMarkerData.map(m => m.lat + ',' + m.lon)).size,
+                    unplottable: data.unplottable_count,
+                };
                 _buildLayers(_allMarkerData);
-                updateStats(stats, _allMarkerData.length);
+                updateStats(_stats, _allMarkerData.length);
                 if (viewportFilterOn) applyViewportFilter();
                 if (trailOn) drawTrail();
             })
             .catch(function(err) {
                 document.getElementById('statsBar').textContent = 'Error loading data: ' + err.message;
             });
+    }
+
+    // Tell the embedding GUI which pin was clicked. Only the coordinates go out: any page
+    // could be the parent, and the GUI reads the entries there through the API itself.
+    function _notifySelect(m) {
+        if (window.parent !== window) {
+            window.parent.postMessage({ type: 'mapSelect', lat: m.lat, lon: m.lon }, '*');
+        }
     }
 
     function _popupHtml(m, color, isOwned) {
@@ -440,6 +453,7 @@
             const popupHtml = _popupHtml(m, color, isOwned);
 
             circle.bindPopup(popupHtml);
+            circle.on('click', function() { _notifySelect(m); });
             group.addLayer(circle);
 
             heatPoints.push([lat, lon, isOwned ? 1.5 : 1.0]);
@@ -544,10 +558,7 @@
             btn.classList.remove('active-toggle');
             map.off('moveend zoomend', applyViewportFilter);
             _buildLayers(_allMarkerData);
-            const statsEl = document.getElementById('statsBar');
-            // restore full count
-            const plotted = _allMarkerData.length;
-            statsEl.textContent = plotted + ' LBs plotted';
+            updateStats(_stats, _allMarkerData.length);
         }
     }
 
@@ -558,7 +569,7 @@
             return m.lat != null && m.lon != null && bounds.contains([m.lat, m.lon]);
         });
         _buildLayers(visible);
-        updateStats({}, visible.length);
+        updateStats(_stats, visible.length);
     }
 
     // ---------------------------------------------------------------------------
@@ -627,6 +638,7 @@
                 fillColor: trailColor(p.pd.y), fillOpacity: 1,
             });
             v.bindPopup(_popupHtml(m, STATUS_COLORS[m.lb_status] || DEFAULT_COLOR, Boolean(m.owned)));
+            v.on('click', function() { _notifySelect(m); });
             v.addTo(group);
         }
         trailLayer = group;
@@ -649,7 +661,7 @@
             legend.style.display = 'none';
             if (heatmapMode) { if (heatLayer) map.addLayer(heatLayer); }
             else if (clusterLayer) map.addLayer(clusterLayer);
-            updateStats({}, _allMarkerData.length);
+            updateStats(_stats, _allMarkerData.length);
         }
     }
 
@@ -690,7 +702,7 @@
         const f = evt.data.filters || {};
         loadMarkers({
             status:   f.status   || undefined,
-            owned:    f.owned    || undefined,
+            owned:    f.owned,
             year_min: f.year_min || undefined,
             year_max: f.year_max || undefined,
             q:        f.q        || undefined,

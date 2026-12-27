@@ -858,8 +858,6 @@
   },
   "map": {
     "title": "Concert kaart",
-    "geocoded": "{{count}} gecodeerd",
-    "awaitingGeocode": "{{count}} in afwachting van geocodering",
     "desc": "Filter locaties op jaar, eigenaar of status. Live kaart wordt geopend in je browser op 127.0.0.1:5174/map.",
     "copyShareUrl": "URL voor delen kopiëren",
     "openLiveMap": "Open live kaart",
@@ -874,11 +872,9 @@
     "display": "Weergave",
     "applyFilters": "Filters toepassen",
     "resetDefaults": "Terugzetten naar standaardwaarden",
-    "selected": "Geselecteerd - {{era}}",
-    "shows": "{{count}} toont",
-    "openInSearch": "Lijst openen in Zoeken",
+    "selected": "Geselecteerde locatie",
     "entriesHere": "Inzendingen op deze locatie",
-    "mapInfoHint": "Dubbelklik op een item om het te openen op losslessbob.com. Gebruik Openen in Zoeken om deze lijst in de hoofdzoekweergave te brengen.",
+    "mapInfoHint": "Klik op een item om het in de bibliotheek te openen.",
     "displayOpts": {
       "clusterMarkers": "Cluster markeringen",
       "colorByDecade": "Kleur per decennium",
@@ -893,6 +889,18 @@
       "to": "Naar",
       "gapDays": "Regeleinde na een pauze van (dagen)",
       "hint": "Eén punt per uitvoeringsdatum, gerangschikt op datum en gekleurd per decennium. Klik op een punt voor meer informatie."
+    },
+    "onMap": "{{n}} op de kaart",
+    "offMap": "{{n}} niet op de kaart",
+    "nothingSelected": "Klik op een speld op de kaart om de items daar te zien.",
+    "entryCount": "{{n}} items",
+    "ownedCount": "{{n}} in bezit",
+    "copyList": "Lijst kopiëren",
+    "status": {
+      "all": "Alle items",
+      "public": "Openbaar",
+      "private": "Privé",
+      "missing": "Ontbreekt in archief"
     }
   },
   "setup": {

@@ -2,6 +2,30 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-405: WTRF post edit reports failure although the edit was saved
+Status: Fixed
+File(s): backend/wtrf_post_editor.py:215
+Reported: 2026-12-23
+Fixed: 2026-12-27
+Root cause: WTRF answers a saved edit with a redirect to the board; edit_post only accepted a redirect to the topic.
+Fix: On a board redirect the post is read back and compared with what was sent; only a mismatch is an error.
+
+BUG-404: venue_geocoded puts 13 venues on the wrong continent
+Status: Fixed
+File(s): data/losslessbob.db:venue_geocoded
+Reported: 2026-12-14
+Fixed: 2026-12-27
+Root cause: The gazetteer's setlist.fm city lookup compared city names only, ignoring the country, so the first same-named city won. setlist.fm also has a few wrong coordinates.
+Fix: _setlistfm_city_coords() matches country and state, with corrections in _CITY_COORDS. tools/fix_misplaced_venues.py --apply moved 74 venue pins and 88 map locations.
+
+BUG-399: Map screen shows hard-coded sample counts and a sample location panel
+Status: Fixed
+File(s): gui_next/src/renderer/src/screens/ScreenMap.tsx:11,gui_next/src/renderer/src/screens/ScreenMap.tsx:39,gui_next/src/renderer/src/screens/ScreenMap.tsx:117
+Reported: 2026-12-13
+Fixed: 2026-12-27
+Root cause: ScreenMap still had the design mock-up's sample constants. The year filter also compared 1980 with the two-digit year in date_str, so it never matched anything.
+Fix: Counts come from /api/map/counts; clicking a pin lists its real entries; year inputs and 'Not owned' work; _YEAR_SQL expands two-digit years. tests/test_map_data.py.
+
 BUG-406: Pipeline lookup reports Incomplete match for a stale _mychecksums line
 Status: Fixed
 File(s): backend/routes/pipeline.py:427,backend/checksum_utils.py:631
