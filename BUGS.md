@@ -1,3 +1,11 @@
+BUG-407: verify_folder_lbdir pairs shntool hashes by file name only, so same-named tracks on different discs give false fails
+Status: Open
+File(s): backend/checksum_utils.py:907
+Reported: 2026-12-27
+Description: _norm() drops the folder, so when Disc1/Track01.shn and Disc2/Track01.shn are both listed, one shntool hash overwrites the other's and a good track is reported as failed. Seen on LB-1993, whose audio matches every LB MD5. Suggested fix: match the folder and name first, and fall back to the bare name only when it is unique.
+Root cause: Unknown
+Fix: —
+
 BUG-405: WTRF post edit reports failure although the edit was saved
 Status: Open
 File(s): backend/wtrf_post_editor.py:215
