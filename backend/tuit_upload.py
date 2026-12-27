@@ -37,6 +37,7 @@ import requests
 
 from backend import db as database
 from backend import taper_curation, torrent_maker, tracker_seed, tuit_scraper
+from backend.checksum_utils import is_problem_evidence
 
 logger = logging.getLogger(__name__)
 
@@ -286,6 +287,11 @@ def _depth_from_probe(stream: dict) -> int | None:
     return SAMPLE_FMT_DEPTH.get(str(stream.get("sample_fmt") or "").lower())
 
 
+def _is_payload(root: Path, path: Path) -> bool:
+    """Return False for evidence under ``LB Problems/``, which is never uploaded."""
+    return not is_problem_evidence(path.relative_to(root).as_posix())
+
+
 def probe_audio(folder: str | Path, sample_size: int = 5) -> dict:
     """Probe a folder's audio files for format, bit depth and sample rate.
 
@@ -313,7 +319,7 @@ def probe_audio(folder: str | Path, sample_size: int = 5) -> dict:
         Path(dirpath) / name
         for dirpath, _, names in os.walk(root)
         for name in names
-        if Path(name).suffix.lower() in AUDIO_EXTS
+        if Path(name).suffix.lower() in AUDIO_EXTS and _is_payload(root, Path(dirpath) / name)
     ]
     if not audio:
         return empty
@@ -383,7 +389,8 @@ def read_ffp(folder: str | Path) -> str:
     if not root.is_dir():
         return ""
     for path in sorted(root.rglob("*")):
-        if path.is_file() and path.suffix.lower() == ".ffp":
+        if (path.is_file() and path.suffix.lower() == ".ffp"
+                and _is_payload(root, path)):
             try:
                 return path.read_text(encoding="utf-8", errors="replace").strip()
             except OSError:
@@ -409,7 +416,8 @@ def find_info_file(folder: str | Path) -> Path | None:
         return None
     candidates = []
     for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.suffix.lower() not in INFO_EXTS:
+        if (not path.is_file() or path.suffix.lower() not in INFO_EXTS
+                or not _is_payload(root, path)):
             continue
         low = path.name.lower()
         if low.endswith((".md5.txt", ".ffp.txt", ".st5.txt")):
@@ -626,7 +634,7 @@ def folder_warnings(folder: str | Path) -> list[str]:
     wavs = 0
     lossless = 0
     for path in root.rglob("*"):
-        if not path.is_file():
+        if not path.is_file() or not _is_payload(root, path):
             continue
         ext = path.suffix.lower()
         if ext in LOSSY_EXTS:

@@ -96,15 +96,33 @@ RENAME_LOG_NAME = 'rename_log.txt'
 # Destination subfolder used by /api/lbdir/move_extras.
 EXTRAS_DIRNAME = 'extras'
 
+# Standard subfolder of an LB folder for notes and evidence about a problem with
+# that LB. Its files are never tracks of the LB, whatever their names or MD5s.
+PROBLEMS_DIRNAME = 'LB Problems'
+
+
+def is_problem_evidence(rel_path: str) -> bool:
+    """Whether a file belongs to the folder's ``LB Problems/`` evidence.
+
+    Args:
+        rel_path: Path relative to the LB folder, with ``/`` separators.
+
+    Returns:
+        True for everything under an ``LB Problems/`` folder at any depth: one LB's
+        folder can sit inside another's.
+    """
+    return PROBLEMS_DIRNAME in rel_path.split('/')[:-1]
+
 
 def _is_reconciled_extra(rel_path: str) -> bool:
     """Whether an unclaimed disk file is an expected post-reconcile artifact.
 
     Once extras have been moved to ``extras/`` and a rename has logged to
     ``rename_log.txt``, those entries are no longer "stray" files and shouldn't
-    keep the lbdir status stuck on extra_files.
+    keep the lbdir status stuck on extra_files. The same goes for ``LB Problems/``.
     """
-    return rel_path == RENAME_LOG_NAME or rel_path.startswith(EXTRAS_DIRNAME + '/')
+    return (rel_path == RENAME_LOG_NAME or rel_path.startswith(EXTRAS_DIRNAME + '/')
+            or is_problem_evidence(rel_path))
 
 
 # lbdir manifests self-reference their own name in their file listing. Since the
@@ -545,8 +563,12 @@ def compute_shntool(filepath):
 def detect_folder_mode(folder_path):
     """Return 'flac', 'shn', or 'mixed' based on audio files present in folder."""
     folder = Path(folder_path)
-    has_flac = any(folder.rglob('*.flac'))
-    has_shn = any(folder.rglob('*.shn'))
+    def has(pattern: str) -> bool:
+        return any(not is_problem_evidence(f.relative_to(folder).as_posix())
+                   for f in folder.rglob(pattern))
+
+    has_flac = has('*.flac')
+    has_shn = has('*.shn')
     if has_flac and has_shn:
         return 'mixed'
     return 'shn' if has_shn else 'flac'
@@ -960,7 +982,8 @@ def verify_folder_lbdir(folder_path, lbdir_path):
     # apostrophes) match disk files regardless of which apostrophe variant either side uses.
     _disk_audio_map: dict[str, Path] = {}
     for _p in folder.rglob('*'):
-        if _p.is_file() and _p.suffix.lower() in AUDIO_EXTS:
+        if (_p.is_file() and _p.suffix.lower() in AUDIO_EXTS
+                and not is_problem_evidence(_p.relative_to(folder).as_posix())):
             _disk_audio_map[_norm_fname(_p.relative_to(folder).as_posix())] = _p
     # Bare-name fallback: when a lbdir lists filenames without a disc prefix
     # (e.g. LBF-01334 tracks that live in Disc3/), look up by basename only.
@@ -1200,7 +1223,7 @@ def find_reconcilable_files(
         if not disk_file.is_file():
             continue
         rel = disk_file.relative_to(folder).as_posix()
-        if rel == lbdir_rel_self:
+        if rel == lbdir_rel_self or is_problem_evidence(rel):
             continue
         if rel in correct_rels:
             continue
@@ -1390,7 +1413,7 @@ def find_extra_files(
         if not disk_file.is_file():
             continue
         rel = disk_file.relative_to(folder).as_posix()
-        if rel == lbdir_rel:
+        if rel == lbdir_rel or is_problem_evidence(rel):
             continue
         if rel not in expected:
             extra.append(rel)

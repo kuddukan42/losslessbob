@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from backend import db
+from backend.checksum_utils import PROBLEMS_DIRNAME, is_problem_evidence
 from backend.paths import TORRENTS_DIR
 
 logger = logging.getLogger(__name__)
@@ -211,8 +212,9 @@ def make_torrent(
     # Collect excluded filenames relative to source root
     excluded: list[str] = []
     for f in source.rglob("*"):
-        if f.is_file() and _is_excluded(f):
-            excluded.append(str(f.relative_to(source)))
+        rel = f.relative_to(source).as_posix()
+        if f.is_file() and (_is_excluded(f) or is_problem_evidence(rel)):
+            excluded.append(rel)
 
     t = Torrent(
         path=source,
@@ -232,6 +234,7 @@ def make_torrent(
         excl_regexs.append(re.escape(ext) + "$")
     for pat in _EXCLUDE_PATTERNS:
         excl_regexs.append(pat.pattern)
+    excl_regexs.append(f"/{re.escape(PROBLEMS_DIRNAME)}/")
     t.exclude_regexs = excl_regexs
 
     def _cb(torrent, filepath, pieces_done, pieces_total):

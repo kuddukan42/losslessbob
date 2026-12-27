@@ -1,3 +1,10 @@
+[2026-12-27] — Standard "LB Problems" folder inside LB folders, 12 odd LB MD5s settled
+Added: backend/checksum_utils.py: PROBLEMS_DIRNAME, is_problem_evidence(): `LB Problems/` holds notes and evidence and never counts as part of the LB
+Changed: checksum_utils.py, torrent_maker.py, seed_overlay.py, tuit_upload.py, tools/audit_media8.py, tools/restore_lbdir_paths.py: skip that folder. Tests in tests/test_lb_problems_folder.py
+Added: live collection (MEDIA8): problem notes in 135 LB folders and 403 files from DYLAN3/LB Problems (1.5 GB, each checked by MD5); 110 FLACs already in the LB folder were not copied. List in data/exports/media8_audit/problem_files.csv. LB-1407, 2685, 2799 and 4408 have no folder to hold theirs
+Changed: 12 tracks taken off wanted_audio.csv (now 514 tracks in 57 LBs) into lb_md5_is_odd.csv: LB-11358, 12117, 14472, 14673, 15007, 15144, 15933, 15964, 15989, 16125, 16315, 16466. For 10 the uploader lists our MD5, not LB's; LB-14472 re-encodes exactly; LB-15933's audio is intact but which file is the original is not settled
+Changed: live DB: 46 checksum_disputes rows for those 10 LBs set to confirmed (backup data/backups/losslessbob_pre_disputes_20261227_152944.db)
+
 [2026-12-27] — Map shows real data, WTRF edits report correctly, venue pins and linked LB numbers repaired
 Fixed: gui_next ScreenMap.tsx, backend/resources/map.html: sample counts and the sample location panel replaced by real data; clicking a pin lists its entries, an entry opens in the Library (BUG-399)
 Fixed: backend/db/map_data.py: the map's year filter never matched anything (two-digit years); "Not owned" works too. Added: /api/map/counts, lat/lon filter on /api/map/data

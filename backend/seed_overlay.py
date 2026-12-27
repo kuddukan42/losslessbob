@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO
 
+from backend.checksum_utils import is_problem_evidence
 from backend.paths import safe_join
 from backend.torrent_verify import TorrentInfo, verify_folder
 
@@ -169,6 +170,8 @@ def _index_sources(dirs: list[Path]) -> dict[str, list[Path]]:
                     continue
                 parts = path.relative_to(directory).parts
             except (OSError, ValueError):
+                continue
+            if is_problem_evidence("/".join(parts)):
                 continue
             for depth in range(1, len(parts) + 1):
                 found.setdefault("/".join(parts[-depth:]), []).append(path)

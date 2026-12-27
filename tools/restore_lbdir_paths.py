@@ -54,6 +54,7 @@ sys.path.insert(0, str(REPO))
 from backend.checksum_utils import (  # noqa: E402
     _is_unreconcilable_entry,
     _norm_fname,
+    is_problem_evidence,
     parse_lbdir_file,
 )
 from tools.fill_info_files import (  # noqa: E402
@@ -267,6 +268,8 @@ def present(folder: str, rec: dict[str, tuple[int, int | None, str]],
         for n in names:
             path = f"{base}/{n}"
             inside = path[len(folder) + 1:]
+            if is_problem_evidence(inside):
+                continue
             md5 = fill.get(path)
             if md5 is None:
                 st, r = os.stat(path), rec.get(path[len(str(DRIVE)) + 1:])

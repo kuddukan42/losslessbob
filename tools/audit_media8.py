@@ -14,6 +14,7 @@ R = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(R))
 from backend.checksum_utils import (  # noqa: E402
     AUDIO_EXTS,
+    PROBLEMS_DIRNAME,
     _is_unreconcilable_entry,
     _norm_fname,
     parse_lbdir_file,
@@ -39,7 +40,8 @@ def walk(p, deep=True):
     with os.scandir(p) as it:
         for e in it:
             if e.is_dir(follow_symlinks=False):
-                subs.append(e.path)
+                if e.name != PROBLEMS_DIRNAME:  # evidence, not part of the LB
+                    subs.append(e.path)
             else:
                 s = e.stat(follow_symlinks=False)
                 disk[e.path[len(D) + 1 :]] = (s.st_size, s.st_mtime_ns)
