@@ -1,3 +1,6 @@
+[2026-12-26] — lbmove menu no longer counts macOS files as damaged
+Fixed: tools/lb_migrate_copy.py: check marks macOS metadata ("._" files, __MACOSX) as ignored; 287 of them kept a "damaged" mark from before the check skipped them, and the menu counted those. Test extended. Menu count on MEDIA8 is now 0 damaged, 0 unchecked
+Changed: data/exports/lb_migrate/copy_state.db: 287 marks updated (backup data/backups/copy_state_pre_macmarks_20261226_*.db)
 [2026-12-26] — LB-5989 disc 4 taken out of the collection (TODO-381)
 Removed: live collection (MEDIA8/LB-Public and DYLAN2 LB-05989): the d4 folder (9 tracks LB lists only under xref-02143, 2 of them broken, with its md5, text and artwork), kept in /mnt/DATA0/tmp/lb_removed_extras (tj). LB-5989 is disc 5 only; its 8 tracks pass. The show's top .md5 still lists d4, so the pipeline's verify shows 9 missing
 Changed: live DB: 15 file_inventory rows deleted (backup data/backups/pre_rebaseline_20261226_183646.db); copy_state.db: 15 rows marked not current (backup data/backups/copy_state_pre_repair_20261226_183646.db); damaged_shows.html updated. lbmove check: 0 damaged, 1 left out

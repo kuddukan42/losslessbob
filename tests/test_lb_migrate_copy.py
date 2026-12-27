@@ -312,6 +312,7 @@ def test_check_leaves_out_extras_and_xref_tracks(rig: Rig) -> None:
     (rig.show / "extras").mkdir()
     (rig.show / "extras" / "old.flac").write_bytes(b"junk")
     (rig.show / "x.flac").write_bytes(b"junk")
+    (rig.show / "._1.flac").write_bytes(b"junk")
     (rig.show / "1.flac").write_bytes(b"listed")
     for f in (*rig.other.iterdir(), *rig.orphan.iterdir(), *rig.twin.iterdir()):
         f.unlink()
@@ -323,10 +324,12 @@ def test_check_leaves_out_extras_and_xref_tracks(rig: Rig) -> None:
     conn.commit()
     assert rig.run("copy", "--apply") == 0
     state = sqlite3.connect(rig.out / "copy_state.db")
-    state.execute("UPDATE files SET audio='damaged: old verdict' WHERE CAST(rel AS TEXT) LIKE '%x.flac'")
+    state.execute("UPDATE files SET audio='damaged: old verdict'"
+                  " WHERE CAST(rel AS TEXT) LIKE '%x.flac' OR CAST(rel AS TEXT) LIKE '%/._1.flac'")
     state.commit()
     rig.run("check")
     got = {os.path.basename(os.fsdecode(r)): a for r, a in state.execute(
         "SELECT rel, audio FROM files WHERE CAST(rel AS TEXT) LIKE 'LB-Public/show%'")}
     assert got["old.flac"] == "ignored: extras folder" and got["x.flac"] == "ignored: xref only"
+    assert got["._1.flac"] == "ignored: mac metadata"
     assert "show (LB-00001)" not in (rig.out / "damaged.csv").read_text()

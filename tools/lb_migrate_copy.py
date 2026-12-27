@@ -769,6 +769,12 @@ def check_audio(dest: str, out: Path, md5_lbs: dict[str, set[int]],
             listed = [r for r in rows if r["audio"] is None and r["md5"] in md5_lbs]
             for r in listed:
                 state.update(r["rel"], audio="good")
+            # The menu counts "damaged" marks, so macOS metadata must not keep an old one.
+            for r in state.conn.execute(
+                    "SELECT rel, audio FROM files WHERE current=1 AND status='copied'").fetchall():
+                if (os.path.splitext(r["rel"])[1].lower() in MAGIC and mac_junk(r["rel"])
+                        and r["audio"] != "ignored: mac metadata"):
+                    state.update(r["rel"], audio="ignored: mac metadata")
             left_out = 0
             for r in rows:
                 if (r["audio"] or "").startswith("good") or r["md5"] in md5_lbs:
