@@ -35,7 +35,6 @@ interface AppSettings {
   qbt_tags: string | null
   wtrf_board_id: string | null
   tracker_list: string | null
-  web_password: string | null
   data_dir: string
 }
 
@@ -588,7 +587,7 @@ const [dbStats, setDbStats] = useState<DbStats | null>(null)
   const [settings, setSettings] = useState<AppSettings>({
     auto_scrape: null, search_page_size: null,
     qbt_host: null, qbt_port: null, qbt_category: null, qbt_tags: null,
-    wtrf_board_id: null, tracker_list: null, web_password: null, data_dir: '',
+    wtrf_board_id: null, tracker_list: null, data_dir: '',
   })
   const [masterStatus, setMasterStatus] = useState<MasterStatus | null>(null)
   const [flatReleases, setFlatReleases] = useState<FlatRelease[]>([])
@@ -627,7 +626,7 @@ const [dbStats, setDbStats] = useState<DbStats | null>(null)
         setAutoScrape(s.auto_scrape !== '0')
       }
     } catch { /* silently skip if backend not ready */ }
-  }, [])  // tracker_list and web_password are read from settings state directly
+  }, [])  // tracker_list is read from settings state directly
 
   const loadDbStats = useCallback(async () => {
     try {
@@ -1222,22 +1221,6 @@ const [dbStats, setDbStats] = useState<DbStats | null>(null)
     }
   }, [showToast, t])
 
-  const handleWebUiSave = useCallback(async (values: Record<string, string>) => {
-    try {
-      await fetch(`${BASE}/api/db/settings`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ web_password: values.web_password ?? '' }),
-      })
-      const msg = values.web_password
-        ? t('setup.toast.passwordSet')
-        : t('setup.toast.passwordCleared')
-      showToast(msg, 'ok')
-      loadSettings()
-    } catch (e) {
-      showToast(t('setup.toast.saveFailed', { error: (e as Error).message }), 'bad')
-    }
-  }, [showToast, loadSettings, t])
-
   // ── Tracker settings ─────────────────────────────────────────────────────────
 
   const handleTrackerListChange = useCallback(async (name: string) => {
@@ -1472,11 +1455,9 @@ const [dbStats, setDbStats] = useState<DbStats | null>(null)
     ['Status', wtrfTone === 'ok' ? t('setup.integrations.connected') : wtrfTone === 'warn' ? 'error' : 'not tested'],
   ]
 
-  const webUiPasswordStatus = settings.web_password === 'set' ? 'set' : 'not configured'
   const webUiRows: [string, string][] = [
     ['URL', `${BASE}/admin`],
-    ['Auth', webUiPasswordStatus],
-    ['Status', settings.web_password === 'set' ? 'password protected' : 'open access'],
+    ['Access', 'this computer only'],
   ]
 
   const TRACKER_LISTS = ['best', 'all', 'all_udp', 'all_http', 'all_https']
@@ -1608,10 +1589,6 @@ const [dbStats, setDbStats] = useState<DbStats | null>(null)
                 tone={webUiTone}
                 rows={webUiRows}
                 onTest={handleWebUiTest}
-                onSave={handleWebUiSave}
-                editFields={[
-                  { key: 'web_password', label: t('setup.integrations.password'), type: 'password', placeholder: 'leave empty to disable auth' },
-                ]}
               />
               {/* ── Torrent Settings ── */}
               <div style={{

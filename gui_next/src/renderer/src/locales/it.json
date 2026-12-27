@@ -1068,8 +1068,6 @@
       "adminReachable": "L'interfaccia web dell'amministratore è raggiungibile.",
       "adminHttpError": "Errore dell'interfaccia web dell'amministratore: HTTP {{status}}",
       "adminUnreachable": "L'interfaccia web dell'amministratore non è raggiungibile: {{error}}",
-      "passwordSet": "Password impostata - l'interfaccia utente dell'amministratore richiede il login.",
-      "passwordCleared": "Password cancellata - l'interfaccia di amministrazione è ad accesso libero.",
       "trackerFetchError": "Errore di acquisizione del tracker: {{error}}",
       "trackersLoaded": "{{count}} tracker caricati.",
       "trackerFetchFailed": "Fetch del tracker fallito: {{error}}",

@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import random
+import re
 import threading
 import time
 from collections import deque
@@ -36,7 +37,7 @@ from backend.db import (
 from backend.db_queue import get_write_queue
 from backend.html_utils import rewrite_links
 from backend.job_progress import SingleFlight
-from backend.paths import SITE_BASE_URL, SITE_DIR
+from backend.paths import SITE_BASE_URL, SITE_DIR, safe_join
 
 _flight = SingleFlight("site-crawl")  # TODO-366: one run at a time
 
@@ -155,7 +156,7 @@ def _url_to_local(url: str) -> Path:
     p = Path(path)
     if not p.suffix:
         path = path.rstrip("/") + "/index.html"
-    return SITE_DIR / path
+    return safe_join(SITE_DIR, path)
 
 
 def _ext(url: str) -> str:
@@ -168,6 +169,9 @@ def _should_skip(url: str) -> bool:
     if e in _SKIP_EXTS:
         return True
     parsed = urlparse(url)
+    # The path decides where the page is saved, so it must not climb out of the mirror.
+    if ".." in re.split(r"[/\\]", parsed.path):
+        return True
     # Skip mailto:, javascript:, tel: etc.
     if parsed.scheme and parsed.scheme not in ("http", "https", ""):
         return True

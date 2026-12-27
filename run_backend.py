@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Standalone Flask backend launcher — no GUI required.
 
-Use this for LAN/phone access or standalone backend runs; the Electron
-GUI (gui_next) spawns this itself in packaged builds.
+Use this for standalone backend runs; the Electron GUI (gui_next) spawns
+this itself. It listens on 127.0.0.1 only: no LAN or phone access.
 The Restart Server button on the admin page will restart only the
 Flask server; this process stays alive between restarts.
 
@@ -73,7 +73,7 @@ def main() -> None:
         app = create_app()
         logging.getLogger("werkzeug").setLevel(logging.WARNING)
 
-        _srv = make_server("0.0.0.0", port, app, threaded=True)
+        _srv = make_server("127.0.0.1", port, app, threaded=True)
         print(f"LosslessBob backend ready on :{port}", flush=True)
         startup_log.t(f"serving on :{port}")
         _srv.serve_forever()

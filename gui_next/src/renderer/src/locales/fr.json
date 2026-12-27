@@ -1068,8 +1068,6 @@
       "adminReachable": "L'interface web d'administration est accessible.",
       "adminHttpError": "Erreur de l'interface web d'administration : HTTP {{status}}",
       "adminUnreachable": "L'interface web d'administration est inaccessible : {{error}}",
-      "passwordSet": "Mot de passe défini - l'interface d'administration nécessite une connexion.",
-      "passwordCleared": "Mot de passe effacé - l'interface d'administration est en accès libre.",
       "trackerFetchError": "Erreur de recherche de traceur : {{error}}",
       "trackersLoaded": "{{count}} trackers chargés.",
       "trackerFetchFailed": "La recherche du traceur a échoué : {{error}}",

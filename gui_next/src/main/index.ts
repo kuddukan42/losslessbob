@@ -5,10 +5,34 @@ import { spawn, ChildProcess, execSync } from 'child_process'
 import { createConnection } from 'net'
 import { watch, readFileSync } from 'fs'
 import { writeFile, readFile, unlink, mkdir, readdir } from 'fs/promises'
+import { randomBytes } from 'crypto'
 
 const FLASK_PORT = 5174
 const PID_FILE = join(tmpdir(), 'losslessbob_backend.pid')
+const FLASK_ORIGIN = `http://127.0.0.1:${FLASK_PORT}`
 let backendProc: ChildProcess | null = null
+
+// Secret the backend requires from cross-origin callers (backend/access_guard.py).
+// In dev the backend's stored token is reused, so one restarted by hand still matches;
+// a packaged build makes a new one each launch and hands it over in the environment.
+let apiToken = ''
+
+function readStoredToken(): string {
+  if (app.isPackaged) return ''
+  const root = process.env.LOSSLESSBOB_APP_ROOT || join(app.getAppPath(), '..')
+  try {
+    return readFileSync(join(root, 'data', 'api_token'), 'utf8').trim()
+  } catch {
+    return '' // first run — nothing stored yet
+  }
+}
+
+/** Open a link in the user's browser. Web links only: no file: or app protocols. */
+function openWebLink(url: string): void {
+  try {
+    if (['http:', 'https:'].includes(new URL(url).protocol)) void shell.openExternal(url)
+  } catch { /* not a URL */ }
+}
 
 // ── Pipeline inbox (file-manager "Send to LosslessBob pipeline" hand-off) ─────
 //
@@ -136,6 +160,7 @@ async function ensureBackend(): Promise<void> {
   // started backends or cases where the PID file was never written).
   await killStalePid()
   await killPortProcess(FLASK_PORT)
+  apiToken = readStoredToken() || randomBytes(32).toString('base64url')
 
   let cmd: string
   let args: string[]
@@ -158,7 +183,10 @@ async function ensureBackend(): Promise<void> {
 
   // detached on POSIX puts the backend in its own process group so
   // killProcessTree can reap its ffmpeg/sox/shntool children via group kill.
-  backendProc = spawn(cmd, args, { cwd, stdio: 'pipe', detached: process.platform !== 'win32' })
+  backendProc = spawn(cmd, args, {
+    cwd, stdio: 'pipe', detached: process.platform !== 'win32',
+    env: { ...process.env, LB_API_TOKEN: apiToken },
+  })
   backendProc.stdout?.on('data', (d: Buffer) => process.stdout.write(`[flask] ${d}`))
   backendProc.stderr?.on('data', (d: Buffer) => process.stderr.write(`[flask] ${d}`))
 
@@ -240,7 +268,7 @@ function createWindow(): void {
     icon: iconPath,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
+      sandbox: true,
       contextIsolation: true,
     }
   })
@@ -250,8 +278,14 @@ function createWindow(): void {
   win.on('ready-to-show', () => win.show())
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    openWebLink(url)
     return { action: 'deny' }
+  })
+  // The window holds the preload bridge, so it never leaves the app's own page.
+  win.webContents.on('will-navigate', (event, url) => {
+    if (url.split('#')[0] === win.webContents.getURL().split('#')[0]) return
+    event.preventDefault()
+    openWebLink(url)
   })
 
   if (process.env.ELECTRON_RENDERER_URL) {
@@ -294,6 +328,11 @@ ipcMain.handle('clipboard:write', (_event, text: string) => {
 // returns anything that arrived before it could listen.
 ipcMain.handle('backend:ready', () => backendReady)
 
+ipcMain.handle('backend:token', async () => {
+  await backendReady
+  return apiToken || readStoredToken()
+})
+
 ipcMain.on('theme:windowBg', (_e, color: string) => {
   if (typeof color === 'string' && HEX_COLOR.test(color)) {
     writeFile(windowBgFile(), color, 'utf8').catch(() => {})
@@ -322,6 +361,7 @@ ipcMain.handle('dialog:saveFile', async (_event, content: string, defaultFilenam
 // PDF dependency, and the PDF can never drift from the HTML twin since it's
 // the exact same served document.
 ipcMain.handle('dossier:printPdf', async (_event, url: string, defaultFilename: string) => {
+  if (new URL(url).origin !== FLASK_ORIGIN) throw new Error('Only backend pages can be printed')
   const { canceled, filePath } = await dialog.showSaveDialog({
     title: 'Save dossier PDF',
     defaultPath: defaultFilename,
@@ -329,7 +369,7 @@ ipcMain.handle('dossier:printPdf', async (_event, url: string, defaultFilename: 
   })
   if (canceled || !filePath) return false
 
-  const printWin = new BrowserWindow({ show: false, webPreferences: { sandbox: false } })
+  const printWin = new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
   try {
     await printWin.loadURL(url)
     const pdfBuffer = await printWin.webContents.printToPDF({})

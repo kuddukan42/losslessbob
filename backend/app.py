@@ -1,7 +1,8 @@
-import base64
 import gzip as gzip_module
 import logging
+import os
 import time
+from pathlib import Path
 
 from flask import (
     Flask,
@@ -9,14 +10,15 @@ from flask import (
     jsonify,
     request,
 )
-from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
 
-from backend import db as database
 from backend import (
+    access_guard,
     scheduler,
     sharing,
 )
+from backend import db as database
+from backend.paths import DATA_DIR
 from backend.routes import _state as _route_state
 
 _log = logging.getLogger(__name__)
@@ -28,12 +30,24 @@ _log = logging.getLogger(__name__)
 from backend.routes.admin import set_restart_callback  # noqa: E402,F401
 
 
+def _restrict_db_permissions() -> None:
+    """Make the database and its backups readable by this user only (no-op on Windows)."""
+    if os.name != "posix":
+        return
+    for path, mode in ((Path(database.DB_PATH), 0o600), (DATA_DIR / "backups", 0o700)):
+        try:
+            if path.exists():
+                path.chmod(mode)
+        except OSError as exc:
+            _log.warning("could not restrict permissions on %s: %s", path, exc)
+
+
 def create_app() -> Flask:
     """Create and configure the Flask application."""
     import backend.startup_log as _slog
     _slog.t("Flask: create_app start")
     app = Flask(__name__)
-    CORS(app)
+    access_guard.install(app)
 
     # dossier.html (C29): segment/claim-span grouping lives in dossier_claims, not the
     # template, so it can't drift from how verdict_why()/chronicle() actually build a
@@ -84,37 +98,9 @@ def create_app() -> Flask:
         resp.headers.add("Vary", "Accept-Encoding")
         return resp
 
-    # ── Web GUI basic-auth (TODO-064) ─────────────────────────────────────────
-    # Protects /web/* and /frontend/* when meta key web_password is set.
-    # /api/* routes are intentionally left open (desktop app calls them directly).
-    @app.before_request
-    def _enforce_web_auth() -> "Response | None":
-        path = request.path
-        if not (path.startswith("/web/") or path.startswith("/frontend/")):
-            return None
-        try:
-            pw = database.get_meta("web_password") or ""
-        except Exception:
-            pw = ""
-        if not pw:
-            return None
-        auth = request.headers.get("Authorization", "")
-        if auth.startswith("Basic "):
-            try:
-                decoded = base64.b64decode(auth[6:]).decode("utf-8", errors="replace")
-                _, _, supplied = decoded.partition(":")
-                if supplied == pw:
-                    return None
-            except Exception:
-                pass
-        return Response(
-            "Authentication required",
-            401,
-            {"WWW-Authenticate": 'Basic realm="LosslessBob Web"'},
-        )
-
     _slog.t("Flask: init_db start")
     database.init_db()
+    _restrict_db_permissions()
     _slog.t("Flask: init_db done")
     # TODO-241: merge any user_taper_aliases overrides into the live
     # _KNOWN_TAPER_ALIASES / _TAPER_UNIVERSE tables before any request or
@@ -235,4 +221,4 @@ if __name__ == "__main__":
     ensure_data_dirs()
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 5174
     flask_app = create_app()
-    flask_app.run(host="0.0.0.0", port=port, debug=False, use_reloader=False)
+    flask_app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False)

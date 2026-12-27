@@ -87,7 +87,8 @@ single-LB upload with IA S3 keys; per-file + byte progress; history in
   in master data).
 - **Sharing** (Cloudflare Tunnel, `sharing.py`): `/api/share/*` — token shares,
   HTML listing, Range/206 file streaming, ZIP streaming; revoking the last
-  share stops the tunnel. UI: ScreenSharing.
+  share stops the tunnel. Downloads have their own port (127.0.0.1:5180); the tunnel
+  never reaches the main API. UI: ScreenSharing.
 
 ## Related
 

@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import os
 import re
 import shutil
@@ -8,8 +9,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from backend.paths import to_long_path
+from backend.paths import safe_join, to_long_path
 from backend.tmp_utils import audio_tmp_dir
+
+logger = logging.getLogger(__name__)
 
 
 def _no_window_kwargs() -> dict:
@@ -1125,6 +1128,20 @@ def verify_folder_lbdir(folder_path, lbdir_path):
     }
 
 
+def _stays_inside(folder: Path, rel: str) -> bool:
+    """Return True if a manifest entry names a path inside *folder*.
+
+    A manifest is untrusted text: an absolute or ``..`` entry must not make the
+    reconcile step move files out of the folder.
+    """
+    try:
+        safe_join(folder, rel)
+    except ValueError:
+        logger.warning("lbdir: ignored manifest entry outside its folder: %r", rel)
+        return False
+    return True
+
+
 def find_reconcilable_files(
     folder_path: str | Path,
     lbdir_path: str | Path,
@@ -1167,7 +1184,8 @@ def find_reconcilable_files(
     # (BUG-252).
     missing_entries: dict[str, str] = {
         rel: md5 for rel, md5 in md5_map.items()
-        if not (folder / rel).exists() and not _is_unreconcilable_entry(rel)
+        if _stays_inside(folder, rel)
+        and not (folder / rel).exists() and not _is_unreconcilable_entry(rel)
     }
 
     correct_rels: set[str] = set(md5_map.keys()) - set(missing_entries.keys())
@@ -1292,7 +1310,8 @@ def find_site_recoverable_files(
     md5_map: dict[str, str] = dict(parsed.get("md5", []))
     missing_entries: dict[str, str] = {
         rel: md5 for rel, md5 in md5_map.items()
-        if not (folder / rel).exists() and not _is_unreconcilable_entry(rel)
+        if _stays_inside(folder, rel)
+        and not (folder / rel).exists() and not _is_unreconcilable_entry(rel)
     }
 
     if not missing_entries or not site_dir.exists():

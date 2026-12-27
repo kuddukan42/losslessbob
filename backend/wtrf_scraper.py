@@ -689,6 +689,7 @@ def _download_torrent(
         cd = resp.headers.get("Content-Disposition", "")
         fname = _filename_from_content_disposition(cd)
         if fname:
+            fname = re.sub(r"[/\\\x00-\x1f]", "_", fname)  # a server-chosen name: no paths
             # A Content-Disposition filename identifies the physical torrent, not the
             # LB catalog entry — a single WTRF post (and its one .torrent) can
             # legitimately be the correct match for multiple LB entries (e.g. a

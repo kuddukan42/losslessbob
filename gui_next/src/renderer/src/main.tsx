@@ -22,9 +22,13 @@ import '@fontsource/jetbrains-mono/500.css'
 import '@fontsource/jetbrains-mono/600.css'
 
 import './index.css'
+import { installApiToken } from './lib/api'
 import { applyTheme, loadTheme } from './lib/tokens'
 import { ensureLanguage } from './i18n'
 import { useSettingsStore } from './store'
+
+// Before anything fetches: the backend refuses calls without the token.
+installApiToken()
 
 // Platform class on <html> for OS-specific rendering tweaks (see index.css).
 document.documentElement.classList.add(`platform-${window.api.platform}`)

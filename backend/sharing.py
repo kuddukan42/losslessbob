@@ -7,25 +7,71 @@ import os
 import queue
 import secrets
 import shutil
+import socket
 import subprocess
 import threading
 import time
 import zipfile
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
+from html import escape
 from pathlib import Path
+from urllib.parse import quote
+
+from flask import Flask
+from werkzeug.serving import BaseWSGIServer, make_server
 
 logger = logging.getLogger(__name__)
 
 SHARE_STATE_FILE = Path("data/active_share.json")
 AUDIO_EXTENSIONS = {".flac", ".shn", ".ape", ".wav", ".mp3", ".ogg", ".m4a", ".wv"}
 DEFAULT_TTL_HOURS = 24
+# Shares have their own listener so a tunnel never exposes the main API.
+SHARE_PORT = 5180
 _REAPER_INTERVAL = 300  # seconds
 
 _active_shares: dict[str, dict] = {}
 _shares_lock = threading.Lock()
 _tunnel_pid: int | None = None
 _tunnel_url: str | None = None
+_share_server: "BaseWSGIServer | None" = None
+_share_server_lock = threading.Lock()
+
+
+# ── Share server ──────────────────────────────────────────────────────────────
+
+def create_share_app() -> Flask:
+    """Return the minimal app a tunnel points at: the share download routes, nothing else."""
+    from backend.routes.share_public import bp
+
+    app = Flask("losslessbob_share", static_folder=None)
+    app.register_blueprint(bp)
+    return app
+
+
+def start_share_server(port: int = SHARE_PORT) -> None:
+    """Start the share listener on loopback, once per process.
+
+    Args:
+        port: Local port to listen on.
+
+    Raises:
+        OSError: If the port is already in use.
+    """
+    global _share_server
+    with _share_server_lock:
+        if _share_server is not None:
+            return
+        # Bound here first: werkzeug exits the process when its own bind fails.
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("127.0.0.1", port))
+            sock.listen(128)
+            server = make_server("127.0.0.1", port, create_share_app(), threaded=True,
+                                 fd=sock.fileno())
+        threading.Thread(target=server.serve_forever, name="share-server", daemon=True).start()
+        _share_server = server
+        logger.info("sharing: share server listening on 127.0.0.1:%d", port)
 
 
 # ── Persistence ───────────────────────────────────────────────────────────────
@@ -90,6 +136,13 @@ def load_persisted_shares() -> None:
                 continue
 
         logger.info("sharing: loaded %d active share(s) from disk", len(_active_shares))
+        have_shares = bool(_active_shares)
+
+    if have_shares:
+        try:
+            start_share_server()
+        except OSError as exc:
+            logger.warning("sharing: share server not started: %s", exc)
 
 
 # ── Share CRUD ────────────────────────────────────────────────────────────────
@@ -264,14 +317,14 @@ def is_tunnel_alive() -> bool:
         return False
 
 
-def start_cloudflare_tunnel(port: int = 5174) -> str | None:
+def start_cloudflare_tunnel(port: int = SHARE_PORT) -> str | None:
     """Launch a quick Cloudflare Tunnel and return the public URL.
 
     Parses cloudflared stdout for the assigned trycloudflare.com URL. Saves
     the PID to state so the tunnel survives across GUI restarts within a session.
 
     Args:
-        port: Local Flask port to expose.
+        port: Local share-server port to expose.
 
     Returns:
         Public HTTPS URL string, or None if cloudflared is not available.
@@ -285,7 +338,7 @@ def start_cloudflare_tunnel(port: int = 5174) -> str | None:
         return _tunnel_url
 
     proc = subprocess.Popen(
-        ["cloudflared", "tunnel", "--url", f"http://localhost:{port}", "--no-autoupdate"],
+        ["cloudflared", "tunnel", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -381,21 +434,21 @@ _LISTING_HTML = """\
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LosslessBob Share</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:system-ui,sans-serif;background:#111;color:#ddd;padding:24px}
-h1{font-size:1.2rem;margin-bottom:4px;color:#fff}
-.meta{font-size:.82rem;color:#888;margin-bottom:20px}
-.expired{color:#f87171;font-weight:600}
-.dl-all{display:inline-block;margin-bottom:18px;padding:8px 18px;background:#3b82f6;
-  color:#fff;border-radius:6px;text-decoration:none;font-weight:600;font-size:.9rem}
-.dl-all:hover{background:#2563eb}
-table{width:100%;border-collapse:collapse;font-size:.85rem}
-th{text-align:left;padding:8px 12px;color:#888;border-bottom:1px solid #333;
-  font-size:.75rem;text-transform:uppercase;letter-spacing:.06em}
-td{padding:8px 12px;border-bottom:1px solid #222;vertical-align:middle}
-td.sz{color:#888;text-align:right;font-variant-numeric:tabular-nums}
-a.dl{color:#60a5fa;text-decoration:none}
-a.dl:hover{text-decoration:underline}
+*{{box-sizing:border-box;margin:0;padding:0}}
+body{{font-family:system-ui,sans-serif;background:#111;color:#ddd;padding:24px}}
+h1{{font-size:1.2rem;margin-bottom:4px;color:#fff}}
+.meta{{font-size:.82rem;color:#888;margin-bottom:20px}}
+.expired{{color:#f87171;font-weight:600}}
+.dl-all{{display:inline-block;margin-bottom:18px;padding:8px 18px;background:#3b82f6;
+  color:#fff;border-radius:6px;text-decoration:none;font-weight:600;font-size:.9rem}}
+.dl-all:hover{{background:#2563eb}}
+table{{width:100%;border-collapse:collapse;font-size:.85rem}}
+th{{text-align:left;padding:8px 12px;color:#888;border-bottom:1px solid #333;
+  font-size:.75rem;text-transform:uppercase;letter-spacing:.06em}}
+td{{padding:8px 12px;border-bottom:1px solid #222;vertical-align:middle}}
+td.sz{{color:#888;text-align:right;font-variant-numeric:tabular-nums}}
+a.dl{{color:#60a5fa;text-decoration:none}}
+a.dl:hover{{text-decoration:underline}}
 </style>
 </head>
 <body>
@@ -455,7 +508,7 @@ def render_listing(token: str, share: dict, base_url: str) -> str:
         except OSError:
             sz = "?"
         row = (
-            f'<tr><td><a class="dl" href="file/{fname}">{fname}</a></td>'
+            f'<tr><td><a class="dl" href="file/{quote(fname)}">{escape(fname)}</a></td>'
             f'<td class="sz">{sz}</td></tr>'
         )
         rows.append(row)

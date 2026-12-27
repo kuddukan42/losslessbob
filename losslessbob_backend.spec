@@ -44,7 +44,6 @@ a = Analysis(
     datas=_datas,
     hiddenimports=[
         'flask',
-        'flask_cors',
         'werkzeug',
         'werkzeug.serving',
         'werkzeug.debug',

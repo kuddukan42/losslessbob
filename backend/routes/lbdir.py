@@ -27,6 +27,7 @@ from backend.folder_lb import (
 from backend.paths import (
     SITE_FILES_DIR,
     find_lbdir_attachment,
+    safe_join,
 )
 
 _log = logging.getLogger(__name__)
@@ -372,9 +373,9 @@ def lbdir_apply_reconcile() -> Response:
         applied, errors = [], []
 
         for r in renames:
-            src = folder / r["from"]
-            dst = folder / r["to"]
             try:
+                src = safe_join(folder, r["from"])
+                dst = safe_join(folder, r["to"])
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(src), str(dst))
                 applied.append(r)
@@ -391,14 +392,12 @@ def lbdir_apply_reconcile() -> Response:
         site_copied = []
         for sc in site_copies:
             src = Path(sc["site_path"])
-            dst = folder / sc["lbdir_rel"]
             # Security: only allow copies from within SITE_FILES_DIR
-            try:
-                src.relative_to(SITE_FILES_DIR)
-            except ValueError:
+            if not src.resolve().is_relative_to(SITE_FILES_DIR.resolve()):
                 errors.append({"site_copy": sc, "error": "site_path outside SITE_FILES_DIR"})
                 continue
             try:
+                dst = safe_join(folder, sc["lbdir_rel"])
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(str(src), str(dst))
                 site_copied.append(sc["lbdir_rel"])
@@ -453,9 +452,9 @@ def lbdir_move_extras() -> Response:
         extras_dir.mkdir(parents=True, exist_ok=True)
         moved, errors = [], []
         for rel in files:
-            src = folder / rel
-            dst = extras_dir / rel
             try:
+                src = safe_join(folder, rel)
+                dst = safe_join(extras_dir, rel)
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(src), str(dst))
                 moved.append(rel)

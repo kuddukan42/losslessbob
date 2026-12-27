@@ -1068,8 +1068,6 @@
       "adminReachable": "Se puede acceder a la interfaz web de administración.",
       "adminHttpError": "Error en la interfaz web del administrador: HTTP {{status}}",
       "adminUnreachable": "Admin web UI inalcanzable: {{error}}",
-      "passwordSet": "Contraseña establecida: la interfaz de administración requiere inicio de sesión.",
-      "passwordCleared": "Se ha borrado la contraseña: la interfaz de administración es de libre acceso.",
       "trackerFetchError": "Error de búsqueda del rastreador: {{error}}",
       "trackersLoaded": "{{count}} rastreadores cargados.",
       "trackerFetchFailed": "Error en la búsqueda del rastreador: {{error}}",

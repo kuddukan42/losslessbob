@@ -9,6 +9,7 @@ interface Window {
     flaskBase:       string
     platform:        NodeJS.Platform
     backendReady:    () => Promise<boolean>
+    apiToken:        () => Promise<string>
     setWindowBg:     (color: string) => void
     pickFolders:     () => Promise<string[]>
     pickDir:         () => Promise<string | null>

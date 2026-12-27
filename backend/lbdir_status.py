@@ -17,6 +17,7 @@ from backend.folder_lb import (
 from backend.paths import (
     SITE_FILES_DIR,
     find_lbdir_attachment,
+    safe_join,
 )
 
 _log = logging.getLogger(__name__)
@@ -136,12 +137,12 @@ def _lbdir_reconcile_text(folder: Path, manifest: "Path | None", lb_number: int)
             for prop in found.get("proposals", []):
                 if prop.get("matched_by") != "md5" or not _is_text(prop["lbdir_rel"]):
                     continue
-                dst = folder / prop["lbdir_rel"]
                 try:
+                    dst = safe_join(folder, prop["lbdir_rel"])
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(folder / prop["disk_rel"]), str(dst))
                     result["renamed"].append(prop["lbdir_rel"])
-                except OSError as exc:
+                except (OSError, ValueError) as exc:
                     result["errors"].append({"rel": prop["lbdir_rel"], "error": str(exc)})
         except Exception as exc:
             result["errors"].append({"stage": "rename", "error": str(exc)})
@@ -157,12 +158,12 @@ def _lbdir_reconcile_text(folder: Path, manifest: "Path | None", lb_number: int)
                 src.relative_to(SITE_FILES_DIR)
             except ValueError:
                 continue
-            dst = folder / prop["lbdir_rel"]
             try:
+                dst = safe_join(folder, prop["lbdir_rel"])
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(str(src), str(dst))
                 result["copied"].append(prop["lbdir_rel"])
-            except OSError as exc:
+            except (OSError, ValueError) as exc:
                 result["errors"].append({"rel": prop["lbdir_rel"], "error": str(exc)})
     except Exception as exc:
         result["errors"].append({"stage": "site_copy", "error": str(exc)})

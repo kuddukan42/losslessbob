@@ -1059,8 +1059,6 @@
       "adminReachable": "Admin web UI is reachable.",
       "adminHttpError": "Admin web UI error: HTTP {{status}}",
       "adminUnreachable": "Admin web UI unreachable: {{error}}",
-      "passwordSet": "Password set — admin UI requires login.",
-      "passwordCleared": "Password cleared — admin UI is open access.",
       "trackerFetchError": "Tracker fetch error: {{error}}",
       "trackersLoaded": "{{count}} trackers loaded.",
       "trackerFetchFailed": "Tracker fetch failed: {{error}}",

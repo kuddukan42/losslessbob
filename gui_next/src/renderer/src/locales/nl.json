@@ -1068,8 +1068,6 @@
       "adminReachable": "De beheerdersweb UI is bereikbaar.",
       "adminHttpError": "Admin web UI fout: HTTP {{status}}",
       "adminUnreachable": "Beheerdersweb UI onbereikbaar: {{error}}",
-      "passwordSet": "Wachtwoord ingesteld - beheerdersinterface vereist aanmelding.",
-      "passwordCleared": "Wachtwoord gewist - admin UI is open toegang.",
       "trackerFetchError": "Fout bij ophalen tracker: {{error}}",
       "trackersLoaded": "{{count}} trackers geladen.",
       "trackerFetchFailed": "Tracker ophalen mislukt: {{error}}",

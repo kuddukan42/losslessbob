@@ -1,3 +1,9 @@
+TODO-383: Update build tools when electron-builder drops its vulnerable packages
+Priority: Low
+Status: Open
+Added: 2026-12-26
+Description: npm audit still lists 8 (minimatch, semver, tar) under electron-builder 26.18.0, build-time only; npm's only offered fix is a downgrade to 25.1.0. Re-run npm audit when a newer 26.x is out.
+
 TODO-382: Check why qBittorrent's HTTP tracker announces hang
 Priority: Medium
 Status: Open

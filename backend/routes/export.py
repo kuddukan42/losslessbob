@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import shutil
 import threading
 from datetime import UTC
 from pathlib import Path
@@ -21,6 +22,7 @@ from backend.paths import (
     DATA_DIR,
     SITE_DIR,
     SITE_FILES_DIR,
+    safe_join,
 )
 
 _log = logging.getLogger(__name__)
@@ -216,7 +218,8 @@ def _restore_sitedata_zip(zip_path: "Path", dry_run: bool = False) -> dict:
             writing anything to disk.
 
     Returns:
-        {"restored": [{name, dest}], "conflicts": [{name, dest}]} — a
+        {"restored": [{name, dest}], "conflicts": [{name, dest}],
+        "rejected": [name]} — "rejected" entries point outside SITE_DIR; a
         "conflict" is an entry whose destination already existed (still
         overwritten unless dry_run).
     """
@@ -224,12 +227,19 @@ def _restore_sitedata_zip(zip_path: "Path", dry_run: bool = False) -> dict:
 
     restored: list[dict] = []
     conflicts: list[dict] = []
+    rejected: list[str] = []
     with zipfile.ZipFile(zip_path, "r") as zf:
         for arc_name in zf.namelist():
             if not arc_name.startswith("site/") or arc_name.endswith("/"):
                 continue
             rel = arc_name[len("site/"):]
-            dest = SITE_DIR / rel
+            try:
+                dest = safe_join(SITE_DIR, rel)
+            except ValueError:
+                _log.warning("sitedata restore: refused unsafe entry %r in %s",
+                             arc_name, zip_path)
+                rejected.append(arc_name)
+                continue
             entry = {"name": arc_name, "dest": str(dest)}
             if dest.exists():
                 conflicts.append(entry)
@@ -237,8 +247,9 @@ def _restore_sitedata_zip(zip_path: "Path", dry_run: bool = False) -> dict:
                 restored.append(entry)
             if not dry_run:
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(zf.read(arc_name))
-    return {"restored": restored, "conflicts": conflicts}
+                with zf.open(arc_name) as src, dest.open("wb") as out:
+                    shutil.copyfileobj(src, out)
+    return {"restored": restored, "conflicts": conflicts, "rejected": rejected}
 
 
 @bp.route("/api/package/restore", methods=["POST"])

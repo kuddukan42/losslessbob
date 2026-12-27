@@ -2,6 +2,7 @@
 
 import logging
 import re
+import sqlite3
 from pathlib import Path
 
 from flask import (
@@ -68,6 +69,40 @@ def _parse_lb_filter(lb_filter: str) -> list[int] | None:
     return values
 
 
+def _unknown_table(conn: sqlite3.Connection, name: str) -> "tuple[Response, int] | None":
+    """Return a 404 response unless *name* is a real table or view.
+
+    Table names cannot be bound as SQL parameters, so each one is checked against the
+    schema before it is put into a statement.
+    """
+    known = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type IN ('table','view') AND name=?", (name,)
+    ).fetchone()
+    return None if known else (jsonify({"error": f"No such table: {name}"}), 404)
+
+
+# Structural actions the free-form query box may not perform.
+_DENIED_ACTIONS = frozenset({
+    sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH, sqlite3.SQLITE_ALTER_TABLE,
+    sqlite3.SQLITE_DROP_INDEX, sqlite3.SQLITE_DROP_TABLE, sqlite3.SQLITE_DROP_TRIGGER,
+    sqlite3.SQLITE_DROP_VIEW, sqlite3.SQLITE_DROP_VTABLE,
+    sqlite3.SQLITE_DROP_TEMP_INDEX, sqlite3.SQLITE_DROP_TEMP_TABLE,
+    sqlite3.SQLITE_DROP_TEMP_TRIGGER, sqlite3.SQLITE_DROP_TEMP_VIEW,
+    sqlite3.SQLITE_CREATE_TRIGGER, sqlite3.SQLITE_CREATE_TEMP_TRIGGER,
+    sqlite3.SQLITE_CREATE_VTABLE, sqlite3.SQLITE_TRANSACTION, sqlite3.SQLITE_SAVEPOINT,
+})
+
+
+def _authorize(action: int, *_args: "str | None") -> int:
+    """SQLite authorizer callback: deny the actions in ``_DENIED_ACTIONS``."""
+    return sqlite3.SQLITE_DENY if action in _DENIED_ACTIONS else sqlite3.SQLITE_OK
+
+
+def _strip_leading_comments(sql: str) -> str:
+    """Drop whitespace, ``;`` and comments before the first keyword."""
+    return re.sub(r"\A(?:\s|;|--[^\n]*(?:\n|\Z)|/\*.*?\*/)+", "", sql, flags=re.S)
+
+
 # ── FEAT-14: DB Editor ───────────────────────────────────────────────────
 
 @bp.route("/api/dbedit/tables", methods=["GET"])
@@ -122,6 +157,8 @@ def dbedit_schema(name: str) -> Response:
     """
     try:
         conn = database.get_connection(_dbedit_db_path())
+        if (missing := _unknown_table(conn, name)) is not None:
+            return missing
         cols = conn.execute(
             f"PRAGMA table_info([{name}])"
         ).fetchall()
@@ -148,6 +185,12 @@ def dbedit_rows(name: str) -> Response:
         sort_col = request.args.get("sort_col", "")
         sort_dir = "DESC" if request.args.get("sort_dir", "asc") == "desc" else "ASC"
         conn     = database.get_connection(_dbedit_db_path())
+
+        if (missing := _unknown_table(conn, name)) is not None:
+            return missing
+        if sort_col and sort_col != "rowid" and sort_col not in {
+                c["name"] for c in conn.execute(f"PRAGMA table_info([{name}])").fetchall()}:
+            return jsonify({"error": f"Unknown column: {sort_col}"}), 400
 
         lb_filter = request.args.get("lb_number", "").strip()
         where, params = "", []
@@ -218,6 +261,8 @@ def dbedit_update_row(name: str) -> Response:
         if rowid is None or not updates:
             return jsonify({"error": "rowid and updates required"}), 400
         rconn = database.get_connection()
+        if (missing := _unknown_table(rconn, name)) is not None:
+            return missing
         valid = {c["name"] for c in
                  rconn.execute(f"PRAGMA table_info([{name}])").fetchall()}
         bad = [k for k in updates if k not in valid]
@@ -252,6 +297,8 @@ def dbedit_delete_rows(name: str) -> Response:
         rowids = (request.get_json() or {}).get("rowids", [])
         if not rowids:
             return jsonify({"error": "rowids list required"}), 400
+        if (missing := _unknown_table(database.get_connection(), name)) is not None:
+            return missing
         ph = ",".join("?" * len(rowids))
         _tbl, _ph, _rids = name, ph, list(rowids)
         deleted = database.get_write_queue().execute(
@@ -278,6 +325,8 @@ def dbedit_export(name: str) -> Response:
         import csv
         import io
         conn = database.get_connection(_dbedit_db_path())
+        if (missing := _unknown_table(conn, name)) is not None:
+            return missing
         rows = conn.execute(f"SELECT * FROM [{name}]").fetchall()
         buf  = io.StringIO()
         if rows:
@@ -287,7 +336,7 @@ def dbedit_export(name: str) -> Response:
         return Response(
             buf.getvalue(), mimetype="text/csv",
             headers={"Content-Disposition":
-                     f"attachment; filename={name}.csv"}
+                     f'attachment; filename="{re.sub(r"[^A-Za-z0-9_.-]", "_", name)}.csv"'}
         )
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -313,43 +362,40 @@ def dbedit_query() -> Response:
     query_db = str(alt_db) if alt_db is not None else str(database.DB_PATH)
     is_bv_query = alt_db is not None
 
-    upper = sql.upper()
-    for blocked in ("DROP ", "TRUNCATE ", "VACUUM", "ATTACH ", "DETACH "):
-        if upper.startswith(blocked):
-            return jsonify({
-                "error": f"Statement type blocked: {blocked.strip()}."
-                         " Use the schema editor for structural changes."
-            }), 400
-
-    is_read = any(upper.startswith(kw) for kw in
-                  ("SELECT", "PRAGMA", "WITH", "EXPLAIN", "VALUES"))
+    upper = _strip_leading_comments(sql).upper()
+    is_read = upper.startswith(("SELECT", "PRAGMA", "WITH", "EXPLAIN", "VALUES"))
     if is_bv_query and not is_read:
         return jsonify({"error": f"{Path(query_db).name} is read-only."}), 403
+
+    def _collect(cur: sqlite3.Cursor) -> dict:
+        if not cur.description:
+            return {"ok": True, "rows_affected": cur.rowcount, "columns": [], "rows": []}
+        rows = [list(r) for r in cur.fetchmany(limit)]
+        return {"columns": [d[0] for d in cur.description], "rows": rows,
+                "row_count": len(rows), "truncated": len(rows) >= limit}
+
+    def _run_write(conn: sqlite3.Connection) -> dict:
+        # The writer connection is shared, so the authorizer comes off again right away.
+        conn.set_authorizer(_authorize)
+        try:
+            return _collect(conn.execute(sql))
+        finally:
+            conn.set_authorizer(None)
+
     try:
-        if is_read:
-            conn = database.get_connection(query_db)
-            cur = conn.execute(sql)
-        else:
-            result_holder: list = []
-
-            def _run(c: object) -> None:
-                cur = c.execute(sql)  # type: ignore[attr-defined]
-                result_holder.append(cur)
-
-            database.get_write_queue().execute(_run)
-            cur = result_holder[0] if result_holder else None
-
-        if cur is not None and cur.description:
-            columns = [d[0] for d in cur.description]
-            rows = [list(r) for r in cur.fetchmany(limit)]
-            return jsonify({
-                "columns": columns,
-                "rows": rows,
-                "row_count": len(rows),
-                "truncated": len(rows) >= limit,
-            })
-        else:
-            affected = cur.rowcount if cur is not None else 0
-            return jsonify({"ok": True, "rows_affected": affected, "columns": [], "rows": []})
+        if not is_read:
+            return jsonify(database.get_write_queue().execute(_run_write))
+        # A read-only connection: a statement wrongly classed as a read cannot write.
+        conn = sqlite3.connect(f"{Path(query_db).resolve().as_uri()}?mode=ro", uri=True,
+                               timeout=30)
+        try:
+            return jsonify(_collect(conn.execute(sql)))
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError as e:
+        msg = str(e)
+        if "not authorized" in msg:
+            msg = "Statement type blocked. Use a migration for structural changes."
+        return jsonify({"error": msg}), 400
     except Exception as e:
         return jsonify({"error": str(e)}), 400

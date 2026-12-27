@@ -262,7 +262,7 @@ function TunnelBanner({ status }: { status: TunnelStatus | null }) {
     return (
       <div style={{ fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-ok-fg)', display: 'flex', alignItems: 'center', gap: 6 }}>
         <Icon name="globe" size={13} />
-        Named tunnel active — permanent URL via own domain
+        Named tunnel running on this machine — it must point to port 5180 (shares), never 5174
       </div>
     )
   }
@@ -285,7 +285,7 @@ function TunnelBanner({ status }: { status: TunnelStatus | null }) {
   return (
     <div style={{ fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-fg3)', display: 'flex', alignItems: 'center', gap: 6 }}>
       <Icon name="alert" size={13} />
-      cloudflared not found — shares are LAN-only.
+      cloudflared not found — share links only work on this computer.
       Install from <a href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/" style={{ color: 'var(--lbb-accent-mid)' }} target="_blank" rel="noreferrer">cloudflare.com</a> for internet sharing.
     </div>
   )

@@ -94,6 +94,38 @@ def trackers_get() -> Response:
 
 # ── qBittorrent Integration ───────────────────────────────────────────────
 
+def _qbt_target(data: dict) -> tuple[str, int, str, str, str]:
+    """Return the qBittorrent address and credentials for one request.
+
+    Stored credentials are only ever sent to the address saved in the settings. A
+    request that names another host or port must bring its own.
+
+    Args:
+        data: Request body with optional host, port, username, password, api_key.
+
+    Returns:
+        ``(host, port, username, password, api_key)``.
+
+    Raises:
+        ValueError: If the address differs from the saved one and no credentials came
+            with the request.
+    """
+    from backend.credentials import SERVICE_QBT, SERVICE_QBT_KEY, get_credentials
+
+    saved = (database.get_meta("qbt_host") or "localhost",
+             int(database.get_meta("qbt_port") or 8080))
+    target = (data.get("host") or saved[0], int(data.get("port") or saved[1]))
+    username, password = data.get("username") or "", data.get("password") or ""
+    api_key = data.get("api_key") or ""
+    if not api_key and not username:
+        if target != saved:
+            raise ValueError("credentials are required for a host other than the saved one")
+        _, api_key = get_credentials(SERVICE_QBT_KEY)
+        if not api_key:
+            username, password = get_credentials(SERVICE_QBT)
+    return (*target, username, password, api_key or "")
+
+
 @bp.route("/api/qbt/test", methods=["POST"])
 def qbt_test() -> Response:
     """Test qBittorrent WebUI connectivity.
@@ -101,18 +133,9 @@ def qbt_test() -> Response:
     Body: {host, port, username?, password?, api_key?} — credentials optional (uses keyring).
     """
     try:
-        from backend.credentials import SERVICE_QBT, SERVICE_QBT_KEY, get_credentials
         from backend.qbittorrent import test_connection
         data = request.get_json() or {}
-        host = data.get("host") or database.get_meta("qbt_host") or "localhost"
-        port = int(data.get("port") or database.get_meta("qbt_port") or 8080)
-        api_key = data.get("api_key") or ""
-        if not api_key:
-            _, api_key = get_credentials(SERVICE_QBT_KEY)
-        username = data.get("username") or ""
-        password = data.get("password") or ""
-        if not api_key and not username:
-            username, password = get_credentials(SERVICE_QBT)
+        host, port, username, password, api_key = _qbt_target(data)
         return jsonify(test_connection(host, port, username, password, api_key))
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)}), 500
@@ -128,20 +151,11 @@ def qbt_add() -> Response:
     torrents for those entries (latest record per LB).
     """
     try:
-        from backend.credentials import SERVICE_QBT, SERVICE_QBT_KEY, get_credentials
         from backend.qbittorrent import add_torrent_from_db
         data = request.get_json() or {}
-        host = data.get("host") or database.get_meta("qbt_host") or "localhost"
-        port = int(data.get("port") or database.get_meta("qbt_port") or 8080)
+        host, port, username, password, api_key = _qbt_target(data)
         category = data.get("category") or database.get_meta("qbt_category") or ""
         tags = data.get("tags") or database.get_meta("qbt_tags") or ""
-        api_key = data.get("api_key") or ""
-        if not api_key:
-            _, api_key = get_credentials(SERVICE_QBT_KEY)
-        username = data.get("username") or ""
-        password = data.get("password") or ""
-        if not api_key and not username:
-            username, password = get_credentials(SERVICE_QBT)
 
         results = []
         if data.get("torrent_id"):
@@ -208,13 +222,9 @@ def qbt_add() -> Response:
 def qbt_tracker_status() -> Response:
     """Per-torrent tracker status. Body: {hashes: [...], host?, port?}."""
     try:
-        from backend.credentials import SERVICE_QBT, SERVICE_QBT_KEY, get_credentials
         from backend.qbt_seeding import tracker_status
         data = request.get_json() or {}
-        host = data.get("host") or database.get_meta("qbt_host") or "localhost"
-        port = int(data.get("port") or database.get_meta("qbt_port") or 8080)
-        _, api_key = get_credentials(SERVICE_QBT_KEY)
-        username, password = ("", "") if api_key else get_credentials(SERVICE_QBT)
+        host, port, username, password, api_key = _qbt_target(data)
         hashes = [str(h).lower() for h in data.get("hashes") or []]
         return jsonify({"ok": True, "status": tracker_status(
             hashes, host, port, username, password, api_key or "")})
@@ -232,18 +242,9 @@ def qbt_remove(torrent_id: int) -> Response:
     Returns: {ok, error?}
     """
     try:
-        from backend.credentials import SERVICE_QBT, SERVICE_QBT_KEY, get_credentials
         from backend.qbittorrent import check_torrent_presence, remove_torrent
         data = request.get_json(silent=True) or {}
-        host = data.get("host") or database.get_meta("qbt_host") or "localhost"
-        port = int(data.get("port") or database.get_meta("qbt_port") or 8080)
-        api_key = data.get("api_key") or ""
-        if not api_key:
-            _, api_key = get_credentials(SERVICE_QBT_KEY)
-        username = data.get("username") or ""
-        password = data.get("password") or ""
-        if not api_key and not username:
-            username, password = get_credentials(SERVICE_QBT)
+        host, port, username, password, api_key = _qbt_target(data)
 
         conn = database.get_connection()
         row = conn.execute(

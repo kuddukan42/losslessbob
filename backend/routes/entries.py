@@ -185,7 +185,10 @@ def get_attachment(lb_number: int, filename: str) -> Response:
     file_path = attachment_path(row["filename"])
     if not file_path.exists():
         abort(404)
-    return send_file(str(file_path))
+    resp = send_file(str(file_path))
+    # Scraped HTML shares this origin with the API, so it must never run scripts.
+    resp.headers["Content-Security-Policy"] = "sandbox"
+    return resp
 
 
 @bp.route("/api/attachments/reconcile", methods=["POST"])

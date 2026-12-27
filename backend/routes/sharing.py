@@ -1,16 +1,15 @@
-"""File-sharing routes: create/list/revoke shares, file/zip downloads, tunnel status (TODO-369)."""
+"""File-sharing routes: create/list/revoke shares, tunnel status (TODO-369).
+
+The download routes live in ``share_public`` and are served on their own port.
+"""
 
 import logging
 from pathlib import Path
 
 from flask import (
     Blueprint,
-    Response,
-    abort,
     jsonify,
     request,
-    send_file,
-    stream_with_context,
 )
 
 from backend import db as database
@@ -47,6 +46,7 @@ def share_create():
         if not Path(folder_path).is_dir():
             return jsonify({"error": f"folder not found: {folder_path}"}), 404
 
+        sharing.start_share_server()
         tunnel_url = None
         if use_tunnel and not sharing.is_tunnel_alive():
             tunnel_url = sharing.start_cloudflare_tunnel()
@@ -56,7 +56,7 @@ def share_create():
         result = sharing.create_share(folder_path, ttl_hours=ttl_hours, lb_number=lb_number)
         token = result["token"]
 
-        base = tunnel_url or request.host_url.rstrip("/")
+        base = tunnel_url or f"http://127.0.0.1:{sharing.SHARE_PORT}"
         share_url = f"{base}/api/share/{token}/"
 
         return jsonify({
@@ -68,57 +68,6 @@ def share_create():
         })
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-
-
-@bp.route("/api/share/<token>/", methods=["GET"])
-def share_listing(token):
-    """Serve the self-contained HTML file listing for a share.
-
-    Args:
-        token: Share token.
-    """
-    share = sharing.get_share(token)
-    if share is None:
-        abort(404)
-    base_url = request.url.rstrip("/")
-    html = sharing.render_listing(token, share, base_url)
-    return Response(html, mimetype="text/html")
-
-
-@bp.route("/api/share/<token>/file/<path:filename>", methods=["GET"])
-def share_file(token, filename):
-    """Serve a single audio file from a share (supports Range / 206).
-
-    Args:
-        token: Share token.
-        filename: Bare filename within the share folder.
-    """
-    share = sharing.get_share(token)
-    if share is None:
-        abort(404)
-    if filename not in share["files"]:
-        abort(404)
-    full_path = Path(share["folder_path"]) / filename
-    return send_file(full_path, conditional=True, as_attachment=True)
-
-
-@bp.route("/api/share/<token>/zip", methods=["GET"])
-def share_zip(token):
-    """Stream the entire share as a ZIP archive (chunked transfer).
-
-    Args:
-        token: Share token.
-    """
-    share = sharing.get_share(token)
-    if share is None:
-        abort(404)
-    lb = share.get("lb_number") or "share"
-    disposition = f'attachment; filename="LB-{lb:05d}.zip"' if isinstance(lb, int) else f'attachment; filename="{lb}.zip"'
-    return Response(
-        stream_with_context(sharing.stream_zip(share["folder_path"], share["files"])),
-        mimetype="application/zip",
-        headers={"Content-Disposition": disposition},
-    )
 
 
 @bp.route("/api/share/list", methods=["GET"])

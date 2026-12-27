@@ -1,5 +1,6 @@
 """Central path resolver — handles normal Python, PyInstaller frozen, and portable ZIP builds."""
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -78,14 +79,45 @@ def detail_url(lb: int | str) -> str:
     return f"{SITE_BASE_URL}/detail/LB-{int(lb):05d}.html"
 
 
+def safe_join(base: "Path | str", rel: str) -> Path:
+    """Join an untrusted relative path to *base*, refusing anything that leaves it.
+
+    Use for every name read from a manifest, archive, torrent, web page or request.
+
+    Args:
+        base: Directory the result must stay inside.
+        rel: Untrusted relative path, with ``/`` or ``\\`` separators.
+
+    Returns:
+        ``base / rel``, unresolved.
+
+    Raises:
+        ValueError: If *rel* is empty, absolute, has a drive letter or ``..``, or
+            passes through a symlink that leads outside *base*.
+    """
+    text = str(rel)
+    parts = re.split(r"[/\\]", text)
+    if (not text.strip("./\\ ") or "\0" in text or not parts[0] or ".." in parts
+            or re.match(r"[A-Za-z]:([/\\]|$)", text)):
+        raise ValueError(f"unsafe path: {rel!r}")
+    dest = Path(base) / text
+    # The parent, not dest itself: moving a symlink that sits in base is fine.
+    if not dest.parent.resolve().is_relative_to(Path(base).resolve()):
+        raise ValueError(f"path leaves its folder: {rel!r}")
+    return dest
+
+
 def attachment_path(filename: str) -> "Path":
     """Return the local path for an attachment file using its ORIGINAL filename.
 
     Args:
         filename: Original filename as stored in entry_files.filename,
                   e.g. ``LBF-01234-lbdir.txt``.
+
+    Raises:
+        ValueError: If the name would lead outside ``SITE_FILES_DIR``.
     """
-    return SITE_FILES_DIR / filename
+    return safe_join(SITE_FILES_DIR, filename)
 
 
 def find_lbdir_attachment(lb_number: int, xref: int = 0) -> "Path | None":

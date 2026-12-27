@@ -309,8 +309,6 @@ def db_settings() -> Response:
                     "file_verify_budget_seconds", "file_verify_files_per_mount",
                     "scanner_roots", "scanner_excludes"]
             result = {k: database.get_meta(k) for k in keys}
-            # Return "set" or "" for web_password — never expose the actual value
-            result["web_password"] = "set" if database.get_meta("web_password") else ""
             result["data_dir"] = str(DATA_DIR)
             return jsonify(result)
     except Exception as e:

@@ -21,13 +21,13 @@ GUI (Next) Conventions · Notable Implementation Details · Change Log
 | Layer | Technology | Version |
 |-------|------------|---------|
 | GUI | Electron + React + TypeScript | electron-vite |
-| REST backend | Flask + Flask-CORS | 3.0.3 / 4.0.1 |
-| WSGI server (optional) | Waitress | 3.0.0 |
+| REST backend | Flask (Werkzeug), loopback only; `backend/access_guard.py` | 3.1.3 (3.1.9) |
+| WSGI server (optional) | Waitress | 3.0.1 |
 | Database | SQLite3 | (stdlib) |
 | Checksum pre-filter | numpy (sorted hash array, `db._ChecksumFilter`) | 2.4.6 |
 | Fast hashing | xxhash | 3.7.0 |
 | Web scraping | BeautifulSoup4 + lxml | 4.12.3 / 6.1.0 |
-| HTTP client | Requests | 2.32.3 |
+| HTTP client | Requests (urllib3 / certifi) | 2.33.0 (2.8.0 / 2026.10.18) |
 | File watching | Watchdog | 4.0.1 |
 | Torrent generation | torf | 4.3.1 |
 | Credential storage | keyring | 25.7.0 |
@@ -62,7 +62,7 @@ so `TMPDIR=~/.cache/pip-tmp`).
 ```
 losslessbob/
 ├── cli.py                    # Headless CLI: lookup / search / stats / import / serve / checksum-audit
-├── run_backend.py            # Headless entrypoint: Flask only, no GUI (phone/LAN use)
+├── run_backend.py            # Headless entrypoint: Flask only, no GUI (127.0.0.1 only)
 ├── requirements.txt
 ├── requirements-dev.txt      # Dev-only tools: ruff, pre-commit, pytest (CI installs this; not bundled in builds)
 ├── .github/workflows/
@@ -77,6 +77,7 @@ losslessbob/
 │   ├── lbdir_status.py       # LBDIR verify verdict helpers + cached per-LB status (forum gate, pipeline rows; TODO-369)
 │   ├── scrape_worker.py      # Single scrape / download-pages worker thread guard (TODO-369)
 │   ├── spectro_worker.py     # Spectrogram batch worker state + thread body (TODO-369)
+│   ├── access_guard.py       # Loopback Host check, origin check, API token (X-LB-Token, data/api_token), CORS headers
 │   ├── activity.py           # TODO-262: unified activity aggregator — JOB_ADAPTERS table + snapshot() (/api/activity/jobs), SSE tee registry track()
 │   ├── platform_utils.py     # Cross-platform process helpers (open_in_vlc)
 │   ├── resources/
@@ -2487,6 +2488,9 @@ Uploader location: `LB_PDUPLOAD_DIR` (default `~/Documents/projects/protondrive_
 | POST | `/api/trading/batch-compare` | `{friend_ids, mode: all|want|offer, q, limit, offset}` → friends × shows matrix with per-row best trade partner (TODO-251). |
 
 ### File Sharing (Cloudflare Tunnel)
+The three download routes (`/api/share/<token>/…`, `routes/share_public.py`) are served only by the
+share server on 127.0.0.1:5180, which is what the tunnel points at. The rest are on 5174.
+
 | Method | Route | Description |
 |--------|-------|-------------|
 | POST | `/api/share/create` | Create a new file share for a collection entry folder. |

@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO
 
+from backend.paths import safe_join
 from backend.torrent_verify import TorrentInfo, verify_folder
 
 logger = logging.getLogger(__name__)
@@ -878,8 +879,14 @@ def _overlay_dest(target_dir: Path, rel_path: str) -> Path:
 
     Returns:
         The absolute destination path.
+
+    Raises:
+        ValueError: If the path would lead outside the overlay.
     """
-    return target_dir / Path(rel_path).relative_to(Path(rel_path).parts[0])
+    inner = Path(*Path(rel_path).parts[1:])
+    if not inner.parts:
+        return target_dir
+    return safe_join(target_dir, str(inner))
 
 
 def build_overlay(plan: OverlayPlan, dry_run: bool = False, fetcher=None) -> dict:

@@ -79,7 +79,7 @@ function navCommands(): PaletteCommand[] {
         keywords: [item.label],
         section: 'screens',
         curatorOnly: group.gatedGroup === true,
-        run: ({ navigate }) => navigate(navPathForId(item.id)),
+        run: ({ navigate }) => { void navigate(navPathForId(item.id)) },
       })
     }
   }

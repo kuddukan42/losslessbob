@@ -1,7 +1,10 @@
 # Core
-flask==3.0.3
-flask-cors==4.0.1
-requests==2.32.3
+flask==3.1.3
+requests==2.33.0
+# Pulled in by flask/requests; pinned for security fixes.
+werkzeug==3.1.9
+urllib3==2.8.0
+certifi==2026.10.18
 beautifulsoup4==4.12.3
 lxml==6.1.0
 torf==4.3.1
@@ -14,7 +17,7 @@ watchdog==4.0.1
 # Imported directly by backend/file_integrity.py.
 xxhash==3.7.0
 
-waitress==3.0.0
+waitress==3.0.1
 
 # Audio processing (Concert Ranker)
 numpy==2.4.6

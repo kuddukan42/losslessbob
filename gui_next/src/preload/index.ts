@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   flaskBase:       `http://127.0.0.1:${FLASK_PORT}`,
   platform:        process.platform,
   backendReady:    (): Promise<boolean> => ipcRenderer.invoke('backend:ready'),
+  apiToken:        (): Promise<string>  => ipcRenderer.invoke('backend:token'),
   setWindowBg:     (color: string): void => ipcRenderer.send('theme:windowBg', color),
   pickFolders:     (): Promise<string[]>      => ipcRenderer.invoke('dialog:pickFolders'),
   pickDir:         (): Promise<string | null> => ipcRenderer.invoke('dialog:pickDir'),

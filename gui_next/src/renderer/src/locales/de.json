@@ -1068,8 +1068,6 @@
       "adminReachable": "Die Web-UI der Verwaltung ist erreichbar.",
       "adminHttpError": "Admin Web UI-Fehler: HTTP {{status}}",
       "adminUnreachable": "Admin Web UI unerreichbar: {{error}}",
-      "passwordSet": "Passwort festgelegt - Admin-UI erfordert Anmeldung.",
-      "passwordCleared": "Passwort gelöscht - Admin-UI ist frei zugänglich.",
       "trackerFetchError": "Tracker-Fehler beim Abrufen: {{error}}",
       "trackersLoaded": "{{count}} Tracker geladen.",
       "trackerFetchFailed": "Tracker-Abfrage fehlgeschlagen: {{error}}",

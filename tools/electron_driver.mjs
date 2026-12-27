@@ -107,10 +107,20 @@ const PREVIEW_PORT = 4173
 // LB_DRIVER_FLASK_PORT points the stubbed renderer at a side backend (e.g. one
 // on a DB copy) when 5174 is someone else's; Electron mode ignores it.
 const SHIM_PORT = parseInt(process.env.LB_DRIVER_FLASK_PORT ?? '', 10) || 5174
+// Written by the backend (backend/access_guard.py); a side backend on another app root
+// sets LOSSLESSBOB_APP_ROOT.
+function readApiToken() {
+  try {
+    return readFileSync(join(process.env.LOSSLESSBOB_APP_ROOT || ROOT, 'data/api_token'), 'utf8').trim()
+  } catch {
+    return ''
+  }
+}
 const API_SHIM = `
   window.api = {
     flaskPort: ${SHIM_PORT},
     flaskBase: 'http://127.0.0.1:${SHIM_PORT}',
+    apiToken: async () => ${JSON.stringify(readApiToken())},
     pickFolders: async () => [],
     pickDir: async () => null,
     pickFile: async () => null,

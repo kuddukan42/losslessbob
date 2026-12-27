@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -150,6 +151,22 @@ class TorrentInfo:
         return ranges
 
 
+def _check_segments(parts: list[str], name: str) -> None:
+    """Refuse a torrent path that would lead outside the torrent's own folder.
+
+    Args:
+        parts: Path segments as written in the torrent.
+        name: The torrent's root name, for the message.
+
+    Raises:
+        BencodeError: If a segment is empty, absolute, or contains ``.``/``..`` steps.
+    """
+    for part in parts:
+        steps = re.split(r"[/\\]", part)
+        if not steps[0] or ".." in steps or part == "." or re.match(r"[A-Za-z]:[/\\]", part):
+            raise BencodeError(f"unsafe path in torrent {name!r}: {part!r}")
+
+
 def read_torrent(torrent_path: str | Path) -> TorrentInfo:
     """Parse a .torrent file.
 
@@ -181,6 +198,7 @@ def read_torrent(torrent_path: str | Path) -> TorrentInfo:
     except (KeyError, AttributeError, TypeError) as exc:
         raise BencodeError(f"info dict missing required key: {exc}") from exc
 
+    _check_segments([name], name)
     if not isinstance(pieces, bytes) or len(pieces) % 20:
         raise BencodeError("pieces is not a multiple of 20 bytes")
 
@@ -192,6 +210,7 @@ def read_torrent(torrent_path: str | Path) -> TorrentInfo:
         for entry in info[b"files"]:
             parts = [p.decode("utf-8", "replace") for p in entry[b"path"]]
             files.append((str(Path(name, *parts)), int(entry[b"length"])))
+            _check_segments(parts, name)
 
     return TorrentInfo(
         name=name,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 import threading
 import time
@@ -30,7 +31,11 @@ from backend.paths import (
     to_long_path,
 )
 
+logger = logging.getLogger(__name__)
+
 BASE_URL = SITE_BASE_URL
+# A bare file name: the link text decides where the download is written.
+_ATTACHMENT_NAME = re.compile(r"LBF-[^/\\\0]+")
 DETAIL_URL = BASE_URL + "/detail/LB-{n}.html"
 FILE_URL = BASE_URL + "/files/{filename}"
 BYNUMBER_URL = BASE_URL + "/bynumber/LBM-bynumber.html"
@@ -424,6 +429,9 @@ def scrape_entry(
         href = a["href"].strip()
         if "/files/LBF-" in href:
             filename = href.split("/files/")[-1].strip()
+            if not _ATTACHMENT_NAME.fullmatch(filename):
+                logger.warning("scraper: ignored attachment link with an unsafe name: %r", href)
+                continue
             clean = re.sub(r'^LBF-\d+-', '', filename)
             full_url = BASE_URL + "/files/" + filename
             file_links.append((filename, clean, full_url))

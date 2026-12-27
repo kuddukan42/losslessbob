@@ -1,3 +1,17 @@
+[2026-12-26] — Security fixes: backend is local-only, path checks, separate share server
+Changed: run_backend.py, backend/app.py: listen on 127.0.0.1 only (tj: no LAN needed); flask-cors removed
+Added: backend/access_guard.py: refuses non-loopback Host headers and unknown origins; browser callers other than the backend's own pages need the X-LB-Token header (data/api_token, mode 0600). curl, cli.py and tools/ need no token. The GUI adds it in lib/api.ts
+Changed: backend/sharing.py, routes/share_public.py: share downloads run on their own server, 127.0.0.1:5180; the tunnel points there and no longer exposes the API. File names on the share page are escaped
+Fixed: backend/sharing.py: the share page always failed with a 500 (CSS braces broke str.format)
+Added: backend/paths.py: safe_join(); used for lbdir reconcile, site-data restore, scraper attachments, site crawler, torrents and seed overlays. A crafted lbdir, zip, link or torrent can no longer write outside its folder
+Fixed: backend/routes/torrents.py: saved qBittorrent credentials are sent only to the saved host and port
+Fixed: backend/routes/dbedit.py: query box reads on a read-only connection and blocks structural statements with an SQLite authorizer; table and sort names are checked
+Changed: backend/routes/entries.py: scraped attachments are served with a CSP sandbox. Database set to mode 0600 and data/backups to 0700 at start
+Removed: the "web password" setting and its Setup field: it protected no existing page
+Changed: gui_next/src/main/index.ts: windows sandboxed, only http(s) links open outside, the window cannot navigate away
+Changed: requirements.txt: flask 3.1.3, requests 2.33.0, waitress 3.0.1; werkzeug 3.1.9, urllib3 2.8.0, certifi 2026.10.18 pinned. gui_next: react-router 7, electron-builder 26, npm audit fix (37 -> 8, none in the shipped app)
+Added: tests/test_security_guards.py
+
 [2026-12-26] — LB collection switched to MEDIA8; TUIT and WTRF seeding tested there (TODO-378)
 Changed: live DB + qBittorrent: tools/lb_migrate.py switch --apply moved 12,854 torrents and 307,523 app rows to /mnt/MEDIA8, confirm passed (backups data/backups/pre_lb_switch_20261226_191113_*.db); overlay_isolate --apply locked 3,125 files in 206 torrents, then the 144 torrents left stopped were started
 Changed: live DB: 608 old tuit_downloads/wtrf_downloads rows got their current MEDIA8 seed_folder (backup losslessbob_preSeedFolders_20261226_200542.db, list data/logs/seed_folder_update_20261226_200542.csv); 1,274 rows of retired or removed torrents left as they were
