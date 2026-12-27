@@ -1,3 +1,6 @@
+[2026-12-26] — LB-15943 repaired: no damaged track LB lists is left (TODO-381 closed)
+Changed: live collection (MEDIA8/LB-Public and DYLAN2 LB-15943 folders): the rebuilt Disc Two Track 12 (LB MD5 and FFP) is in place; the broken file is kept beside it as "bd Tokyo 20.02.1978 Disc Two Track 12-fixed-original broken.flac" (tj); note updated. Both copies re-read, decode clean
+Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261226_180822.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (4 folders with damaged extras left, the kept LB-15943 file included)
 [2026-12-26] — LB-15943 Disc Two Track 12 rebuilt byte for byte from LB-1018 (TODO-381)
 Added: /mnt/DATA0/tmp/lb_damaged_fix/LB-15943: rebuilt track with LB's MD5 and FFP, decodes clean; not yet put in the collection
 Added: live collection (MEDIA8/LB-Public and DYLAN2 LB-15943 folders): "LB-15943 d2t12 note.txt", what is broken, where it came from and how the track was rebuilt; no audio changed
