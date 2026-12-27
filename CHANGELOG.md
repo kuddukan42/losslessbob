@@ -1,3 +1,9 @@
+[2026-12-26] — LB-15943 Disc Two Track 12 rebuilt byte for byte from LB-1018 (TODO-381)
+Added: /mnt/DATA0/tmp/lb_damaged_fix/LB-15943: rebuilt track with LB's MD5 and FFP, decodes clean; not yet put in the collection
+Added: live collection (MEDIA8/LB-Public and DYLAN2 LB-15943 folders): "LB-15943 d2t12 note.txt", what is broken, where it came from and how the track was rebuilt; no audio changed
+Changed: data/exports/lb_migrate: copy_state.db row added for the note (backup data/backups/copy_state_pre_note_20261226_*.db)
+Found: the torrent of WTRF topic 43431 (2024-02-04) was made from the broken file: ours passes all 882 piece checks. The first torrent (topic 43421) differs in the last piece only; neither the broken nor the rebuilt track matches it
+Found: FLAC 1.2.1 built with gcc -mfpmath=387 gives the same bytes as the old 32-bit encoder; a plain x86-64 build does not (547 of 646 frames differ)
 [2026-12-26] — 5 more damaged tracks repaired, one LB track left (TODO-381)
 Changed: live collection (MEDIA8 and the matching DYLAN1/DYLAN2 folders): LB-9905 d2t05, private LB-11805 d1t10 and LB-5839 d2t05 (LB MD5 and FFP), LB-12181 d18 2 and d18 7 (the folder's own MD5 and FFP; LB lists none) replaced from a Dropbox folder tj was sent; all 10 files re-read, MD5 right, decode clean. Damaged originals in /mnt/DATA0/tmp/lb_damaged_originals
 Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261226_174651.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (28 tracks in 4 folders left, 27 of them unlisted extras)
