@@ -17,8 +17,8 @@ Added: live collection (MEDIA8): 243 absent tracks copied into 11 LBs (141 from 
 Fixed: live collection (MEDIA8): 54 tracks rebuilt to LB's exact MD5 with older FLAC builds (LB-5223 and 7998: later-added tags removed; LB-6120 disc 1: 1.1.2 -8 with a 1.1.0 vendor string, no seektable or padding; LB-6926, 11051, 14602: 1.2.1 -6, SSE maths). Encoders in /mnt/DATA0/tmp/lb_flac_versions/bin, test scripts in data/exports/media8_audit/encoder_tools
 Changed: live qBittorrent: the 21 TUIT torrents seed from MEDIA8/TUIT Seeds, hardlinked to the collection; LB-1198 and LB-11188's older torrents got their own folders in WTRF Seeds. All 100%
 Changed: live DB: 21 tuit_downloads rows, file_inventory and paths updated (backups data/backups/pre_*_20261226_*.db and *_20261227_*.db)
-Fixed: live collection (MEDIA8): LB-6120 disc 2 (6 tracks) replaced with LB's exact files from TUIT record 968, and its six checksum files placed
-Result: 16,488 LBs hold every MD5 LB lists; 15,155 of 15,694 match their lbdir in full
+Fixed: live collection (MEDIA8): LB-6120 disc 2 (6 tracks) replaced with LB's exact files from TUIT record 968, and its six checksum files placed; its torrent seeds from TUIT Seeds. LB-8997's absent track added from its TUIT seed
+Result: 16,489 LBs hold every MD5 LB lists; 15,157 of 15,694 match their lbdir in full
 Found: BUG-407 (lbdir check pairs shntool hashes by name only); open gaps in TODO-384
 
 [2026-12-26] — Security fixes: backend is local-only, path checks, separate share server
