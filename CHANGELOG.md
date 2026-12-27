@@ -1,3 +1,12 @@
+[2026-12-27] — "Local Problems" notes for the 57 LBs with audio gaps, lbdir check fixed for same-named discs, 44 new LBs checked
+Added: backend/checksum_utils.py: LOCAL_PROBLEMS_DIRNAME, PROBLEM_DIRNAMES: `Local Problems/` holds notes about faults in our copy, `LB Problems/` stays for errors in LB's own records; both are skipped by lbdir checks, checksums, torrents, overlays, uploads and the audit
+Added: live collection (MEDIA8): `Local Problems/LB-NNNNN local problem.txt` in 57 LB folders: status, what is wrong, what we have, what was tried, and the tracks needed with LB's MD5. Listed in data/exports/media8_audit/problem_files.csv
+Fixed: backend/checksum_utils.py: _pair_shntool_names(): shntool hashes are paired by disc folder and name, so same-named tracks on two discs no longer give false fails; 460 lbdirs were affected (BUG-407). Tests in tests/test_lbdir_shntool_pairing.py
+Changed: tools/audit_media8.py: also reads read_after_move.jsonl, the MD5s of LBs filed after the move
+Checked: the 44 LBs filed today (16739-16785, 35.6 GB, 808 FLACs): every LB MD5 and FFP is there and all decode. LB-16748 lacks its .ffp and .md5; none of the 44 folders has its lbdir yet
+Changed: wanted_audio.csv: reasons corrected. LB-902, 1121, 1920, 2964, 10661 and 15712 hold a version LB lists under an xref; LB-8164 holds LB-3718. LB-3231's 38 tracks are on MEDIA8 in LB-1264, and LB-15327's WAV can be made exactly from its .aif (neither done yet)
+Found: BUG-409 (the lbdir check can take a same-named track from another disc for an absent one)
+
 [2026-12-27] — Standard "LB Problems" folder inside LB folders, 12 odd LB MD5s settled
 Added: backend/checksum_utils.py: PROBLEMS_DIRNAME, is_problem_evidence(): `LB Problems/` holds notes and evidence and never counts as part of the LB
 Changed: checksum_utils.py, torrent_maker.py, seed_overlay.py, tuit_upload.py, tools/audit_media8.py, tools/restore_lbdir_paths.py: skip that folder. Tests in tests/test_lb_problems_folder.py

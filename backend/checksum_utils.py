@@ -7,6 +7,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
 
 from backend.paths import safe_join, to_long_path
@@ -96,22 +97,72 @@ RENAME_LOG_NAME = 'rename_log.txt'
 # Destination subfolder used by /api/lbdir/move_extras.
 EXTRAS_DIRNAME = 'extras'
 
-# Standard subfolder of an LB folder for notes and evidence about a problem with
-# that LB. Its files are never tracks of the LB, whatever their names or MD5s.
+# Standard subfolders of an LB folder for notes and evidence. Their files are never
+# tracks of the LB, whatever their names or MD5s.
+# LB Problems: something is wrong in LB's own records, and our files are fine.
 PROBLEMS_DIRNAME = 'LB Problems'
+# Local Problems: our copy is at fault (absent, damaged or not LB's files).
+LOCAL_PROBLEMS_DIRNAME = 'Local Problems'
+PROBLEM_DIRNAMES = (PROBLEMS_DIRNAME, LOCAL_PROBLEMS_DIRNAME)
 
 
 def is_problem_evidence(rel_path: str) -> bool:
-    """Whether a file belongs to the folder's ``LB Problems/`` evidence.
+    """Whether a file belongs to ``LB Problems/`` or ``Local Problems/``.
 
     Args:
         rel_path: Path relative to the LB folder, with ``/`` separators.
 
     Returns:
-        True for everything under an ``LB Problems/`` folder at any depth: one LB's
-        folder can sit inside another's.
+        True for everything under such a folder at any depth: one LB's folder can
+        sit inside another's.
     """
-    return PROBLEMS_DIRNAME in rel_path.split('/')[:-1]
+    return any(part in PROBLEM_DIRNAMES for part in rel_path.split('/')[:-1])
+
+
+def _pair_shntool_names(shn_names: Iterable[str], listed: Iterable[str]) -> dict[str, str | None]:
+    """Pair the shntool sections' file names with the MD5/FFP sections' names.
+
+    shntool writes spaces and symbols as underscores, and its disc folder can be
+    absent or wrong. The folder and name are compared first; the bare name decides
+    only when a single listed file has it (BUG-407).
+
+    Args:
+        shn_names: Names from the shntool sections.
+        listed: Names from the MD5 and FFP sections.
+
+    Returns:
+        Each shntool name with its listed name, with itself when no listed file has
+        that name, or with None when it cannot be told which listed file it is for.
+    """
+    def loose(name: str) -> str:
+        return re.sub(r'[^a-z0-9/]', '_', name.lower().replace('\\', '/'))
+
+    by_path: dict[str, set[str]] = {}
+    by_name: dict[str, set[str]] = {}
+    for name in listed:
+        key = loose(name)
+        by_path.setdefault(key, set()).add(name)
+        by_name.setdefault(key.rsplit('/', 1)[-1], set()).add(name)
+
+    pairs: dict[str, str | None] = {}
+    unpaired = []
+    for name in shn_names:
+        same_path = by_path.get(loose(name), set())
+        if name in same_path:
+            pairs[name] = name
+        elif len(same_path) == 1:
+            pairs[name] = next(iter(same_path))
+        else:
+            unpaired.append(name)
+    taken = set(pairs.values())
+    for name in unpaired:
+        same_name = by_name.get(loose(name).rsplit('/', 1)[-1], set())
+        if not same_name:
+            pairs[name] = name
+        else:
+            free = same_name - taken
+            pairs[name] = next(iter(free)) if len(same_name) == 1 and free else None
+    return pairs
 
 
 def _is_reconciled_extra(rel_path: str) -> bool:
@@ -119,7 +170,7 @@ def _is_reconciled_extra(rel_path: str) -> bool:
 
     Once extras have been moved to ``extras/`` and a rename has logged to
     ``rename_log.txt``, those entries are no longer "stray" files and shouldn't
-    keep the lbdir status stuck on extra_files. The same goes for ``LB Problems/``.
+    keep the lbdir status stuck on extra_files. The same goes for the problem folders.
     """
     return (rel_path == RENAME_LOG_NAME or rel_path.startswith(EXTRAS_DIRNAME + '/')
             or is_problem_evidence(rel_path))
@@ -951,26 +1002,16 @@ def verify_folder_lbdir(folder_path, lbdir_path):
 
     # shntool replaces spaces AND special chars (e.g. '&') with underscores, so the
     # shntool-hash section's filenames differ from the md5 section's disk filenames.
-    # Normalize both to "only alphanumerics kept, everything else → '_'" for matching,
-    # then remap shntool keys to md5 canonical names to avoid duplicate file rows.
-    def _norm(name: str) -> str:
-        # Use basename only so shntool entries (bare or wrong-disc-prefixed)
-        # still remap to the md5 canonical key regardless of directory prefix.
-        basename = re.split(r'[/\\]', name)[-1]
-        return re.sub(r'[^a-z0-9]', '_', basename.lower())
-
-    norm_to_canon: dict[str, str] = {_norm(k): k for k in set(md5_map) | set(ffp_map)}
-    shn_map: dict[str, str] = {}
-    key_remap: dict[str, str] = {}
-    for k, v in raw_shn_map.items():
-        canon = norm_to_canon.get(_norm(k), k)
-        shn_map[canon] = v
-        if canon != k:
-            key_remap[k] = canon
+    # Remap shntool keys to the md5 section's names to avoid duplicate file rows. A
+    # hash whose disc is unknown is left out: the listed files are still MD5-checked.
+    pairs = _pair_shntool_names(
+        set(raw_shn_map) | {e['filename'] for e in parsed['shntool_len']},
+        set(md5_map) | set(ffp_map))
+    shn_map: dict[str, str] = {
+        pairs[k]: v for k, v in raw_shn_map.items() if pairs[k] is not None}
     len_map: dict[str, dict] = {
-        key_remap.get(e['filename'], norm_to_canon.get(_norm(e['filename']), e['filename'])): e
-        for e in parsed['shntool_len']
-    }
+        pairs[e['filename']]: e for e in parsed['shntool_len']
+        if pairs[e['filename']] is not None}
 
     all_files = set(md5_map) | set(ffp_map) | set(shn_map)
     files = []

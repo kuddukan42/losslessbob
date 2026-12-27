@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-407: verify_folder_lbdir pairs shntool hashes by file name only, so same-named tracks on different discs give false fails
+Status: Fixed
+File(s): backend/checksum_utils.py:907
+Reported: 2026-12-27
+Fixed: 2026-12-27
+Root cause: verify_folder_lbdir compared shntool names to the MD5/FFP names by bare file name, so Disc1/Track01 and Disc2/Track01 shared one hash. 460 of the 2,920 lbdirs with shntool hashes were affected.
+Fix: _pair_shntool_names() compares folder and name first; the bare name decides only when a single listed file has it, and a hash whose disc is unknown is left out. All 2,920 lbdirs compared before and after: no row lost. Tests in tests/test_lbdir_shntool_pairing.py; LB-1993 has no false fails.
+
 BUG-405: WTRF post edit reports failure although the edit was saved
 Status: Fixed
 File(s): backend/wtrf_post_editor.py:215

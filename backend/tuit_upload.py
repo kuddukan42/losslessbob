@@ -288,7 +288,7 @@ def _depth_from_probe(stream: dict) -> int | None:
 
 
 def _is_payload(root: Path, path: Path) -> bool:
-    """Return False for evidence under ``LB Problems/``, which is never uploaded."""
+    """Return False for notes and evidence in a problem folder, which are never uploaded."""
     return not is_problem_evidence(path.relative_to(root).as_posix())
 
 

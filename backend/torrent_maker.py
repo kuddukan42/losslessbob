@@ -12,7 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from backend import db
-from backend.checksum_utils import PROBLEMS_DIRNAME, is_problem_evidence
+from backend.checksum_utils import PROBLEM_DIRNAMES, is_problem_evidence
 from backend.paths import TORRENTS_DIR
 
 logger = logging.getLogger(__name__)
@@ -234,7 +234,7 @@ def make_torrent(
         excl_regexs.append(re.escape(ext) + "$")
     for pat in _EXCLUDE_PATTERNS:
         excl_regexs.append(pat.pattern)
-    excl_regexs.append(f"/{re.escape(PROBLEMS_DIRNAME)}/")
+    excl_regexs += [f"/{re.escape(name)}/" for name in PROBLEM_DIRNAMES]
     t.exclude_regexs = excl_regexs
 
     def _cb(torrent, filepath, pieces_done, pieces_total):

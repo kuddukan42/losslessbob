@@ -14,7 +14,7 @@ R = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(R))
 from backend.checksum_utils import (  # noqa: E402
     AUDIO_EXTS,
-    PROBLEMS_DIRNAME,
+    PROBLEM_DIRNAMES,
     _is_unreconcilable_entry,
     _norm_fname,
     parse_lbdir_file,
@@ -40,7 +40,7 @@ def walk(p, deep=True):
     with os.scandir(p) as it:
         for e in it:
             if e.is_dir(follow_symlinks=False):
-                if e.name != PROBLEMS_DIRNAME:  # evidence, not part of the LB
+                if e.name not in PROBLEM_DIRNAMES:  # evidence, not part of the LB
                     subs.append(e.path)
             else:
                 s = e.stat(follow_symlinks=False)
@@ -69,8 +69,14 @@ st = {
         "select rel,size,mtime,md5,target,verified from files where current=1"
     )
 }
-# Follow the info-file fill and the renames made since the move.
 import json  # noqa: E402
+
+# LBs filed after the move, read once on their own.
+if (OUT / "read_after_move.jsonl").exists():
+    for line in open(OUT / "read_after_move.jsonl"):
+        e = json.loads(line)
+        st[e["rel"]] = (e["size"], e["mtime"], e["md5"], None, 1)
+# Follow the info-file fill and the renames made since the move.
 
 now_at = {}  # recorded path -> present path
 fills = {}
