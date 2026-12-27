@@ -425,24 +425,11 @@ def _pipeline_process_folder(folder_path: str, steps: set, force: bool = False) 
 
     # ── Step 2: Lookup ────────────────────────────────────────────────────
     if "lookup" in steps:
-        from backend.checksum_utils import _is_reconciled_extra
-        chk_parts: list[str] = []
-        _chk_exts = {".ffp", ".md5", ".st5"}
-        for f in sorted(folder.rglob("*")):
-            if not (f.is_file() and f.suffix.lower() in _chk_exts):
-                continue
-            # Never ingest sidecars that were deliberately set aside under
-            # extras/ (move_extras). Those are superseded or alternate-version
-            # checksums; parsing them merges a *different* fileset's hashes
-            # into the input and makes the lookup falsely report a multi-LB
-            # "perfect match" (e.g. a folder holding one transfer whose extras/
-            # still carries the other transfer's .ffp/.md5). See BUG-257.
-            if _is_reconciled_extra(f.relative_to(folder).as_posix()):
-                continue
-            try:
-                chk_parts.append(f.read_text(errors="ignore"))
-            except OSError:
-                pass
+        # Skips sidecars set aside under extras/ (they belong to a different
+        # fileset and caused a false multi-LB "perfect match", BUG-257) and
+        # *_mychecksums* lines another sidecar already covers (stale after a
+        # track is replaced, which caused a false "Incomplete match", BUG-406).
+        chk_parts = [text for _, text in checksum_utils.read_folder_checksums(folder)]
 
         if not chk_parts:
             row["lookup"] = {

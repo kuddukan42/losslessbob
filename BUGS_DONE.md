@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-406: Pipeline lookup reports Incomplete match for a stale _mychecksums line
+Status: Fixed
+File(s): backend/routes/pipeline.py:427,backend/checksum_utils.py:631
+Reported: 2026-12-26
+Fixed: 2026-12-26
+Root cause: Lookup and verify treated app-generated *_mychecksums* files like the uploader's sidecars, although they only record what was on disk when they were written.
+Fix: read_folder_checksums() in backend/checksum_utils.py feeds both steps: a *_mychecksums* line is dropped when another sidecar covers the same track with the same hash type; lines nothing else covers are kept.
+
 BUG-403: Taper credits written 'Recorded by: <handle>' or 'Source: <handle>' were not counted
 Status: Fixed
 File(s): backend/taper_attribution.py:296

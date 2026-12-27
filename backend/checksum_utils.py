@@ -566,18 +566,105 @@ def _mychecksums_path(folder, basename, ext):
         n += 1
 
 
+CHECKSUM_EXTS = ('.ffp', '.md5', '.st5')
+
+# Names written by generate_checksums() via _mychecksums_path().
+_GENERATED_CHECKSUM_RE = re.compile(r'_mychecksums(?:_\d+)?\.(?:ffp|md5|st5)$', re.IGNORECASE)
+
+
+def _is_generated_checksum_name(fname: str) -> bool:
+    """Whether ``fname`` is a checksum file this app generated (``*_mychecksums*``)."""
+    return bool(_GENERATED_CHECKSUM_RE.search(fname))
+
+
+def _sidecar_entries(path: Path, text: str, folder: Path) -> list[tuple[str, str, str]]:
+    """Parse one sidecar's text into entries keyed by folder-relative filename.
+
+    Bare filenames in a sidecar that lives in a subfolder (``disc1/``) are
+    qualified with that subfolder, so they match the on-disk relative paths.
+
+    Args:
+        path: The checksum file the text came from.
+        text: Its (possibly filtered) contents.
+        folder: The show folder.
+
+    Returns:
+        List of ``(relative_posix_filename, hash_type, hash_value)``.
+    """
+    parent = path.parent.relative_to(folder).as_posix()
+    prefix = '' if parent == '.' else parent + '/'
+    out = []
+    for fname, htype, hval in _parse_checksum_text(text):
+        fname = fname.replace('\\', '/')
+        if prefix and '/' not in fname:
+            fname = prefix + fname
+        out.append((fname, htype, hval))
+    return out
+
+
+def read_folder_checksums(folder_path: str | Path) -> list[tuple[Path, str]]:
+    """Read a folder's checksum sidecars, dropping superseded generated lines.
+
+    ``*_mychecksums*`` files record what was on disk when the app wrote them, so
+    they go stale once a track is replaced. A line in one is therefore dropped
+    when any other sidecar covers the same track with the same hash type; lines
+    nothing else covers are kept, so a folder without original checksums still
+    works. Sidecars under ``extras/`` are skipped (BUG-257, BUG-260).
+
+    Args:
+        folder_path: The show folder, scanned recursively.
+
+    Returns:
+        ``(path, text)`` per sidecar, sorted by path. Text of files the app did
+        not generate is returned whole, with line endings normalised to LF.
+    """
+    folder = Path(folder_path)
+    sources: list[tuple[Path, str]] = []
+    covered: set[tuple[str, str]] = set()
+    for f in sorted(folder.rglob('*')):
+        if not f.is_file() or f.suffix.lower() not in CHECKSUM_EXTS:
+            continue
+        if _is_reconciled_extra(f.relative_to(folder).as_posix()):
+            continue
+        try:
+            # Old Mac sidecars end lines with a lone CR, which parse_checksum_text()
+            # does not split on.
+            text = _read_checksum_text(f).replace('\r\n', '\n').replace('\r', '\n')
+        except OSError:
+            continue
+        sources.append((f, text))
+        if not _is_generated_checksum_name(f.name):
+            covered.update((n, t) for n, t, _ in _sidecar_entries(f, text, folder))
+
+    out: list[tuple[Path, str]] = []
+    for f, text in sources:
+        if _is_generated_checksum_name(f.name):
+            text = '\n'.join(
+                line for line in text.splitlines()
+                if not any((n, t) in covered for n, t, _ in _sidecar_entries(f, line, folder))
+            )
+        out.append((f, text))
+    return out
+
+
 def _parse_checksum_file(filepath):
     """
     Parse a standalone .ffp, .md5, or .st5 checksum file.
+    Returns list of (filename, hash_type, hash_value); empty if unreadable.
+    """
+    try:
+        return _parse_checksum_text(_read_checksum_text(filepath))
+    except OSError:
+        return []
+
+
+def _parse_checksum_text(text: str) -> list[tuple[str, str, str]]:
+    """
+    Parse the text of a .ffp, .md5, or .st5 checksum file.
     Returns list of (filename, hash_type, hash_value).
     hash_type is 'ffp', 'md5', or 'shntool'; shntool entries map .wav -> .shn filename.
     """
     entries = []
-    try:
-        text = _read_checksum_text(filepath)
-    except OSError:
-        return entries
-
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith('#') or stripped.startswith(';'):
@@ -657,24 +744,11 @@ def verify_folder(folder_path):
     expected = {}  # filename -> {hash_type: hash_value}
     has_ffp = has_md5 = has_shntool_entries = False
 
-    for cf in sorted(folder.rglob('*')):
-        if not cf.is_file():
-            continue
+    # read_folder_checksums() keeps a stale *_mychecksums* line from competing
+    # with the original sidecar's value for the same track.
+    for cf, text in read_folder_checksums(folder):
         ext = cf.suffix.lower()
-        if ext not in ('.ffp', '.md5', '.st5'):
-            continue
-        if _is_reconciled_extra(cf.relative_to(folder).as_posix()):
-            continue
-        # When the checksum file lives in a subdirectory (e.g. disc1/),
-        # bare filenames in its entries need to be qualified so they match
-        # the disc1/song.flac keys in disk_audio_map.
-        cf_rel = cf.parent.relative_to(folder).as_posix()
-        subdir_prefix = '' if cf_rel == '.' else cf_rel + '/'
-        for fname, htype, hval in _parse_checksum_file(cf):
-            # Normalise Windows backslash paths to posix so they match disk_audio_map keys
-            fname = fname.replace('\\', '/')
-            if subdir_prefix and '/' not in fname:
-                fname = subdir_prefix + fname
+        for fname, htype, hval in _sidecar_entries(cf, text, folder):
             if fname not in expected:
                 expected[fname] = {}
             if ext == '.st5':

@@ -1,3 +1,8 @@
+[2026-12-26] — Lookup and verify ignore outdated _mychecksums lines (BUG-406)
+Fixed: backend/checksum_utils.py: new read_folder_checksums(); a *_mychecksums* line is used only when no other sidecar covers the same track and hash type. verify_folder() uses it, so the uploader's checksum wins whatever the file names
+Fixed: backend/routes/pipeline.py: the lookup step uses it too; LB-15943 no longer gives a false "Incomplete match" (58 of 58, verify 29/29 on DYLAN2 and MEDIA8)
+Added: tests/test_generated_checksums.py (8 tests); PROJECT.md: helper listed
+Found: tests/test_refresh.py::test_route_how_to_run_resolves_in_url_map depends on test order (db-writer thread does not start after some other files); fails without this change too, passes alone
 [2026-12-26] — LB-15943 repaired: no damaged track LB lists is left (TODO-381 closed)
 Changed: live collection (MEDIA8/LB-Public and DYLAN2 LB-15943 folders): the rebuilt Disc Two Track 12 (LB MD5 and FFP) is in place; the broken file is kept beside it as "bd Tokyo 20.02.1978 Disc Two Track 12-fixed-original broken.flac" (tj); note updated. Both copies re-read, decode clean
 Changed: data/exports/lb_migrate: copy_state.db rows updated (backup data/backups/copy_state_pre_repair_20261226_180822.db), repaired.csv, damaged.csv and damaged_shows.csv/.html updated (4 folders with damaged extras left, the kept LB-15943 file included)
