@@ -18,6 +18,7 @@ Fixed: backend/db/taper.py: a taper standing near the soundboard no longer makes
 Checked: TUIT's exact dates for 62 circa-dated entries; none is reliable, none applied (TODO-339)
 Data: source type of 24 recordings changed from Soundboard to Audience, with corrections rows (TODO-339)
 Fixed: backend/db/taper.py: lowgen, who seeds others' tapes, is no longer credited as a taper (BUG-416); 'Mr M' and 'mr mm' are one taper, 'mr mm'
+Data: live taper credits recomputed again for BUG-416: 7,165 -> 7,149, 80 changed
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 
