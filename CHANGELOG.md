@@ -1,3 +1,9 @@
+[2026-12-28] — Backlog: MEDIA8 follow-ups closed, tapematch reads the new drive
+Changed: tools/tapematch/tapematch_session.py: the fallback folder search (SEARCH_ROOTS) looks in /mnt/MEDIA8/LB-Public and LB-Private instead of the DYLAN drives
+Changed: tools/tapematch/validate_polarity.py: --dates runs chosen dates; results keep every polarity rescue that fired (TODO-318)
+Closed: TODO-264, 317, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
+Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
+
 [2026-12-28] — Rest of the 2026-11-15 code review (TODO-386)
 Changed: CODE_REVIEW_2026-11-15.md moved to archive/specs/
 Added: backend/db/__init__.py: run_write(): one way to write, through the queue for the app database and on its own connection for any other. set_meta() with another db_path no longer writes to the app database

@@ -10,7 +10,7 @@ Usage:
 
 Steps:
     1. Query losslessbob.db for LB entries matching the date
-    2. Resolve disk paths from my_collection; fall back to DYLAN drive scan for any not found
+    2. Resolve disk paths from my_collection; fall back to a MEDIA8 scan for any not found
     3. Clean examples/tapematch/ of existing folders
     4. Copy found folders to examples/tapematch/
     5. Run tapematch CLI (writes log + results.json), save full log
@@ -52,7 +52,7 @@ PROJECT_ROOT = Path(__file__).parent.parent.parent           # losslessbob/
 DB_PATH      = PROJECT_ROOT / "data" / "losslessbob.db"
 PAGES_DIR    = PROJECT_ROOT / "data" / "site" / "detail"
 EXAMPLES_DIR = Path("/mnt/DATA0/examples/tapematch")
-SEARCH_ROOTS = [Path("/mnt/DYLAN1"), Path("/mnt/DYLAN2"), Path("/mnt/DYLAN3")]
+SEARCH_ROOTS = [Path("/mnt/MEDIA8/LB-Public"), Path("/mnt/MEDIA8/LB-Private")]
 VENV_PYTHON  = PROJECT_ROOT / ".venv" / "bin" / "python3"
 SESSION_DIR  = Path(__file__).parent
 REPORT_PATH  = SESSION_DIR / "last_run_report.md"
@@ -419,7 +419,7 @@ def _dominant_ext(folder: Path) -> str:
 
 
 def scan_drives_for(lb_numbers: list[int], year: str) -> dict[int, Path]:
-    """Fallback: scan DYLAN drives for LB numbers not in my_collection."""
+    """Fallback: scan the collection drive for LB numbers not in my_collection."""
     want = set(lb_numbers)
     found: dict[int, Path] = {}
     for root in SEARCH_ROOTS:

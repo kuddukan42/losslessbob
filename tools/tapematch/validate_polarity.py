@@ -17,6 +17,7 @@ redoing finished dates.
 
 Usage:
     .venv/bin/python3 tools/tapematch/validate_polarity.py [--limit N]
+        [--dates 1984-05-31 1984-06-02 ...]
 """
 from __future__ import annotations
 
@@ -204,6 +205,7 @@ def run_one(date_iso: str) -> dict:
     return {
         "date": date_iso, "status": "ok", "duration": duration,
         "n_sources": len(names), "n_pairs_checked": len(baseline),
+        "rescues_fired": rescues,
         "rescued": rescued, "regressed": regressed, "new_merges": new_merges,
     }
 
@@ -212,15 +214,17 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=None,
                      help="process at most N remaining dates this invocation")
+    ap.add_argument("--dates", nargs="+", metavar="YYYY-MM-DD",
+                    help="process only these dates instead of the contradicted-claim corpus")
     args = ap.parse_args(argv)
 
     SCRATCH_BASE.mkdir(parents=True, exist_ok=True)
-    dates = contradicted_dates()
+    dates = args.dates or contradicted_dates()
     done = already_done()
     todo = [d for d in dates if d not in done]
     if args.limit:
         todo = todo[:args.limit]
-    print(f"{len(dates)} contradicted-claim dates total, {len(done)} already "
+    print(f"{len(dates)} dates selected, {len(done.intersection(dates))} already "
           f"done, processing {len(todo)} now", flush=True)
 
     with open(RESULTS_PATH, "a") as out:
