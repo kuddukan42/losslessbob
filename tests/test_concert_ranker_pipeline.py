@@ -153,3 +153,16 @@ def test_synthetic_pipeline():
     assert ranking[0] == 1001, f"clean SBD should rank first, got {ranking}"
     # (no ordering assert between 1002/1003 — the crude synthetic signals land within
     # noise of each other under the production-calibrated weights)
+
+
+def test_verdict_names_only_labelled_metrics_and_ignores_input_order():
+    """BUG-417: no raw metric names in the text, and ties always read the same."""
+    z = {"txt_eac_match": 3.0, "hum_excess_db": 1.5, "crest_factor_db": 1.5,
+         "mud_ratio_db": -1.2, "txt_talking": -3.0}
+    texts = {S.explain_recording(1, {}, dict(items), 1, 3, [], False)
+             for items in (list(z.items()), list(z.items())[::-1])}
+    assert len(texts) == 1
+    text = texts.pop()
+    assert "txt_" not in text
+    assert "Best in group for freedom from hum." in text
+    assert "Weakest in group for low-mid clarity." in text

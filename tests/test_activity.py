@@ -107,6 +107,11 @@ def test_snapshot_reports_the_one_running_worker(monkeypatch):
     monkeypatch.setattr(bobdylan_scraper, "get_status", lambda: {"status": "idle"})
     monkeypatch.setattr(setlistfm, "get_status", lambda: {"status": "idle"})
     monkeypatch.setattr(archive_org, "get_status", lambda: {"running": False, "status": "idle"})
+    # Otherwise this reads the real machine: a TapeMatch run going on beside the tests.
+    from backend.routes import tapematch as tapematch_routes
+    monkeypatch.setattr(
+        tapematch_routes, "get_tapematch_crawl_status", lambda: {"running": False},
+    )
 
     result = activity.snapshot()
     assert result["busy"] is True

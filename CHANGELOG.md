@@ -19,6 +19,9 @@ Checked: TUIT's exact dates for 62 circa-dated entries; none is reliable, none a
 Data: source type of 24 recordings changed from Soundboard to Audience, with corrections rows (TODO-339)
 Fixed: backend/db/taper.py: lowgen, who seeds others' tapes, is no longer credited as a taper (BUG-416); 'Mr M' and 'mr mm' are one taper, 'mr mm'
 Data: live taper credits recomputed again for BUG-416: 7,165 -> 7,151, 82 changed (2 of them because LB-3404 and 7122 are no longer soundboard tapes)
+Data: treble metrics of 2,415 SHN recordings refreshed in the live database and scan 18 reranked: 282 grades and 10 vetoes change (TODO-387)
+Fixed: concert_ranker/scoring.py: descriptions no longer show raw metric names or change between identical reranks (BUG-417)
+Fixed: tests/test_activity.py: no longer fails while TapeMatch runs on the same machine
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 

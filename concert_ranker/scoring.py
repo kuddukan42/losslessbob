@@ -204,14 +204,16 @@ def explain_recording(lb, raw, z, rank, n_siblings, dq_labels, vetoed,
         parts.append("Flags: " + _join(dq_labels) + ".")
 
     # relative strengths/weaknesses (where it beats / trails siblings most)
-    if n_siblings > 1 and z:
-        ranked = sorted(z.items(), key=lambda kv: kv[1])
+    # Only metrics with a readable label; ties broken by name so reruns agree (BUG-417).
+    named = {m: v for m, v in z.items() if m in _PRETTY} if z else {}
+    if n_siblings > 1 and named:
+        ranked = sorted(named.items(), key=lambda kv: (kv[1], kv[0]))
         worst_m, worst_v = ranked[0]
         best_m, best_v = ranked[-1]
         if best_v > 0.8:
-            parts.append(f"Best in group for {_pretty(best_m)}.")
+            parts.append(f"Best in group for {_PRETTY[best_m]}.")
         if worst_v < -0.8:
-            parts.append(f"Weakest in group for {_pretty(worst_m)}.")
+            parts.append(f"Weakest in group for {_PRETTY[worst_m]}.")
 
     return " ".join(parts)
 
@@ -232,8 +234,9 @@ _PRETTY = {
     "hiss_floor_db": "noise floor", "hum_excess_db": "freedom from hum",
     "crest_factor_db": "dynamics", "channel_balance_db": "channel balance",
     "azimuth_lag_us": "channel alignment",
+    "speech_band_snr_db": "vocal clarity", "clip_fraction": "freedom from clipping",
+    "brickwall_score": "freedom from overload",
+    "single_ch_transient_count": "freedom from mic hits",
+    "handling_rate": "freedom from handling noise",
+    "intrusion_rate": "freedom from sudden noises",
 }
-
-
-def _pretty(metric):
-    return _PRETTY.get(metric, metric)

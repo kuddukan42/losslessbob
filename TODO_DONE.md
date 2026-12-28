@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-387: Refresh stored SHN measurements made before BUG-412
+Priority: High
+Status: Done
+Added: 2026-12-28
+Closed: 2026-12-28
+Description: BUG-412 (fixed 2026-12-28) took the ranker's native-rate metrics (hf_ceiling_hz, a scoring predictor, air_ratio_db, minidisc/cassette/tv-band flags) of 2,399 SHN recordings from the wrong part of each track. Re-measure only those with tools/refresh_shn_metrics.py, apply to scan 18, rerank, show the grade changes. CORRECTED the same day: TapeMatch embeddings and pair scores are NOT affected. They come from nmfp_embed.py, which has always decoded whole tracks; the affected embed_extract.py is only the synthetic test path.
+2026-12-28: 2,435 SHN recordings read, 2,415 updated in the live database (backup losslessbob_preShnApply_*), scan 18 reranked: 1,289 scores and 282 grades change, mostly up by one step. 10 vetoes flip: LB-134, 169, 397, 878, 910, 931, 1012, 1308, 1412 now 'lossy source suspected', LB-591 no longer; LB's own notes report the same cutoff for all but 1308. 126 recordings ranked for the first time. 20 recordings not updated: 13 whose file count differs from the scan, 7 whose track lengths differ. Best pick changes on 18 shows (43 more are stale for other reasons); show_picks not recomputed.
+
 TODO-318: tapematch — validate and enable the channel-polarity rescue path
 Priority: Medium
 Status: Done
