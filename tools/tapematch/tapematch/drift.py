@@ -28,6 +28,7 @@ LOCK_MIN = 0.2    # below this, not worth following
 FOLLOW_REACH_SEC = 1.0
 FOLLOW_RATIOS = np.arange(-0.0032, 0.00321, 0.0004)
 FOLLOW_KEEP = 0.25  # a window this good updates speed and lag
+BLOCK = 1 << 16
 LOST_AFTER = 4
 RELOCK_REACH_SEC = 60.0
 
@@ -72,26 +73,32 @@ def _search(ref: np.ndarray, other: np.ndarray, centre: int, guess: float, reach
     seg = ref[max(0, centre - spare):centre + spare]
     if len(target) <= n or len(seg) < 2 * spare:
         return 0.0, 1.0, guess
-    size = fft.next_fast_len(len(target) + n, real=True)
-    spectrum = fft.rfft(target, size)
+    lags = len(target) - n + 1
+    # Overlap-save: blocks that fit in the cache are several times faster than one big FFT.
+    size = min(BLOCK, fft.next_fast_len(len(target) + n, real=True))
+    hop = size - n + 1
+    blocks = np.zeros((-(-lags // hop), size), "f4")
+    for i, row in enumerate(blocks):
+        part = target[i * hop:i * hop + size]
+        row[:len(part)] = part
+    spectra = fft.rfft(blocks, axis=1)
     power = np.concatenate([[0.0], np.cumsum(target.astype("f8") ** 2)])
     energy = np.sqrt(np.maximum(power[n:] - power[:-n], 0))
     energy = (np.maximum(energy, 0.05 * np.median(energy)) + 1e-9).astype("f4")
     steps, axis = np.arange(n) - (n - 1) / 2, np.arange(len(seg))
     best = (0.0, 1.0, guess)
-    for start in range(0, len(ratios), 16):
-        batch = ratios[start:start + 16]
-        x = np.stack([np.interp(spare - 0.5 + steps * r, axis, seg) for r in batch]).astype("f4")
-        x -= x.mean(1, keepdims=True)
-        norm = np.linalg.norm(x, axis=1, keepdims=True)
-        if norm.max() < 1e-6:
-            return best
-        corr = fft.irfft(spectrum * fft.rfft(x / (norm + 1e-9), size, axis=1).conj(), size, axis=1)
-        corr = np.abs(corr[:, :len(target) - n + 1]) / energy
+    x = np.stack([np.interp(spare - 0.5 + steps * r, axis, seg) for r in ratios]).astype("f4")
+    x -= x.mean(1, keepdims=True)
+    norm = np.linalg.norm(x, axis=1, keepdims=True)
+    if norm.max() < 1e-6:
+        return best
+    templates = fft.rfft(x / (norm + 1e-9), size, axis=1).conj()
+    for ratio, template in zip(ratios, templates, strict=True):
+        corr = fft.irfft(spectra * template, size, axis=1, overwrite_x=True)[:, :hop]
+        corr = np.abs(corr.reshape(-1)[:lags]) / energy
         k = int(corr.argmax())
-        row, col = divmod(k, corr.shape[1])
-        if corr[row, col] > best[0]:
-            best = (float(corr[row, col]), float(batch[row]), lo + col + n / 2)
+        if corr[k] > best[0]:
+            best = (float(corr[k]), float(ratio), lo + k + n / 2)
     return best
 
 
