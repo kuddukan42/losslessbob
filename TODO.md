@@ -46,12 +46,6 @@ Status: Open — 2026-10-26 (tj): tj is refiling manually
 Added: 2026-09-27
 Description: Live check 2026-09-27 (lb_nc Collection.load, private-area rule: a private LB anywhere under a "PRIVATE LB" folder is canonical): 16,635 rows — 14,489 canonical, 1,293 public LBs still under /mnt/DYLAN2/PRIVATE LB (went public since filing), 848 misfiled, 5 blocked (no date). Most of the 848 sit on /mnt/DYLAN1 or /mnt/DYLAN2 outside the Concerts/ mount roots. Work them in tools/lb-nc: F8 lists both kinds, f cycles to public-only, + tags, F7 files each to Concerts/<year> (the space check says whether a batch crosses drives). Check first whether the paths still exist (src_missing means a stale DB path, not a misfiled folder). 2026-09-27 read-only live run: only 7 records are gone; the 1,292 public-in-private all have public LB pages (lb_status tracks has_webpage) — 418 have a recorded private→public flip, 873 predate the May status history. BLOCKER: DYLAN1 has 6 GB free and the current routes need ~670 GB more on it (DYLAN3 needs 309 GB, has 176 GB). Run lb-nc w first: it suggests DYLAN2 1958–1987 / DYLAN1 1988–2023 / DYLAN3 2024–2026 (10 routes change, 1.4T moved, ≥2% free each) with a refile order that fits. Total slack is only 781 GB (3.5%) — a new drive is due.
 
-TODO-343: Validate the TUIT uploader end-to-end — one manual upload, then one --apply run
-Priority: High
-Status: Open
-Added: 2026-09-11
-Description: The uploader now posts through TUIT's own app API (/api/v1/upload, read from app v0.5.83) and was dry-run on LB-10812, LB-15497 and LB-3 on 2026-12-27; nothing has been POSTed yet. NEXT: one --apply on a recording not on the tracker. LB-10812 is ready and has an open request (/requests/23, which calls it a soundboard; entries and TUIT's lookup both say audience). LB-15497 (/requests/25) needs --set audio_quality=. The first real upload answers: what the server's validator rejects, whether the served .torrent keeps our infohash, and whether the `fingerprints` format (name:hash lines, inferred) is right.
-
 TODO-339: TUIT corroborates entries almost perfectly — mine the 28 circa-date refinements, 69 source-type conflicts and 582 unattributed tapers
 Priority: Medium
 Status: Open — 2026-10-26: part (3) applied (tj): 15 source-type edits written to entries.source_type with corrections rows (decided_by='tj'). Remaining: review the other 17 at-soundboard LBs from the catalogue-wide 22 (1123, 1835, 5039, 5040, 5300, 5345, 5405, 7854, 8187, 8914, 9565, 9764, 10305, 12251, 12318, 13336, 15572)

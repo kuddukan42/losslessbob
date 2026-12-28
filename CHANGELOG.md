@@ -1,3 +1,6 @@
+[2026-12-27] — LB-10812 uploaded to TUIT, the first upload made with our own tool
+Added: TUIT /recordings/8074 (LB-10812, audience, 42 files), with tj's OK; seeding, TUIT shows it LB verified and 1 seeder. It answers open request /requests/23, not marked as filled yet. TODO-343 closed
+
 [2026-12-27] — TUIT uploader moved to the tracker's app API, with preview clip and spectrogram
 Changed: backend/tuit_upload.py: posts to /api/v1/upload with the stored passkey, sending what TUIT's Windows app v0.5.83 sends (notes, all .ffp/.md5 sidecars, fingerprints, lb_verified, artwork, clip, spectrogram). Shows and duplicates come from the live show-lookup. Problems that must stop an upload are now blockers, not warnings. No web login, no `source` tag, no passkey in the .torrent we build
 Added: backend/tuit_api.py: uploader API client (waits out HTTP 429, never follows redirects). backend/tuit_media.py: 45 s MP3 clip and spectrogram with the app's ffmpeg settings, saved in data/tuit/uploads/

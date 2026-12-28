@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-343: Validate the TUIT uploader end-to-end — one manual upload, then one --apply run
+Priority: High
+Status: Done
+Added: 2026-09-11
+Closed: 2026-12-27
+Description: The uploader now posts through TUIT's own app API (/api/v1/upload, read from app v0.5.83) and was dry-run on LB-10812, LB-15497 and LB-3 on 2026-12-27; nothing has been POSTed yet. NEXT: one --apply on a recording not on the tracker. LB-10812 is ready and has an open request (/requests/23, which calls it a soundboard; entries and TUIT's lookup both say audience). LB-15497 (/requests/25) needs --set audio_quality=. The first real upload answers: what the server's validator rejects, whether the served .torrent keeps our infohash, and whether the `fingerprints` format (name:hash lines, inferred) is right.
+First real upload 2026-12-27: LB-10812 is /recordings/8074, accepted on the first try with every field, clip and spectrogram stored. TUIT marks it LB verified, the served .torrent keeps our infohash, and it seeds from the collection folder. Not needed: a manual upload to compare with. The server's rejection rules stay unseen until something is refused.
+
 TODO-379: Re-parse the cached LB pages so older descriptions get their linked LB numbers back
 Priority: Medium
 Status: Done
