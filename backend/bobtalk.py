@@ -20,6 +20,7 @@ row references it by index rather than copying it.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 import sqlite3
@@ -486,7 +487,8 @@ def build_quote_clip(disk_path: str, t_start: float, dur_sec: int = 30,
     if not segments:
         raise ValueError("requested position is beyond the recorded audio")
 
-    out_name = _ab.cache_filename(0, offset, int(dur_sec)).replace("ab_0_", "bt_")
+    key = f"v2:{disk_path}:{offset:.3f}:{int(dur_sec)}"
+    out_name = f"bt_{hashlib.sha1(key.encode('utf-8', 'surrogateescape')).hexdigest()[:12]}.wav"
     out_path = _ab.AB_CLIPS_DIR / out_name
     _ab.AB_CLIPS_DIR.mkdir(parents=True, exist_ok=True)
     if out_path.exists():

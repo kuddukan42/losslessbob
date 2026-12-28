@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-318: tapematch — validate and enable the channel-polarity rescue path
+Priority: Medium
+Status: Done
+Added: 2026-08-21
+Closed: 2026-12-28
+Description: The 2026-08-21 50-run batch produced a clean validation set for this. Five 1984-tour shows (Boston 1984-05-31, Hamburg 1984-06-02, Basel 1984-06-21, Rome, Miami 1984-07-05) each carry taper commentary claiming the same clapping/talking wavs with channels swapped and/or phase-inverted, and every one reads near-zero mid-mid correlation and got split into distinct families. That is precisely the failure mode match.polarity_aware_corr / match.polarity_rescue were built for under TODO-184 (shipped 2026-06-24, wiring in cli.py:473-490). The capability is NOT missing — config.yaml polarity.enabled is false, held back deliberately because enabling it decodes stereo in Pass 1 (peak RAM ~461 MB mono -> ~1.2 GB stereo) and the matcher threshold is calibrated on mid-mid. The config comment asks for validation on real multi-source dates plus confirmation of no spurious merges before turning it on; these five dates supply that. Work: re-run the five with polarity.enabled=true, check whether the mid-side / side-mid pairings lift them above threshold in the direction the taper commentary predicts, then run the frozen regression set to confirm no new spurious merges, and only then decide whether to flip the default. If it validates, the analysis.md needs-review verdicts on those five dates should be revisited. Corroborated 2026-08-21 (fifth batch): more taper-documented channel-swap/phase-inverted pairs reading near-zero correlation and splitting into distinct families — 1995-06-15 (two independent taper notes describing clapping-match pairs with channels swapped and wavs inverted), 2009-04-02 (LB-07339/LB-07342), 1997-08-23 (LB-12886), 1984-06-09 (LB-01809/LB-09260), and under-merges on 1978-12-10 and 1984-06-04 where correlation was defeated by pitch-correction or heavy remaster processing. The validation set this task needs is now considerably larger than the original five 1984 dates.
+Won't enable; polarity is not the cause. Checked 2026-12-28 with tools/tapematch/drift_probe.py, which searches speed and L+R / L-R mixes directly: of 13 pairs from these dates that LB calls the same recording, 10 match clearly and all 10 do so in plain mono, with a different or drifting speed; 1 is unclear, 2 do not match. Swapping channels does not change L+R and full inversion is already ignored, so those notes never explained the misses. The planned re-run with polarity.enabled was stopped after 1984-06-21 (0 rescued, 0 new merges; the second date hit the 30-minute limit): its rescue reuses the rejected speed estimate. Real fix: TODO-388. polarity.enabled stays false.
+
 TODO-264: DYLAN2 disk health + re-source 2 corrupt files found in BUG-120 forensics
 Priority: High
 Status: Done

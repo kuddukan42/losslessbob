@@ -50,6 +50,10 @@ import numpy as np
 
 _HERE = Path(__file__).resolve().parent
 PROJECT_ROOT = _HERE.parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from backend.audio_seek import excerpt_args  # noqa: E402
 LB_DB_PATH = PROJECT_ROOT / "data" / "losslessbob.db"
 EVAL_SET_PATH = _HERE / "embed_eval_set.json"
 CACHE_DIR = _HERE / "embed_cache"
@@ -140,8 +144,7 @@ def _decode_excerpt(files: list[Path], cum: list[float], start: float, dur: floa
     idx = max(0, np.searchsorted(cum, start, side="right") - 1)
     local = start - cum[idx]
     proc = subprocess.run(
-        ["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{local:.3f}", "-t", f"{dur:.3f}",
-         "-i", str(files[idx]), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+        ["ffmpeg", "-nostdin", "-v", "error", *excerpt_args(files[idx], local, dur), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
         capture_output=True, timeout=120)
     return np.frombuffer(proc.stdout, dtype=np.float32)
 

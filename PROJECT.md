@@ -108,6 +108,7 @@ losslessbob/
 │   ├── db_queue.py           # DB-09: DatabaseWriteQueue — single writer thread, serialises all writes
 │   ├── db_restore.py         # Staged restore of the main DB, swapped in by run_backend.py before any connection opens
 │   ├── path_exists.py        # 60 s cache of torrent folder/file existence checks
+│   ├── audio_seek.py         # ffmpeg excerpt arguments that also work for SHN
 │   ├── paths.py              # Central path resolver: normal / PyInstaller-frozen / portable-ZIP builds; SITE_* dirs. `LOSSLESSBOB_APP_ROOT` env var overrides APP_ROOT in the unfrozen branch (CI/cloud-agent/fixture use, TODO-261) — unset behavior unchanged
 │   ├── version.py            # App VERSION string, read from the VERSION file at APP_ROOT
 │   ├── checksum_utils.py     # Shared: FFP/MD5/shntool compute, lbdir parse, verify, generate
@@ -356,6 +357,7 @@ losslessbob/
 │   ├── tape_identity.py      # Shared: decode/features/compare — do two recordings come from the same tape? (aligned band-envelope correlation)
 │   ├── find_unique_tapes.py  # CLI: recordings that differ from every LB copy of their date, strict cutoffs; resumable; → data/exports/unique_tapes/
 │   ├── quality_review_page.py # CLI: builds review.html (+ .template.html) from a compare_folder_quality.py report: suggestions, score charts, verdicts/notes kept in the browser, CSV/JSON export
+│   ├── ab_listen_page.py    # CLI: local A/B listening page (+ .template.html) for LB pairs; excerpts lined up on the waveform, verdicts kept in the browser
 │   ├── lb_migrate.py         # CLI: plan (read-only) / copy (--apply) / verify / check (damaged audio) / switch / confirm / rollback, --lb N for a trial, the move of my_collection folders + seed overlays + torrents to one drive; size with/without duplicate overlay audio; → data/exports/lb_migrate/ incl. relink.csv (TODO-378)
 │   ├── lb_migrate_copy.py    # copy + verify steps for lb_migrate.py: one hashed copy per inode, hardlinks recreated, resumable via copy_state.db; old drives only read
 │   ├── lb_migrate_jobs.py    # detached job runner for the menu: data/logs/lb_migrate/<id>.log + .json state, one job at a time (TODO-378)

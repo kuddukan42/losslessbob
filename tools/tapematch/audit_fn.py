@@ -52,6 +52,10 @@ import yaml
 _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
+if str(_HERE.parent.parent) not in sys.path:
+    sys.path.append(str(_HERE.parent.parent))
+
+from backend.audio_seek import excerpt_args  # noqa: E402
 
 import regression as R  # noqa: E402
 import tapematch_session as TS  # noqa: E402
@@ -312,8 +316,7 @@ def _label_assessment(row: dict, text_a: str, text_b: str, env: dict | None) -> 
 def _ffmpeg_window(path: Path, start_sec: float, dur_sec: float, sr: int) -> np.ndarray | None:
     try:
         r = subprocess.run(
-            ["ffmpeg", "-v", "error", "-ss", f"{max(0.0, start_sec):.3f}",
-             "-t", f"{dur_sec:.3f}", "-i", str(path),
+            ["ffmpeg", "-v", "error", *excerpt_args(path, start_sec, dur_sec),
              "-f", "f32le", "-ar", str(sr), "-ac", "1", "pipe:1"],
             capture_output=True, check=True, timeout=60,
         )

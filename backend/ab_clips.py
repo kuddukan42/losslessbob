@@ -64,6 +64,7 @@ from pathlib import Path
 
 import numpy as np
 
+from backend.audio_seek import excerpt_args
 from backend.paths import DATA_DIR
 from backend.tmp_utils import audio_tmp_dir
 
@@ -352,7 +353,8 @@ def cache_filename(
         A ``ab_<lb>_<hash>.wav`` filename (no directory component).
     """
     key = (
-        f"{int(lb_number)}:{round(float(offset_sec), 3)}:{int(dur_sec)}"
+        # "v2": clips cut before BUG-412 may hold the wrong part of an SHN track.
+        f"v2:{int(lb_number)}:{round(float(offset_sec), 3)}:{int(dur_sec)}"
         f":{round(float(speed_ppm or 0.0))}"
     )
     digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
@@ -462,7 +464,7 @@ def _decode_mono_region(
         proc = subprocess.run(
             [
                 FFMPEG_BIN, "-nostdin", "-v", "error",
-                "-ss", f"{start:.3f}", "-t", f"{take:.3f}", "-i", files[idx],
+                *excerpt_args(files[idx], start, take),
                 "-ac", "1", "-ar", str(sr), "-f", "f32le", "-",
             ],
             capture_output=True, timeout=120,
@@ -843,7 +845,7 @@ def _run_ffmpeg(args: list[str]) -> None:
 def _extract_segment(flac_path: str, start: float, dur: float, out_path: str) -> None:
     """Extract ``dur`` seconds from ``start`` of one FLAC as 16-bit/44.1k stereo WAV."""
     _run_ffmpeg([
-        "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", flac_path,
+        *excerpt_args(flac_path, start, dur),
         "-ar", "44100", "-ac", "2", "-c:a", "pcm_s16le", out_path,
     ])
 

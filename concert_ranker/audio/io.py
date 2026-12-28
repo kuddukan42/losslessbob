@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
+from backend.audio_seek import excerpt_args
 from concert_ranker.audio.cache import (
     NativeProbe,
     TrackCache,
@@ -90,11 +91,10 @@ def _ffmpeg_decode(path: str, target_sr: int, *, channels: int,
     targeted window via ffmpeg seeking.
     """
     cmd = ["ffmpeg", "-v", "error"]
-    if start is not None:
-        cmd += ["-ss", f"{start:.3f}"]
-    cmd += ["-i", path]
-    if length is not None:
-        cmd += ["-t", f"{length:.3f}"]
+    if start is None and length is None:
+        cmd += ["-i", path]
+    else:
+        cmd += excerpt_args(path, start or 0.0, length)
     cmd += ["-f", "f32le", "-ar", str(target_sr), "-ac", str(channels), "pipe:1"]
     try:
         r = subprocess.run(cmd, capture_output=True, check=True)

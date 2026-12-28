@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A/B listening</title>
+<style>
+:root{--bg:#0f1620;--card:#182230;--line:#2a3849;--text:#e3eaf2;--dim:#93a4b8;--blue:#7cc4ff;--on:#1d3a55}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+header,main{max-width:860px;margin:auto;padding:16px 12px}header{padding-bottom:0}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;color:var(--blue);margin:28px 0 8px}p{margin:4px 0}
+.dim,small{color:var(--dim)}article{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin:0 0 12px}
+h3{font-size:16px;margin:0 0 6px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 12px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--blue)}button[aria-pressed=true]{background:var(--on);border-color:var(--blue);color:var(--blue)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+blockquote{margin:6px 0;padding-left:10px;border-left:2px solid var(--line);color:var(--dim)}
+input{flex:1;min-width:180px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px;font:inherit}
+progress{width:120px;height:6px;accent-color:var(--blue)}
+</style></head><body>
+<header><h1>A/B listening</h1>
+<p>Press an excerpt to play it, then switch between A and B while it runs. Both play the same moment, at the same volume and speed.</p>
+<p class="dim">Keys: <b>X</b> switches A/B, <b>space</b> pauses. Verdicts are kept in this browser.</p>
+<div class="row"><button id="copy">Copy my verdicts</button><span id="count" class="dim"></span></div></header>
+<main id="main"></main><div id="data" hidden>__DATA__</div>
+<script>
+const jobs=JSON.parse(document.getElementById('data').textContent),KEY='ab-listen-verdicts';
+const saved=JSON.parse(localStorage.getItem(KEY)||'{}'),main=document.getElementById('main');
+let cur=null;
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const id=j=>`${j.date} LB-${j.lb_a} / LB-${j.lb_b}`;
+const save=()=>{localStorage.setItem(KEY,JSON.stringify(saved));
+ document.getElementById('count').textContent=`${jobs.filter(j=>(saved[id(j)]||{}).v).length} of ${jobs.length} decided`};
+let ctx=null;const waiting={},sounds={};
+window.clip=(name,parts)=>waiting[name](parts);
+function load(name){return sounds[name]||(sounds[name]=new Promise((ok,no)=>{waiting[name]=ok;
+ document.head.append(el('script',{src:name,onerror:()=>no(new Error('missing '+name))}))}).then(parts=>Promise.all(parts.map(p=>
+ ctx.decodeAudioData(Uint8Array.from(atob(p),c=>c.charCodeAt(0)).buffer)))))}
+function stop(){if(!cur)return;const c=cur;cur=null;c.src.forEach(s=>{s.onended=null;s.stop()});c.btn.setAttribute('aria-pressed','false');ctx.resume()}
+function side(card,s){card.side=s;card.ab.forEach((b,i)=>b.setAttribute('aria-pressed',String('ab'[i]===s)));
+ if(cur&&cur.card===card)cur.gain.forEach((g,i)=>g.gain.setTargetAtTime('ab'[i]===s?1:0,ctx.currentTime,.005))}
+let ask=0;
+async function play(card,c,btn){ctx=ctx||new AudioContext();const same=cur&&cur.btn===btn,mine=++ask;stop();if(same)return;
+ let two;try{two=await load(c.src)}catch(e){btn.textContent='Not found';return}
+ if(mine!==ask)return;await ctx.resume();
+ const t=ctx.currentTime+.05,gain=[],src=two.map((buffer,i)=>{const g=ctx.createGain(),s=ctx.createBufferSource();
+  g.gain.value='ab'[i]===card.side?1:0;s.buffer=buffer;s.connect(g).connect(ctx.destination);s.start(t);gain.push(g);return s});
+ cur={card,btn,src,gain,t,len:two[0].duration};src[0].onended=stop;btn.setAttribute('aria-pressed','true');tick()}
+function tick(){if(!cur)return;cur.card.bar.value=(ctx.currentTime-cur.t)/cur.len;requestAnimationFrame(tick)}
+const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+let group='';
+for(const j of jobs){if(j.group!==group){group=j.group;main.append(el('h2',{textContent:group}))}
+ const card=el('article'),v=saved[id(j)]||(saved[id(j)]={});card.side='a';
+ card.append(el('h3',{textContent:`${j.date} ${j.place||''}`}));
+ for(const s of['a','b'])card.append(el('p',{},el('b',{textContent:`${s.toUpperCase()}: LB-${j['lb_'+s]} `}),el('small',{textContent:j['info_'+s]})));
+ if(j.error)card.append(el('p',{textContent:'No excerpts: '+j.error}));
+ else{card.ab=['a','b'].map(s=>el('button',{textContent:s.toUpperCase(),onclick:()=>side(card,s)}));
+  card.bar=el('progress',{max:1,value:0});
+  card.append(el('div',{className:'row'},...j.clips.map(c=>{const b=el('button',{textContent:'▶ '+mmss(c.at)});
+   b.title=c.match?`waveform match ${c.match}`:'no waveform match: lined up by the clock, may be off';
+   if(!c.match)b.append(el('small',{textContent:' (not lined up)'}));b.onclick=()=>play(card,c,b);return b})));
+  card.append(el('div',{className:'row'},'Listening to',...card.ab,card.bar));side(card,'a')}
+ for(const s of['a','b'])if(j['quote_'+s])card.append(el('blockquote',{textContent:`LB-${j['lb_'+s]} page: … ${j['quote_'+s]} …`}));
+ const m=(j.clips||[]).map(c=>c.match).filter(Boolean),sp=(j.clips||[]).map(c=>c.speed).filter(x=>x!==null&&Math.abs(x)>.05);
+ card.append(el('small',{textContent:`Measured: whole-show match ${j.corr==null?'unknown':j.corr.toFixed(2)}, excerpts ${m.length?m.join(', '):'none'}${sp.length?`, B speed differs by ${sp.map(x=>x+'%').join(', ')} (corrected here)`:''}. 1 = identical audio.`}));
+ const opts=['Same tape','Different','Not sure'].map(t=>el('button',{textContent:t}));
+ const draw=()=>opts.forEach(b=>b.setAttribute('aria-pressed',String(v.v===b.textContent)));
+ opts.forEach(b=>b.onclick=()=>{v.v=v.v===b.textContent?'':b.textContent;draw();save()});draw();
+ const note=el('input',{value:v.n||'',placeholder:'Note'});note.setAttribute('aria-label','Note');note.oninput=()=>{v.n=note.value;save()};
+ card.append(el('div',{className:'row'},...opts,note));main.append(card)}
+save();
+document.getElementById('copy').onclick=async e=>{const t=jobs.map(j=>[id(j),saved[id(j)]]).filter(([,v])=>v.v||v.n).map(([k,v])=>`${k}: ${v.v||'-'}${v.n?' ('+v.n+')':''}`).join('\n');
+ try{await navigator.clipboard.writeText(t)}catch{prompt('Copy this:',t)}e.target.textContent='Copied'};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!cur)return;
+ if(e.key==='x'||e.key==='X')side(cur.card,cur.card.side==='a'?'b':'a');
+ if(e.key===' '){e.preventDefault();ctx.state==='running'?ctx.suspend():ctx.resume()}});
+</script></body></html>

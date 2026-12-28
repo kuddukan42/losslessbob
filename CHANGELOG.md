@@ -1,7 +1,13 @@
 [2026-12-28] — Backlog: MEDIA8 follow-ups closed, tapematch reads the new drive
 Changed: tools/tapematch/tapematch_session.py: the fallback folder search (SEARCH_ROOTS) looks in /mnt/MEDIA8/LB-Public and LB-Private instead of the DYLAN drives
 Changed: tools/tapematch/validate_polarity.py: --dates runs chosen dates; results keep every polarity rescue that fired (TODO-318)
-Closed: TODO-264, 317, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
+Added: tools/ab_listen_page.py: local A/B listening page (data/exports/ab_listen/index.html) for the 14 pairs of TODO-336 and the two open dates of TODO-234; excerpts are lined up on the waveform, also across a speed difference
+Fixed: excerpts of SHN tracks came from the wrong part of the track (BUG-412): A/B clips, bobtalk playback, the ranker's HF probe, TapeMatch embeddings. New backend/audio_seek.py; stored measurements still need a refresh (TODO-387)
+Fixed: backend/bobtalk.py: a bobtalk clip could be served for another recording with a quote at the same offset (BUG-413)
+Added: tools/tapematch/drift_probe.py: checks whether two recordings share audio at any speed or channel mix
+Found: 10 of 13 pairs LB calls the same tape, and TapeMatch splits, match once the speed is searched finely; polarity is not the cause (TODO-318 closed, TODO-388 opened)
+Fixed: tests/test_lb_master.py: the import test wrote its temporary database to the real data folder, or to a folder left by another test
+Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 
 [2026-12-28] — Rest of the 2026-11-15 code review (TODO-386)

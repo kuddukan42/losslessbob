@@ -277,14 +277,17 @@ class TestGetLbMasterStats:
 # ---------------------------------------------------------------------------
 
 class TestImporterIntegration:
-    def test_run_import_updates_lb_master(self, tmp_path):
+    def test_run_import_updates_lb_master(self, tmp_path, monkeypatch):
         """After importing a flat file, lb_master should be populated."""
         import backend.db as db
+        import backend.importer as importer
         import backend.paths as _p
 
         db_path = str(tmp_path / "test.db")
-        # Redirect DATA_DIR so temp_import.db and backups stay in tmp_path
-        _p.DATA_DIR = tmp_path
+        # Keep temp_import.db and backups in tmp_path. The importer holds its own
+        # DATA_DIR, so patching backend.paths alone left it on the real data folder.
+        monkeypatch.setattr(_p, "DATA_DIR", tmp_path)
+        monkeypatch.setattr(importer, "DATA_DIR", tmp_path)
         db.init_db(db_path)
 
         flat = tmp_path / "data.txt"
@@ -294,8 +297,7 @@ class TestImporterIntegration:
             encoding="utf-8",
         )
 
-        from backend.importer import run_import
-        run_import(str(flat), db_path=db_path)
+        importer.run_import(str(flat), db_path=db_path)
 
         conn = db.get_connection(db_path)
         count = conn.execute("SELECT COUNT(*) FROM lb_master").fetchone()[0]

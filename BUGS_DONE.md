@@ -2,6 +2,22 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-413: Bobtalk clips of different recordings can share one cache file
+Status: Fixed
+File(s): backend/bobtalk.py
+Reported: 2026-12-28
+Fixed: 2026-12-28
+Root cause: cache_filename() was called with a constant 0 as the LB number.
+Fix: The name is now a hash of folder, offset and length.
+
+BUG-412: SHN excerpts come from the wrong part of the track
+Status: Fixed
+File(s): backend/ab_clips.py,concert_ranker/audio/io.py,tools/tapematch/embed_extract.py,tools/tapematch/audit_fn.py
+Reported: 2026-12-28
+Fixed: 2026-12-28
+Root cause: Shorten has no seek table; input seeking fails silently in ffmpeg.
+Fix: backend/audio_seek.py excerpt_args() puts the seek after the input for .shn; used by all excerpt code, and a test forbids a bare -ss elsewhere. Clip cache key bumped so wrongly cut clips are not served. Checked on LB-3455: excerpt identical to the full decode. Stored HF metrics and embeddings of SHN recordings are not refreshed yet (separate TODO).
+
 BUG-411: Admin page: confirmed actions do nothing
 Status: Fixed
 File(s): backend/admin.html
