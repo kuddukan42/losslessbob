@@ -106,6 +106,7 @@ losslessbob/
 │   │   ├── bootlegs.py / site_inventory.py / lb_problems.py / curated.py / archive_uploads.py / mounts.py
 │   │   └── pipeline_cache.py / olof.py / map_data.py / dylan_performances.py
 │   ├── db_queue.py           # DB-09: DatabaseWriteQueue — single writer thread, serialises all writes
+│   ├── db_restore.py         # Staged restore of the main DB, swapped in by run_backend.py before any connection opens
 │   ├── paths.py              # Central path resolver: normal / PyInstaller-frozen / portable-ZIP builds; SITE_* dirs. `LOSSLESSBOB_APP_ROOT` env var overrides APP_ROOT in the unfrozen branch (CI/cloud-agent/fixture use, TODO-261) — unset behavior unchanged
 │   ├── version.py            # App VERSION string, read from the VERSION file at APP_ROOT
 │   ├── checksum_utils.py     # Shared: FFP/MD5/shntool compute, lbdir parse, verify, generate
@@ -2023,7 +2024,7 @@ clock reads `verify` runs only, so a manual index scan cannot defer it.
 | POST | `/api/sitedata/github_install` | `text/event-stream`, same event shapes as master install. Body `{parts: ["core"\|"files", …]}` (default `["core"]`, 400 `invalid_part`). Per part: downloads zip to `data/imports/`, verifies SHA256 vs manifest **before** extraction (mismatch deletes zip, errors, site dir untouched), extracts into `data/site/` (overwrite semantics), writes `.sitedata_<part>_manifest.json` marker in `data/site/`. |
 | GET | `/api/onboarding/status` | Cheap first-run progress for wizard/Home checklist (spec §4): `{entries_count, master_version, sitedata_core_present, sitedata_files_count, mounts_configured, collection_count, complete}`. `complete` = entries ∧ master_version ∧ ≥1 mount. Reads install markers when present; falls back to dir checks/scandir. Live: ~63 ms. |
 | POST | `/api/package/user_data` | Bundle user data (DB + settings + `gui_state`) into a dated zip in `data/exports/`. |
-| POST | `/api/package/restore` | Restore a zip archive produced by `/api/package/user_data` or `/api/package/scrape_data`. |
+| POST | `/api/package/restore` | Restore a zip archive produced by `/api/package/user_data` or `/api/package/scrape_data`. The database is staged and swapped in at the next full start (`restart_required`). |
 
 ### LB Master Integrity
 | Method | Route | Description |

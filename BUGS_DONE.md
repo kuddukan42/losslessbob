@@ -2,6 +2,30 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-410: electron_driver --preview starts the real app and replaces the running backend
+Status: Fixed
+File(s): tools/electron_driver.mjs:456,gui_next/src/main/index.ts:151
+Reported: 2026-12-27
+Fixed: 2026-12-28
+Root cause: --preview ran 'npm run preview' (electron-vite preview), which launches the real app; the Vite tier had strictPort on 5173.
+Fix: --preview serves gui_next/out/renderer from a node http server on a free port, with no Electron or backend; the Vite tier takes a free port when 5173 is busy.
+
+BUG-409: lbdir check takes a same-named track from another disc for an absent one
+Status: Fixed
+File(s): backend/checksum_utils.py
+Reported: 2026-12-27
+Fixed: 2026-12-28
+Root cause: The bare-name fallback indexed every audio file by name, including files another entry lists by its own path, and kept only the last one.
+Fix: _find_moved_audio(): only files no entry lists or claims can stand in, chosen by fitting path, then by hash; otherwise the track is missing. Tests in tests/test_review_fixes.py.
+
+BUG-408: Map screen's Display checkboxes do nothing
+Status: Fixed
+File(s): gui_next/src/renderer/src/screens/ScreenMap.tsx
+Reported: 2026-12-27
+Fixed: 2026-12-28
+Root cause: The checkboxes were uncontrolled (defaultChecked, no onChange), so nothing was sent to the map iframe, and the page only had a heatmap on its own button.
+Fix: ScreenMap holds the four options and posts one 'display' message on change and on iframe load; map.html applies it in setDisplay(). Clusters off draws one dot per location, decade colours reuse the trail palette, labels show the location text. Color by decade now starts unchecked, as the map really looked.
+
 BUG-407: verify_folder_lbdir pairs shntool hashes by file name only, so same-named tracks on different discs give false fails
 Status: Fixed
 File(s): backend/checksum_utils.py:907

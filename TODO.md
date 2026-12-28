@@ -1,3 +1,15 @@
+TODO-386: Code review 2026-11-15: what is left
+Priority: Medium
+Status: Open
+Added: 2026-12-28
+Description: instructions/CODE_REVIEW_2026-11-15.md. S1-S7 findings were handled by 89112c65d (re-check S7 and the smaller notes); D1-D5, T1-T4, T6 and P1 fixed 2026-12-28. Left: T5 (db reset, master import and the modules that commit on their own connection; the three purge routes are done), P2-P5, the smaller notes, and tj's call on T7 (make /api/admin/restart a real re-exec, or correct its wording).
+
+TODO-385: Clear the 365,122 repeated 'missing' integrity events
+Priority: Low
+Status: Open
+Added: 2026-12-28
+Description: The collection poller logged every folder again after each restart with a drive offline (code review T4, fixed 2026-12-28). integrity_events holds 365,122 open 'missing' rows, the newest from 2026-12-06, nearly all for old DYLAN paths. Deleting them is a live DB write: needs tj's OK and a backup first. The 1,443 file_missing and 82 file_rebaselined rows stay.
+
 TODO-384: MEDIA8 collection: audio and info files that still do not match LB
 Priority: Medium
 Status: Open

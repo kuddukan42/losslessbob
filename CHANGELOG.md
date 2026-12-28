@@ -1,3 +1,18 @@
+[2026-12-28] — Code review data and stability fixes, and the three open bugs
+Fixed: backend/db/__init__.py: import_master_db() copies columns by name; by position it swapped location_geocoded and tapematch_family_meta columns on fresh installs (review D1). A failed import now rolls back before DETACH, so the real error is reported
+Added: backend/db_restore.py: a user-data restore is checked, staged as losslessbob.db.restore and swapped in at the next full start, the old database moving to data/backups; it used to overwrite the open file (D2). /api/package/restore returns restart_required, the GUI says to reopen the app (6 locales)
+Fixed: backend/routes/export.py: the user-data package holds a consistent copy of the database, including what is still in the WAL
+Fixed: backend/db_queue.py: a write that times out while queued is cancelled, one already running is waited for (up to 10 min more); before, both were reported failed and still committed (D3). Waits over 5 s are logged with the running writer's name
+Fixed: backend/filer.py: a failed filing no longer deletes a destination folder it did not create (D4); only a real cross-device error falls back to copy and delete (D5); an unexpected error or two requests at once can no longer leave filing stuck or run twice (T3)
+Fixed: backend/sharing.py: cloudflared logs to data/logs/cloudflared.log instead of an unread pipe that stalled it; no URL within 15 s stops it; a saved PID is only used if it is still the same cloudflared (T1, T6)
+Fixed: backend/routes/spectrogram.py, backend/spectro_worker.py: a bad request or a crash no longer blocks later batches (T2)
+Fixed: backend/scheduler.py: an offline drive gives one 'mount_offline' event instead of one per folder, and a restart does not repeat open events; folders are checked every 15 min instead of every minute, the collection roots every minute (T4, P1). ScreenMounts.tsx labels the new event
+Changed: backend/routes/collection.py: the rename history, flat file and scraper purges go through the write queue (T5, part)
+Fixed: backend/checksum_utils.py: an absent track is missing, not failed, when another disc has a track of the same name (BUG-409)
+Fixed: backend/resources/map.html, ScreenMap.tsx: the Map screen's Display checkboxes work (BUG-408)
+Fixed: tools/electron_driver.mjs: --preview no longer starts the real app or touches the backend; a busy port 5173 is no problem (BUG-410)
+Added: tests/test_review_fixes.py
+
 [2026-12-27] — LB-10812 uploaded to TUIT, the first upload made with our own tool
 Added: TUIT /recordings/8074 (LB-10812, audience, 42 files), with tj's OK; seeding, TUIT shows it LB verified and 1 seeder. Request /requests/23 filled with it, with a comment that LB lists it as audience, not soundboard. TODO-343 closed
 Added: TUIT /recordings/8075 (LB-15497, audience, very-good as tj rated it, 26 files), with tj's OK; LB verified. Request /requests/25 filled with it
