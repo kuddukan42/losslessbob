@@ -48,6 +48,8 @@ Changed: live DB, with tj's OK: 365,122 repeated 'missing' integrity events dele
 [2026-12-28] — Four more wanted LBs completed from WTRF reseeds
 Fixed: live collection (MEDIA8): LB-902, 2245, 3137 and 7422 now hold LB's exact 79 tracks, hardlinked to their seeds; the 68 old tracks moved to the DATA0 backup folder
 Changed: live qBittorrent: the four torrents moved to MEDIA8/WTRF Seeds, category losslessbob, tag wtrf; alternative speed limit turned off
+Fixed: live qBittorrent: LB-902's two older torrents (TUIT and WTRF, xref version) had lost their audio in that swap; restored from the backup into TUIT Seeds and WTRF Seeds, 100%
+Added: live collection (MEDIA8): LB-2245's two noname.md5 and LB-7649's 1992-03-21.rtf (lbdir MD5s); 4 old files of LB-902 and 3137 moved to extras/
 Changed: wanted_audio.csv: 394 tracks in 49 LBs. copy_state.db: the 68 old tracks no longer current (backup data/backups/copy_state_pre_wtrf4_20261228_121107.db)
 
 [2026-12-27] — LB-10812 uploaded to TUIT, the first upload made with our own tool
