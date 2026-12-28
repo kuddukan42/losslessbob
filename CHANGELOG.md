@@ -1,4 +1,5 @@
 [2026-12-28] — Rest of the 2026-11-15 code review (TODO-386)
+Changed: CODE_REVIEW_2026-11-15.md moved to archive/specs/
 Added: backend/db/__init__.py: run_write(): one way to write, through the queue for the app database and on its own connection for any other. set_meta() with another db_path no longer writes to the app database
 Changed: database reset, master import, geocode purge, friend lists, bootleg scrape, dispute verdicts and category backfill write through the queue; the reset is one transaction (T5)
 Changed: backend/db/__init__.py: lookups detect a stale checksum filter by the highest id instead of counting 710k rows, which also catches equal-sized changes; a filter built while the table was replaced is dropped (P2)
