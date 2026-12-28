@@ -8,13 +8,10 @@ Kills the running backend process and relaunches it, then proves the new
 process is up. Use after any `backend/` code change — stale processes are the
 repo's #1 source of false "fix didn't work" results.
 
-**Why kill + relaunch:** `POST /api/admin/restart` only truly reloads code
-(`os.execv`) when the backend was started directly. Under `run_backend.py`
-(both standalone and Electron-dev — Electron spawns
-`.venv/bin/python3 run_backend.py`), the registered callback merely recycles
-the werkzeug server inside the same Python process; already-imported modules
-are **not** reloaded. A full process restart is the only reliable way to pick
-up code changes.
+**Why kill + relaunch:** it works whatever code the running process has. Since
+2026-12-28 `POST /api/admin/restart` also re-executes the whole process (same
+PID on Linux) and reloads all code; it answers 409 while jobs run, unless sent
+`{"force": true}`.
 
 ## Steps
 

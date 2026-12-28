@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-385: Clear the 365,122 repeated 'missing' integrity events
+Priority: Low
+Status: Done
+Added: 2026-12-28
+Closed: 2026-12-28
+Description: The collection poller logged every folder again after each restart with a drive offline (code review T4, fixed 2026-12-28). integrity_events holds 365,122 open 'missing' rows, the newest from 2026-12-06, nearly all for old DYLAN paths. Deleting them is a live DB write: needs tj's OK and a backup first. The 1,443 file_missing and 82 file_rebaselined rows stay.
+Deleted 365,122 open 'missing' rows on 2026-12-28 with tj's OK; backup data/backups/pre_event_cleanup_20261228_093904.db, quick_check ok on both.
+
 TODO-343: Validate the TUIT uploader end-to-end — one manual upload, then one --apply run
 Priority: High
 Status: Done

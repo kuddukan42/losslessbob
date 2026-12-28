@@ -273,3 +273,13 @@ def get_write_queue() -> DatabaseWriteQueue:
     if _write_queue is None:
         raise RuntimeError("DatabaseWriteQueue not initialised; call init_write_queue() first.")
     return _write_queue
+
+
+def shutdown_write_queue(timeout: float = 5.0) -> None:
+    """Drain and stop the singleton queue, if there is one, before the process ends.
+
+    Args:
+        timeout: Seconds to wait for queued writes.
+    """
+    if _write_queue is not None:
+        _write_queue.shutdown(timeout)

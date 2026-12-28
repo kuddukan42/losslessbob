@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-411: Admin page: confirmed actions do nothing
+Status: Fixed
+File(s): backend/admin.html
+Reported: 2026-12-28
+Fixed: 2026-12-28
+Root cause: doConfirm() called closeConfirm(), which clears the callback, before calling the callback.
+Fix: The callback is read first. Restart checked in a browser on an isolated copy.
+
 BUG-410: electron_driver --preview starts the real app and replaces the running backend
 Status: Fixed
 File(s): tools/electron_driver.mjs:456,gui_next/src/main/index.ts:151

@@ -425,3 +425,26 @@ def test_user_data_package_round_trip(tmp_path, monkeypatch):
     conn.close()
     db_restore.apply_pending_restore(live)
     assert _marker(live) == "only in the wal"
+
+
+# ── T7: a real restart, not under running jobs ───────────────────────────────
+
+
+@pytest.mark.parametrize(("busy", "body", "code"), [
+    (True, {}, 409), (True, {"force": True}, 202), (False, None, 202)])
+def test_restart_waits_for_consent_while_jobs_run(monkeypatch, busy, body, code):
+    from flask import Flask
+
+    from backend.routes import admin
+
+    called = threading.Event()
+    monkeypatch.setattr(admin, "_restart_callback", called.set)
+    monkeypatch.setattr(admin.activity, "snapshot", lambda: {
+        "busy": busy, "jobs": [{"kind": "filing", "state": "running"}] if busy else []})
+    app = Flask(__name__)
+    app.register_blueprint(admin.bp)
+    resp = app.test_client().post("/api/admin/restart", json=body)
+    assert resp.status_code == code
+    if code == 409:
+        assert resp.get_json()["jobs"] == ["filing"]
+    assert called.wait(2 if code == 202 else 0.5) is (code == 202)

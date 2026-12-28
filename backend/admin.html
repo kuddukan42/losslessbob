@@ -478,7 +478,7 @@
       Restart reloads all Python modules and picks up code changes. The GUI window stays open.
     </p>
     <div class="btn-row">
-      <button class="btn btn-warning" onclick="confirmAction('Restart Server','The entire app (GUI + backend) will restart. Unsaved GUI state will be lost.', serverRestart)">🔁 Restart Server</button>
+      <button class="btn btn-warning" onclick="confirmAction('Restart Server','The backend will restart and load the latest code. The app window stays open.', serverRestart)">🔁 Restart Server</button>
     </div>
     <div id="server-status" class="status-line"></div>
   </div>
@@ -583,8 +583,9 @@
     _confirmCallback = null;
   }
   function doConfirm() {
+    const cb = _confirmCallback;   // closeConfirm() clears it
     closeConfirm();
-    if (_confirmCallback) _confirmCallback();
+    if (cb) cb();
   }
 
   // ── Uptime ─────────────────────────────────────────
@@ -817,14 +818,24 @@
   }
 
   // ── Server restart ─────────────────────────────────
-  async function serverRestart() {
+  async function serverRestart(force = false) {
     const pill = document.getElementById('server-pill');
     pill.className = 'pill warning';
     pill.innerHTML = '<span class="pulse"></span>Restarting…';
     setStatus('server-status', 'Restart requested…', 'running');
     _restarting = true;
     try {
-      await api('POST', '/api/admin/restart');
+      const d = await api('POST', '/api/admin/restart', { force });
+      if (d.error) {
+        _restarting = false;
+        setStatus('server-status', d.error, 'err');
+        pollStatus();
+        if (d.jobs && confirm('Still running: ' + d.jobs.join(', ') +
+                              '\n\nRestarting stops these jobs. Restart anyway?')) {
+          serverRestart(true);
+        }
+        return;
+      }
     } catch (_) {}
     toast('Server restarting — reconnecting…', 'warning');
     // Poll until backend comes back

@@ -8,10 +8,12 @@ from flask import (
     Blueprint,
     Response,
     jsonify,
+    request,
     send_from_directory,
 )
 
 from backend import (
+    activity,
     bobdylan_scraper,
     importer,
     scraper,
@@ -25,15 +27,14 @@ _log = logging.getLogger(__name__)
 bp = Blueprint("admin", __name__)
 
 
-# ── Restart callback (set by run_backend.py so only the Flask server restarts) ─
+# ── Restart callback (set by run_backend.py to stop the server cleanly first) ─
 _restart_callback = None
 
 
 def set_restart_callback(cb) -> None:
-    """Register a function the backend launcher calls to restart the Flask server in-process.
+    """Register the launcher's function that stops the server and restarts the process.
 
-    When set, admin_restart invokes this instead of os.execv so the GUI is not affected.
-    If not set (standalone/Windows), os.execv restarts the whole process as before.
+    Without one (an app not started by run_backend.py), admin_restart calls os.execv itself.
     """
     global _restart_callback
     _restart_callback = cb
@@ -131,12 +132,22 @@ def admin_status() -> Response:
 def admin_restart() -> Response:
     """Restart the entire application process to pick up code changes.
 
-    Uses os.execv to replace the current process with a fresh copy.
-    Returns a 202 before the restart so the client can handle it.
+    Background jobs end with the process, so a restart is refused while any run
+    unless the caller insists. Returns before the restart so the client can handle it.
+
+    Body: {force: bool = false}
+    Returns:
+        202 JSON {ok, message}, or 409 {error, jobs: [kind, ...]} while jobs are running.
     """
     import os as _os
     import sys as _sys
     import threading as _threading
+
+    if not (request.get_json(silent=True) or {}).get("force"):
+        snapshot = activity.snapshot()
+        if snapshot["busy"]:
+            jobs = [j["kind"] for j in snapshot["jobs"] if j["state"] == "running"]
+            return jsonify({"error": "Jobs are still running", "jobs": jobs}), 409
 
     def _do_restart():
         time.sleep(0.3)
