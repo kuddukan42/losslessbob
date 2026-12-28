@@ -35,7 +35,7 @@ from backend import (
     tuit_media,
     tuit_scraper,
 )
-from backend.checksum_utils import compute_ffp, compute_md5, is_problem_evidence
+from backend.checksum_utils import compute_ffp, compute_md5
 from backend.tuit_api import TuitApi, TuitApiError
 
 logger = logging.getLogger(__name__)
@@ -265,8 +265,7 @@ def _depth_from_probe(stream: dict) -> int | None:
 
 def _is_payload(root: Path, path: Path) -> bool:
     """Return False for files the torrent leaves out, which are never uploaded."""
-    return not (is_problem_evidence(path.relative_to(root).as_posix())
-                or torrent_maker._is_excluded(path))
+    return not torrent_maker.is_left_out(root, path)
 
 
 def payload_files(folder: str | Path) -> list[Path]:

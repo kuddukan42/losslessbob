@@ -50,7 +50,7 @@ TODO-343: Validate the TUIT uploader end-to-end — one manual upload, then one 
 Priority: High
 Status: Open
 Added: 2026-09-11
-Description: The uploader now posts through TUIT's own app API (/api/v1/upload, read from app v0.5.83) and was dry-run on LB-10812, LB-15497 and LB-3 on 2026-12-27; nothing has been POSTed yet. NEXT: one --apply on a recording not on the tracker. LB-10812 is ready and has an open request (/requests/23, which calls it a soundboard; entries and TUIT's lookup both say audience). LB-15497 (/requests/25) needs --set audio_quality=. The first real upload answers: what the server's validator rejects, whether the served .torrent keeps our infohash, and whether the `fingerprints` format (name:hash lines, inferred) is right. Also open: an extras/ folder inside an LB folder goes into the torrent.
+Description: The uploader now posts through TUIT's own app API (/api/v1/upload, read from app v0.5.83) and was dry-run on LB-10812, LB-15497 and LB-3 on 2026-12-27; nothing has been POSTed yet. NEXT: one --apply on a recording not on the tracker. LB-10812 is ready and has an open request (/requests/23, which calls it a soundboard; entries and TUIT's lookup both say audience). LB-15497 (/requests/25) needs --set audio_quality=. The first real upload answers: what the server's validator rejects, whether the served .torrent keeps our infohash, and whether the `fingerprints` format (name:hash lines, inferred) is right.
 
 TODO-339: TUIT corroborates entries almost perfectly — mine the 28 circa-date refinements, 69 source-type conflicts and 582 unattributed tapers
 Priority: Medium

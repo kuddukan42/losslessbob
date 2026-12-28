@@ -86,3 +86,22 @@ def test_left_out_of_overlays_and_uploads(folder, problems):
     info = tuit_upload.find_info_file(folder)
     assert info is None or problems not in str(info)
     assert not tuit_upload._is_payload(folder, folder / problems / "x.flac")
+
+
+def test_only_our_own_extras_folder_is_left_out(tmp_path, monkeypatch):
+    """``extras/`` is our set-aside folder; ``Extras/`` can hold tracks LB lists."""
+    from torf import Torrent
+    root = tmp_path / "1965-05-09 London (LB-04992)"
+    for rel in ("t01.flac", "extras/old.flac", "extras/d1/old2.flac",
+                "Extras/t02.flac", "CD1/extras/t03.flac"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(b"fLaC" + rel.encode())
+    monkeypatch.setattr(torrent_maker, "TORRENTS_DIR", tmp_path / "t")
+    monkeypatch.setattr(torrent_maker, "db", MagicMock())
+    out = torrent_maker.make_torrent(4992, root, trackers=["http://x/a"], name="Other name")
+    files = Torrent.read(out["torrent_path"]).files
+    kept = sorted("/".join(Path(f).parts[1:]) for f in files)
+    assert kept == ["CD1/extras/t03.flac", "Extras/t02.flac", "t01.flac"]
+    assert sorted(p.relative_to(root).as_posix()
+                  for p in tuit_upload.payload_files(root)) == kept
+    assert sorted(out["excluded_files"]) == ["extras/d1/old2.flac", "extras/old.flac"]

@@ -12,7 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from backend import db
-from backend.checksum_utils import PROBLEM_DIRNAMES, is_problem_evidence
+from backend.checksum_utils import EXTRAS_DIRNAME, PROBLEM_DIRNAMES, is_problem_evidence
 from backend.paths import TORRENTS_DIR
 
 logger = logging.getLogger(__name__)
@@ -108,6 +108,25 @@ def _is_excluded(path: Path) -> bool:
         if pat.match(name):
             return True
     return False
+
+
+def is_left_out(root: Path, path: Path) -> bool:
+    """Whether a file of an LB folder stays out of its torrent.
+
+    Besides junk and problem notes, that is our own top-level ``extras/``, where
+    files that are not part of the LB are set aside. The match is exact: LB lists
+    tracks under ``Extras/`` for LB-4992 and LB-11181, and those belong.
+
+    Args:
+        root: The LB folder.
+        path: A file inside it.
+
+    Returns:
+        True when the torrent leaves the file out.
+    """
+    rel = path.relative_to(root).as_posix()
+    return (_is_excluded(path) or is_problem_evidence(rel)
+            or rel.startswith(f"{EXTRAS_DIRNAME}/"))
 
 
 def _parse_date(date_str: str) -> str:
@@ -209,7 +228,7 @@ def make_torrent(
     excluded: list[str] = []
     for f in source.rglob("*"):
         rel = f.relative_to(source).as_posix()
-        if f.is_file() and (_is_excluded(f) or is_problem_evidence(rel)):
+        if f.is_file() and is_left_out(source, f):
             excluded.append(rel)
 
     t = Torrent(
@@ -229,6 +248,7 @@ def make_torrent(
     for pat in _EXCLUDE_PATTERNS:
         excl_regexs.append(pat.pattern)
     excl_regexs += [f"/{re.escape(name)}/" for name in PROBLEM_DIRNAMES]
+    excl_regexs.append(f"^[^/]+/{re.escape(EXTRAS_DIRNAME)}/")  # below the root name
     t.exclude_regexs = excl_regexs
 
     def _cb(torrent, filepath, pieces_done, pieces_total):

@@ -5,6 +5,7 @@ Added: backend/tuit_upload.py: check_catalogue(): a folder's audio against LB's 
 Fixed: backend/tuit_upload.py: B- is fair and C/C- poor, as TUIT lists them; the description is no longer dropped with an info file; lbdir files are never the notes; the tracker's own .torrent is seeded, not ours
 Fixed: backend/tuit_scraper.py: parse_browse() reads date added and uploader from their new cell (155 of 155 rows)
 Changed: backend/torrent_maker.py: make_torrent() loses its unused source_tag. tools/tuit_upload.py: --no-media and --allow CODE added, --allow-duplicate removed
+Changed: backend/torrent_maker.py: is_left_out(): our top-level `extras/` folder stays out of every torrent (TUIT, WTRF, GUI). LB's own `Extras/` in LB-4992 and LB-11181 stays in
 Checked: dry runs of LB-10812, LB-15497 (FLAC) and LB-3 (SHN, already on TUIT) against the live tracker with a copy of the database. Nothing was posted (TODO-343)
 
 [2026-12-27] — LB-3231 and LB-15327 completed, lbdirs placed in the 44 new LB folders
