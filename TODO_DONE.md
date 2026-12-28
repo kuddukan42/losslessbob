@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-332: Reconcile TUIT recording metadata against our entries — venue, lineage, setlist, source type, dates
+Priority: Medium
+Status: Done
+Added: 2026-09-03
+Closed: 2026-12-28
+Description: TUIT (tangledupintorrents.org) metadata is structured where ours is free text, and 4,004 of 4,017 scraped tuit_recordings rows map to an LB entry (13 unmapped; covers 24% of 16,703 entries). A 2026-09-03 comparison of the two sets found: DATES — 3,974/3,977 full dates agree (99.9%); 3 real conflicts to adjudicate (LB-12610 4/17/17 vs 2015-10-30, LB-13920 10/9/93 vs 1993-09-19, LB-13944 6/3/78 vs 1978-06-01); TUIT also resolves 18 of our 27 'xx' partial dates. VENUE — TUIT has a structured venue for 100% of rows while our entries.location is free text that contains the venue name in only 1,238/4,004; this is the largest single gain and pairs with the existing olof_events.venue rule (use venue, not location strings, for show identity). LINEAGE — TUIT 3,268 vs our source_chain 2,258; 1,023 rows have lineage only on TUIT. SETLIST — TUIT 3,786 vs ours 3,302; 652 TUIT-only. SOURCE TYPE — 3,628/3,724 agree (97%), 280 rows TUIT fills where we have none, 96 conflicts that are mostly AUD<->SBD flips plus TUIT classes our vocabulary lacks (Matrix, Radio). TAPER — already covered by the taper curation workflow (backend/taper_curation.py, TODO-213/312); note only that our taper_name is polluted with non-taper words ('bootleg', 'master', 'digital master') where TUIT holds a real handle ('Crystal Cat', 'RL'), which depresses the apparent 1,537/1,861 (83%) agreement and is worth a cleanup pass. Work: decide per field whether TUIT is authoritative, additive-only, or advisory; add provenance so an imported value is attributable and reversible (entries.metadata_source already exists); build a reconciliation surface that lists conflicts for human adjudication rather than overwriting silently; and reuse the taper curation console pattern instead of inventing a second review UI. Do NOT bulk-overwrite entries from TUIT without that review step.
+Fills, source types, taper names and venue differences all settled; junk fills removed 2026-12-28 (BUG-419).
+
 TODO-335: Build a source-tape rarity census — 79% of Dylan's circulating tapes exist as exactly one copy
 Priority: Medium
 Status: Done

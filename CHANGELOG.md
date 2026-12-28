@@ -27,6 +27,7 @@ Fixed: backend/olof_parser.py: songs around guest sets and unpunctuated song num
 Data: 9 Olof pages reparsed in the live database (BUG-418): 96 songs added on 11 shows, song index recomputed (74,562 -> 74,658), show picks recomputed with no change; backup data/backups/losslessbob_preOlofSongs_20261228_173329.db; closes TODO-380
 Fixed: tools/tuit_reconcile.py: only venues Olof knows and real lineage are filled from TUIT (BUG-419)
 Closed: TODO-335: 12 one-of-a-kind tapes have an audio problem, all already on the wanted list
+Data: 397 junk TUIT fills (29 venues, 368 lineages) removed from the live corrections, 5,549 -> 5,152; backup data/backups/losslessbob_preJunkFills_20261228_174734.db; closes TODO-332
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 
