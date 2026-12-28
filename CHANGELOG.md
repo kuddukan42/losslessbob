@@ -11,6 +11,8 @@ Changed: concert_ranker/audio/io.py: an SHN track is decoded once for its treble
 Added: tools/refresh_shn_metrics.py: re-measures the treble metrics stored for 2,399 SHN recordings (TODO-387)
 Fixed: backend/db/taper.py: 'MM / Mr M' (1998-2018) was credited as Mike Millard; it is its own taper, Mr M (BUG-414)
 Found: LB-12679 is the Milwaukee show and LB-12816 the Thibodaux show, confirmed on the audio: their dates are right, their location and setlist are wrong (TODO-380)
+Data: live taper credits recomputed after a forced lineage parse: 5,711 -> 7,165 (1,459 added, 5 removed, 67 changed taper, 33 of them Mike Millard -> Mr M); before/after in data/exports/taper_recompute_20261228.json
+Data: location and setlist corrections recorded for LB-12679 (Milwaukee) and LB-12816 (Thibodaux)
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 
