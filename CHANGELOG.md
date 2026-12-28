@@ -14,6 +14,8 @@ Found: LB-12679 is the Milwaukee show and LB-12816 the Thibodaux show, confirmed
 Data: live taper credits recomputed after a forced lineage parse: 5,711 -> 7,165 (1,459 added, 5 removed, 67 changed taper, 33 of them Mike Millard -> Mr M); before/after in data/exports/taper_recompute_20261228.json
 Data: location and setlist corrections recorded for LB-12679 (Milwaukee) and LB-12816 (Thibodaux)
 Added: tools/tapematch/tapematch/drift.py and drift_eval.py: matches tapes whose speed differs or drifts, with a scorer for labelled pairs; not used by TapeMatch yet (TODO-388)
+Fixed: backend/db/taper.py: a taper standing near the soundboard no longer makes the recording a soundboard tape (BUG-415)
+Checked: TUIT's exact dates for 62 circa-dated entries; none is reliable, none applied (TODO-339)
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 

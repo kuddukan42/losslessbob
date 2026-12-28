@@ -437,6 +437,14 @@ def extract_taper_and_source(description: str) -> tuple[str | None, str | None]:
 # clarification of the true source, not a second, lower-confidence guess.
 _SRC_ALD_RE = re.compile(r'\bald\b', re.IGNORECASE)
 _SRC_SBD_RE = re.compile(r'\b(soundboard|sbd)\b', re.IGNORECASE)
+# Where the taper stood, not what was recorded: "10 rows behind the soundboard" is an
+# audience tape (BUG-415). "near soundboard quality" describes the sound, not a place.
+_POSITIONAL_SBD_RE = re.compile(
+    r"\b(at|behind|near|by|beside|next to|in front of|front of|right of|left of|"
+    r"right center|left center)\s+(the\s+)?(sbd|soundboard|board|mixing desk|desk)\b"
+    r"(?!\s+quality)",
+    re.IGNORECASE,
+)
 _SRC_FM_RE = re.compile(r'\b(pre-?fm|fm\s*(?:broadcast|stereo|simulcast)|radio\s*broadcast)\b', re.IGNORECASE)
 # Excludes "Matrix: BDGD" etc — vinyl runout/matrix-number listings, unrelated
 # to a SBD+AUD matrix mixdown (caught a real false positive in LB entries
@@ -448,14 +456,15 @@ _SRC_AUD_RE = re.compile(r'\b(audience|aud)\b', re.IGNORECASE)
 def _classify_source_text(text: str) -> str | None:
     if _SRC_ALD_RE.search(text):
         return 'ALD'
-    if _SRC_SBD_RE.search(text):
+    elsewhere = _POSITIONAL_SBD_RE.sub(' ', text)
+    if _SRC_SBD_RE.search(elsewhere):
         return 'Soundboard'
     if _SRC_FM_RE.search(text):
         return 'FM/Pre-FM'
     if _SRC_MIXED_RE.search(text):
         return 'Mixed'
-    if _SRC_AUD_RE.search(text):
-        return 'Audience'
+    if _SRC_AUD_RE.search(text) or _SRC_SBD_RE.search(text):
+        return 'Audience'  # any soundboard still named here is only a position
     return None
 
 

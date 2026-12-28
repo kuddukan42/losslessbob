@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-415: A taper standing near the soundboard makes a recording count as a soundboard tape
+Status: Fixed
+File(s): backend/db/taper.py
+Reported: 2026-12-28
+Fixed: 2026-12-28
+Root cause: classify_source_type took any mention of soundboard or SBD as the source
+Fix: Position phrases are ignored (rule shared with tools/tuit_reconcile.py); a tape that names the soundboard only as a place is Audience. 29 of 16,785 recordings read differently, no genuine soundboard among them. Stored labels need tj's OK (TODO-339).
+
 BUG-414: Every 'Taper: MM' credit is attributed to Mike Millard, who died in 1994
 Status: Fixed
 File(s): backend/db/taper.py

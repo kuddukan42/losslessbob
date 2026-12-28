@@ -50,6 +50,8 @@ _project_root = Path(__file__).resolve().parent.parent
 if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
+from backend.db.taper import _POSITIONAL_SBD_RE  # noqa: E402
+
 logger = logging.getLogger("tuit_reconcile")
 
 DEFAULT_DB = _project_root / "data" / "losslessbob.db"
@@ -102,11 +104,6 @@ _COMPILATION_RE = re.compile(
     r"anthology|best of|chronicles?|bootleg series|bootleg|assorted|misc|"
     r"all known versions|odds and ends|several dates|dvd|tapes|acetates?|"
     r"(19|20)?\d\d\s*-\s*(19|20)?\d\d)\b",
-    re.IGNORECASE,
-)
-_POSITIONAL_SBD_RE = re.compile(
-    r"\b(at|behind|near|by|beside|next to|in front of|front of|right of|left of|"
-    r"right center|left center)\s+(the\s+)?(sbd|soundboard|board|mixing desk|desk)\b",
     re.IGNORECASE,
 )
 _MIC_RE = re.compile(

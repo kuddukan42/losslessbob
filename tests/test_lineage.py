@@ -6,6 +6,8 @@ import json
 import os
 import tempfile
 
+import pytest
+
 import backend.db as db
 import backend.paths as _paths
 from backend.db import (
@@ -198,3 +200,19 @@ def test_fix_of_and_own_entry_refs_are_same_as():
     assert extract_lb_references(
         "Low gen tape > CDR > EAC > Flac [lk aud set], LosslessBob entry: LB-2710. very"
         " similar to previous version")["same_as_lb"] == [2710]
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Schoeps CCM4's > SD744T, floor, 10 rows behind the soundboard", "Audience"),
+    ("source: soomlos, 1st row center behind sbd, neumann km140's", "Audience"),
+    ("Mics on stand in OTS, left of sbd area", "Audience"),
+    ("Soundboard > DAT > CDR", "Soundboard"),
+    ("SBD master, recorded at the soundboard", "Soundboard"),
+    ("near soundboard quality, coming directly from a line feed", "Soundboard"),
+    ("Taper: spot, DPA 4061", None),
+])
+def test_soundboard_as_a_position_is_an_audience_tape(text: str, expected: str | None) -> None:
+    """BUG-415: a taper standing near the soundboard did not record from it."""
+    from backend.db import classify_source_type
+    assert classify_source_type(text, None) == expected
+    assert classify_source_type(None, text) == expected
