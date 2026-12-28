@@ -622,7 +622,11 @@ _BUILTIN_TAPER_ALIASES: dict[str, str] = {
     "rcm": "rcm",
     "mike millard": "mike millard",
     "mikemillard": "mike millard",
-    "mm": "mike millard",
+    # "Taper: MM / Mr M": a European DPA 4061 taper, active 1998-2018. Not Mike
+    # Millard, who died in 1994 and whose tapes are always credited by name (BUG-414).
+    "mm": "mr m",
+    "mr m": "mr m",
+    "mrm": "mr m",
     "billie": "billie",
     "jgb": "jgb",
     "tompaine56": "tom paine",

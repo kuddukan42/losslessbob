@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-414: Every 'Taper: MM' credit is attributed to Mike Millard, who died in 1994
+Status: Fixed
+File(s): backend/db/taper.py
+Reported: 2026-12-28
+Fixed: 2026-12-28
+Root cause: The built-in alias table mapped the bare initials 'mm' to Mike Millard
+Fix: 'MM', 'Mr M' and 'MrM' are now their own taper, 'mr m'. On a copy of the database 35 credits move from Mike Millard, 10 are added, nothing else changes. The stored credits in the live database change at the next forced lineage parse and recompute.
+
 BUG-413: Bobtalk clips of different recordings can share one cache file
 Status: Fixed
 File(s): backend/bobtalk.py

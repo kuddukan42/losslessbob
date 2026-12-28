@@ -163,11 +163,11 @@ def test_layer0_bare_mention_not_seeded():
 
 
 def test_layer0_gear_name_not_seeded():
-    """LB-08493: 'mm' in the gear name 'MM-EBM-1' must not credit Mike Millard."""
+    """LB-08493: 'mm' in the gear name 'MM-EBM-1' must not credit the taper MM."""
     db_path, _ = _make_db()
     conn = db.get_connection(db_path)
     _seed_entry(conn, 105, "Source: SP-CMC-8 > MM-EBM-1(Power Supply) > MicroTrack 24/96",
-                taper_name="mm", taper_normalised="mike millard")
+                taper_name="mr m", taper_normalised="mr m")
 
     taper_attribution.recompute(db_path=db_path)
 
@@ -1097,8 +1097,19 @@ def test_explicit_credit_accepts_label_colon_and_source():
 
 
 def test_source_credit_ignores_gear_model_numbers():
-    """'Source: MM-HLSC-2 cardioids' names a microphone, not Mike Millard."""
+    """'Source: MM-HLSC-2 cardioids' names a microphone, not the taper MM."""
     taper_attribution._rebuild_alias_index()
     ec = taper_attribution.explicit_credit
-    assert not ec('Source: MM-HLSC-2 "Sennheiser Driven" Cardioids', "mike millard")
+    assert not ec('Source: MM-HLSC-2 "Sennheiser Driven" Cardioids', "mr m")
     assert not ec("Source: Radio Shack 33-1065 stereo mic > Sony WM-D6", "radioshack")
+
+
+def test_mm_is_mr_m_and_never_mike_millard():
+    """BUG-414: 'Taper: MM / Mr M' (1998-2018) is not Mike Millard, who died in 1994."""
+    taper_attribution._rebuild_alias_index()
+    for credit in ("MM", "Mr M", "Mr. M"):
+        assert db._normalise_taper(credit) == "mr m", credit
+    assert db._normalise_taper("Mike Millard") == "mike millard"
+    ec = taper_attribution.explicit_credit
+    assert ec("mm, Taper: MM / Mr M, Equipment: DPA 4061's > Sony PCM-M10", "mr m")
+    assert ec("DPA 4061's > Edirol R-05, Recorded by: Mr M / MM", "mr m")

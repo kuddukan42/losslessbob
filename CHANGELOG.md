@@ -9,6 +9,8 @@ Found: 10 of 13 pairs LB calls the same tape, and TapeMatch splits, match once t
 Fixed: tests/test_lb_master.py: the import test wrote its temporary database to the real data folder, or to a folder left by another test
 Changed: concert_ranker/audio/io.py: an SHN track is decoded once for its treble check instead of once per window
 Added: tools/refresh_shn_metrics.py: re-measures the treble metrics stored for 2,399 SHN recordings (TODO-387)
+Fixed: backend/db/taper.py: 'MM / Mr M' (1998-2018) was credited as Mike Millard; it is its own taper, Mr M (BUG-414)
+Found: LB-12679 is the Milwaukee show and LB-12816 the Thibodaux show, confirmed on the audio: their dates are right, their location and setlist are wrong (TODO-380)
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 

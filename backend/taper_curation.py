@@ -164,7 +164,7 @@ def tuit_alias_candidates(conn: sqlite3.Connection) -> dict[str, str]:
     Mechanical mappings only: spacing/punctuation variants whose alphanumeric
     fold equals exactly one known canonical ("tapeboy" → ``tape boy``). The
     "Legendary Taper X" / "LT X" family is already builtin. Judgement calls
-    ("MM" → Mike Millard) are left to the curator.
+    (an initial such as "JB" → a full name) are left to the curator.
 
     Args:
         conn: Open connection; the live alias tables must already be loaded

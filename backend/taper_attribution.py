@@ -481,8 +481,8 @@ def _layer0_seed(rows: list[sqlite3.Row], universe: frozenset[str]) -> dict[int,
       spot", "legendary taper jf" — :func:`mention_has_taper_context`) →
       propagated, kind='mention' (weaker than an explicit credit).
     - A handle anywhere else in the text seeds nothing: "thanks to spot" is
-      not "taped by spot", and 'mm' in the gear name 'MM-EBM-1' is not Mike
-      Millard (BUG-344, QC rule R-T1).
+      not "taped by spot", and 'mm' in the gear name 'MM-EBM-1' is not the
+      taper Mr M (BUG-344, QC rule R-T1).
     """
     attrs: dict[int, dict] = {}
     for row in rows:
