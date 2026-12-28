@@ -19,7 +19,8 @@ Added: live collection (MEDIA8): the lbdir in each of the 44 LB folders filed to
 Checked: LB-16777 and 16778, filed later: every LB MD5 and FFP is there, all 32 FLACs decode; lbdirs added. LB-3231's two .md5 files for the old WAV set moved to its extras folder
 Added: live collection (MEDIA8): LB-16635's exact track, copied from DYLAN3 (LB MD5)
 Changed: live qBittorrent: WTRF torrents for LB-902, 2245, 2964, 3137, 7422, 9247 (one track) added and 8164's audio selected, to temp folders on DATA0
-Changed: wanted_audio.csv: 474 tracks in 54 LBs. copy_state.db: the 38 WAVs no longer current (backup data/backups/copy_state_pre_3231_20261227_180621.db)
+Fixed: live collection (MEDIA8): LB-9247 d2t02 replaced with the WTRF copy (LB MD5); the old track is in the DATA0 backup folder
+Changed: wanted_audio.csv: 473 tracks in 53 LBs. copy_state.db: the 38 WAVs no longer current (backup data/backups/copy_state_pre_3231_20261227_180621.db)
 
 [2026-12-27] — "Local Problems" notes for the 57 LBs with audio gaps, lbdir check fixed for same-named discs, 44 new LBs checked
 Added: backend/checksum_utils.py: LOCAL_PROBLEMS_DIRNAME, PROBLEM_DIRNAMES: `Local Problems/` holds notes about faults in our copy, `LB Problems/` stays for errors in LB's own records; both are skipped by lbdir checks, checksums, torrents, overlays, uploads and the audit
