@@ -245,7 +245,7 @@
 
     <!-- Stats bar -->
     <div id="trailLegend" style="display:none;position:absolute;right:10px;bottom:40px;z-index:1000;background:rgba(16,24,36,.9);color:#dde;padding:8px 10px;border-radius:6px;font-size:12px;">
-        <div style="font-weight:700;margin-bottom:4px;">Travel trail</div>
+        <div id="trailLegendTitle" style="font-weight:700;margin-bottom:4px;">Travel trail</div>
         <div><span style="display:inline-block;width:18px;height:3px;background:#3b6a99;vertical-align:middle;margin-right:6px;"></span>1960s and earlier</div>
         <div><span style="display:inline-block;width:18px;height:3px;background:#2a8b6f;vertical-align:middle;margin-right:6px;"></span>1970s</div>
         <div><span style="display:inline-block;width:18px;height:3px;background:#e0a030;vertical-align:middle;margin-right:6px;"></span>1980s</div>
@@ -286,10 +286,16 @@
         document.getElementById('tileErrorOverlay').classList.remove('visible');
     });
 
-    // Active layers
+    // Active layers. clusterLayer is the pin layer, clustered or not.
     let clusterLayer = null;
     let heatLayer = null;
+    let labelLayer = null;
     let heatmapMode = false;
+
+    // Display options, set by setDisplay()
+    let clusterOn = true;
+    let decadeOn = false;
+    let labelsOn = false;
 
     // All fetched marker data — retained for viewport filtering without re-fetch
     let _allMarkerData = [];
@@ -337,6 +343,8 @@
                 updateStats(_stats, _allMarkerData.length);
                 if (viewportFilterOn) applyViewportFilter();
                 if (trailOn) drawTrail();
+                drawLabels();
+                updateLegend();
             })
             .catch(function(err) {
                 document.getElementById('statsBar').textContent = 'Error loading data: ' + err.message;
@@ -389,14 +397,18 @@
             { max: Infinity, bg: '#D500F9', fg: '#fff', ring: '#7B1FA2' }, // vivid purple
         ];
 
-        const group = L.markerClusterGroup({
+        const group = !clusterOn ? L.layerGroup() : L.markerClusterGroup({
             maxClusterRadius: 60,
             spiderfyOnMaxZoom: true,
             showCoverageOnHover: false,
             spiderfyDistanceMultiplier: 2.5,
             iconCreateFunction: function(cluster) {
                 const count = cluster.getChildCount();
-                const tier  = CLUSTER_TIERS.find(t => count < t.max);
+                let tier    = CLUSTER_TIERS.find(t => count < t.max);
+                if (decadeOn) {
+                    const d = _dominantDecade(cluster.getAllChildMarkers().map(c => c.options.showDate));
+                    tier = { bg: d.c, fg: d.fg, ring: d.c };
+                }
                 const size  = count < 20 ? 36 : count < 100 ? 44 : count < 500 ? 52 : 62;
                 return L.divIcon({
                     html: '<div style="' +
@@ -426,6 +438,10 @@
 
             const color   = STATUS_COLORS[m.lb_status] || DEFAULT_COLOR;
             const isOwned = Boolean(m.owned);
+            heatPoints.push([lat, lon, isOwned ? 1.5 : 1.0]);
+            if (!clusterOn) return;   // unclustered pins are drawn per location below
+
+            const decade  = decadeOn ? decadeOf(m.date_str) : null;
 
             const _sz  = 36;
             const _bdr = isOwned ? '3px solid #FFD600' : '1.5px solid #222';
@@ -434,13 +450,13 @@
                 html: '<div style="' +
                     'width:' + _sz + 'px;height:' + _sz + 'px;' +
                     'border-radius:50%;' +
-                    'background:' + color + ';' +
+                    'background:' + (decade ? decade.c : color) + ';' +
                     'border:' + _bdr + ';' +
                     'box-shadow:' + _shd + ';' +
                     'opacity:0.95;' +
                     'display:flex;align-items:center;justify-content:center;' +
                     'font-weight:700;font-size:9px;' +
-                    'color:#111;' +
+                    'color:' + (decade ? decade.fg : '#111') + ';' +
                     'font-family:monospace;' +
                     'line-height:1;overflow:hidden;' +
                     '">' + escapeHtml(String(m.lb_number || '')) + '</div>',
@@ -448,16 +464,16 @@
                 iconSize:   [_sz, _sz],
                 iconAnchor: [_sz / 2, _sz / 2],
             });
-            const circle = L.marker([lat, lon], { icon: icon });
+            const circle = L.marker([lat, lon], { icon: icon, showDate: m.date_str });
 
             const popupHtml = _popupHtml(m, color, isOwned);
 
             circle.bindPopup(popupHtml);
             circle.on('click', function() { _notifySelect(m); });
             group.addLayer(circle);
-
-            heatPoints.push([lat, lon, isOwned ? 1.5 : 1.0]);
         });
+
+        if (!clusterOn) _addLocationDots(group, markers);
 
         clusterLayer = group;
         heatLayer = L.heatLayer(heatPoints, {
@@ -474,6 +490,131 @@
         } else {
             map.addLayer(clusterLayer);
         }
+    }
+
+    // ---------------------------------------------------------------------------
+    // Unclustered pins: one canvas dot per location. Thousands of recordings share
+    // a point, so one DOM icon each would stack unseen and stall the page.
+    // ---------------------------------------------------------------------------
+
+    function _groupByLocation(markers) {
+        const byPoint = new Map();
+        markers.forEach(function(m) {
+            if (m.lat == null || m.lon == null) return;
+            const key = m.lat + ',' + m.lon;
+            if (!byPoint.has(key)) byPoint.set(key, []);
+            byPoint.get(key).push(m);
+        });
+        return Array.from(byPoint.values());
+    }
+
+    function _mostCommon(values) {
+        const counts = new Map();
+        let best = values[0];
+        values.forEach(function(v) {
+            counts.set(v, (counts.get(v) || 0) + 1);
+            if (counts.get(v) > (counts.get(best) || 0)) best = v;
+        });
+        return best;
+    }
+
+    function _addLocationDots(group, markers) {
+        _groupByLocation(markers).forEach(function(here) {
+            const m = here[0];
+            const status = _mostCommon(here.map(x => x.lb_status));
+            const owned = here.some(x => x.owned);
+            const fill = decadeOn
+                ? _dominantDecade(here.map(x => x.date_str)).c
+                : STATUS_COLORS[status] || DEFAULT_COLOR;
+            const dot = L.circleMarker([m.lat, m.lon], {
+                radius: 7,
+                color: owned ? '#FFD600' : '#222',
+                weight: owned ? 3 : 1.5,
+                fillColor: fill,
+                fillOpacity: 0.95,
+            });
+            let html = _popupHtml(m, STATUS_COLORS[m.lb_status] || DEFAULT_COLOR, Boolean(m.owned));
+            if (here.length > 1) {
+                html += '<div>' + here.slice(1, 13).map(
+                    x => 'LB ' + escapeHtml(String(x.lb_number || ''))).join(', ') +
+                    (here.length > 13 ? ', …' : '') + '</div>';
+            }
+            dot.bindPopup(html);
+            dot.on('click', function() { _notifySelect(m); });
+            group.addLayer(dot);
+        });
+    }
+
+    // ---------------------------------------------------------------------------
+    // Venue labels: the location text of the busiest points in view, skipping any
+    // label that would overlap one already placed. Redrawn after every move.
+    // ---------------------------------------------------------------------------
+
+    function drawLabels() {
+        if (labelLayer) { map.removeLayer(labelLayer); labelLayer = null; }
+        if (!labelsOn) return;
+        const source = trailOn
+            ? buildTrailPoints(_allMarkerData, trailOpts).map(p => p.m)
+            : _allMarkerData;
+        const bounds = map.getBounds();
+        const placed = [];
+        const group = L.layerGroup();
+        _groupByLocation(source)
+            .filter(here => bounds.contains([here[0].lat, here[0].lon]))
+            .sort((a, b) => b.length - a.length)
+            .some(function(here) {
+                let text = _mostCommon(here.map(x => x.location || ''));
+                if (!text) return false;
+                if (text.length > 40) text = text.slice(0, 39) + '…';
+                const pt = map.latLngToContainerPoint([here[0].lat, here[0].lon]);
+                const half = text.length * 3.5 + 8;
+                const box = { x1: pt.x - half, x2: pt.x + half, y1: pt.y + 16, y2: pt.y + 40 };
+                if (placed.some(o => box.x1 < o.x2 && box.x2 > o.x1 &&
+                                    box.y1 < o.y2 && box.y2 > o.y1)) return false;
+                placed.push(box);
+                L.tooltip({ permanent: true, direction: 'bottom', offset: [0, 16] })
+                    .setLatLng([here[0].lat, here[0].lon])
+                    .setContent(escapeHtml(text))
+                    .addTo(group);
+                return placed.length >= 80;
+            });
+        labelLayer = group.addTo(map);
+    }
+
+    // ---------------------------------------------------------------------------
+    // setDisplay — the one entry point for the display options
+    // ---------------------------------------------------------------------------
+
+    function setDisplay(opts) {
+        const next = Object.assign(
+            { cluster: clusterOn, decade: decadeOn, heatmap: heatmapMode, labels: labelsOn },
+            opts);
+        const rebuild = next.cluster !== clusterOn || next.decade !== decadeOn;
+        clusterOn = Boolean(next.cluster);
+        decadeOn = Boolean(next.decade);
+        heatmapMode = Boolean(next.heatmap);
+        labelsOn = Boolean(next.labels);
+        document.getElementById('heatmapToggle').textContent = heatmapMode ? 'Clusters' : 'Heatmap';
+
+        // Nothing built yet means loadMarkers() will apply the state when data arrives.
+        if (clusterLayer) {
+            if (rebuild) {
+                if (viewportFilterOn) applyViewportFilter();
+                else _buildLayers(_allMarkerData);
+            } else if (!trailOn) {
+                map.removeLayer(heatmapMode ? clusterLayer : heatLayer);
+                map.addLayer(heatmapMode ? heatLayer : clusterLayer);
+            }
+            drawLabels();
+        }
+        updateLegend();
+    }
+
+    // The decade legend serves both the travel trail and decade-coloured pins.
+    function updateLegend() {
+        const show = trailOn || (decadeOn && !heatmapMode);
+        document.getElementById('trailLegend').style.display = show ? 'block' : 'none';
+        document.getElementById('trailLegendTitle').style.display = trailOn ? 'block' : 'none';
     }
 
     // ---------------------------------------------------------------------------
@@ -526,18 +667,7 @@
     // ---------------------------------------------------------------------------
 
     function toggleHeatmap() {
-        heatmapMode = !heatmapMode;
-        const btn = document.getElementById('heatmapToggle');
-
-        if (heatmapMode) {
-            btn.textContent = 'Clusters';
-            if (clusterLayer) map.removeLayer(clusterLayer);
-            if (heatLayer)    map.addLayer(heatLayer);
-        } else {
-            btn.textContent = 'Heatmap';
-            if (heatLayer)    map.removeLayer(heatLayer);
-            if (clusterLayer) map.addLayer(clusterLayer);
-        }
+        setDisplay({ heatmap: !heatmapMode });
     }
 
     // ---------------------------------------------------------------------------
@@ -581,12 +711,13 @@
     let trailOn = false;
     let trailOpts = { yearMin: null, yearMax: null, gapDays: 60 };
     const TRAIL_DECADES = [
-        { from: 0,    c: '#3b6a99' },
-        { from: 1970, c: '#2a8b6f' },
-        { from: 1980, c: '#e0a030' },
-        { from: 1990, c: '#c25a48' },
-        { from: 2000, c: '#b58adf' },
+        { from: 0,    c: '#3b6a99', fg: '#fff' },
+        { from: 1970, c: '#2a8b6f', fg: '#fff' },
+        { from: 1980, c: '#e0a030', fg: '#111' },
+        { from: 1990, c: '#c25a48', fg: '#fff' },
+        { from: 2000, c: '#b58adf', fg: '#111' },
     ];
+    const UNKNOWN_DECADE = { c: '#8a8f98', fg: '#111' };
 
     function parseShowDate(s) {
         // Entries use M/D/YY (or M/D/YYYY); two-digit years 00-30 -> 20xx else 19xx.
@@ -599,10 +730,27 @@
         return { y: y, t: Date.UTC(y, mo - 1, d) };
     }
 
+    function decadeFor(year) {
+        let found = TRAIL_DECADES[0];
+        TRAIL_DECADES.forEach(function(dc) { if (year >= dc.from) found = dc; });
+        return found;
+    }
+
     function trailColor(year) {
-        let c = TRAIL_DECADES[0].c;
-        TRAIL_DECADES.forEach(function(dc) { if (year >= dc.from) c = dc.c; });
-        return c;
+        return decadeFor(year).c;
+    }
+
+    // Decade of an entry date; only the year has to be readable ("xx/xx/65" counts).
+    function decadeOf(dateStr) {
+        const m = /\/(\d{2}|\d{4})$/.exec((dateStr || '').trim());
+        if (!m) return UNKNOWN_DECADE;
+        let y = parseInt(m[1], 10);
+        if (m[1].length === 2) y += (y <= 30 ? 2000 : 1900);
+        return decadeFor(y);
+    }
+
+    function _dominantDecade(dates) {
+        return _mostCommon(dates.map(decadeOf));
     }
 
     function buildTrailPoints(markers, opts) {
@@ -645,24 +793,23 @@
         map.addLayer(group);
         document.getElementById('statsBar').textContent =
             pts.length + ' show dates in trail (line breaks after ' + trailOpts.gapDays + '-day gaps)';
-        document.getElementById('trailLegend').style.display = 'block';
     }
 
     function setTrail(on, opts) {
         trailOn = Boolean(on);
         trailOpts = Object.assign(trailOpts, opts || {});
-        const legend = document.getElementById('trailLegend');
         if (trailOn) {
             if (clusterLayer) map.removeLayer(clusterLayer);
             if (heatLayer)    map.removeLayer(heatLayer);
             drawTrail();
         } else {
             if (trailLayer) { map.removeLayer(trailLayer); trailLayer = null; }
-            legend.style.display = 'none';
             if (heatmapMode) { if (heatLayer) map.addLayer(heatLayer); }
             else if (clusterLayer) map.addLayer(clusterLayer);
             updateStats(_stats, _allMarkerData.length);
         }
+        drawLabels();
+        updateLegend();
     }
 
     // ---------------------------------------------------------------------------
@@ -686,9 +833,21 @@
     // postMessage bridge — allows parent frame (Electron React UI) to push
     // filter updates without navigating the iframe.
     // Expected message shape: { type: 'applyFilters', filters: { status, owned,
-    //   year_min, year_max, q, cluster, heatmap } }
+    //   year_min, year_max, q } }
+    // Also { type: 'display', cluster, decade, heatmap, labels } and
+    // { type: 'trail', on, yearMin, yearMax, gapDays }.
     // ---------------------------------------------------------------------------
+    map.on('moveend', drawLabels);
+
     window.addEventListener('message', function(evt) {
+        if (evt.data && evt.data.type === 'display') {
+            const d = evt.data;
+            setDisplay({
+                cluster: Boolean(d.cluster), decade: Boolean(d.decade),
+                heatmap: Boolean(d.heatmap), labels: Boolean(d.labels),
+            });
+            return;
+        }
         if (evt.data && evt.data.type === 'trail') {
             const o = evt.data;
             setTrail(o.on, {

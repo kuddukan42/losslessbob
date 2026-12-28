@@ -49,9 +49,11 @@
  *   --renderer-only  Fast path: headless Chromium vs the Vite server (see above)
  *   --no-build       Skip 'npm run build' in gui_next/ (assumes out/ is current)
  *   --keep           Keep the app/browser (and Xvfb) open after actions complete
- *   --preview        renderer-only: 'npm run preview' (port 4173, needs build)
- *                    instead of the in-process Vite dev server (port 5173, serves source)
- *   --no-server      renderer-only: assume a Vite server is already running
+ *   --preview        renderer-only: serve the built gui_next/out/renderer on a free
+ *                    port instead of the in-process Vite dev server (port 5173, or a
+ *                    free one if taken; serves source)
+ *   --no-server      renderer-only: assume a server is already running (5173;
+ *                    4173 with --preview)
  *
  * Session action types: screenshot, navigate, click, fill, type, clear,
  *   wait, wait-for, eval, hover, scroll-to, select, resize, size-matrix,
@@ -73,9 +75,11 @@
  */
 
 import { _electron, chromium } from 'playwright'
-import { spawnSync, spawn } from 'child_process'
+import { spawnSync } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
-import { resolve, dirname, join } from 'path'
+import { createServer as createHttpServer } from 'http'
+import { connect, createServer as createNetServer } from 'net'
+import { resolve, dirname, extname, join, sep } from 'path'
 import { fileURLToPath } from 'url'
 import { runActions, parseSessionArg, ensureDir } from './driver_core.mjs'
 import { discoverX11Displays, pickFreeXvfbDisplay, startXvfb } from './electron_display.mjs'
@@ -98,9 +102,23 @@ const CONFIG_PATH  = join(ROOT, 'tools/electron_driver.config.json')
 const BACKEND_URL     = 'http://127.0.0.1:5174/api/status'
 const LAUNCH_TIMEOUT_MS = 45000
 
-// renderer-only mode: Vite server ports.
+// renderer-only mode: default ports, assumed with --no-server. --preview otherwise
+// serves the build on any free port; dev mode falls back to one if 5173 is taken.
 const DEV_PORT     = 5173
 const PREVIEW_PORT = 4173
+const BUILD_DIR    = join(GUI_DIR, 'out/renderer')
+const MIME_TYPES   = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+}
 
 // renderer-only mode: stub for window.api (the Electron preload bridge) —
 // see gui_next/src/renderer/src/env.d.ts for the real shape.
@@ -193,69 +211,104 @@ async function waitForServer(url, maxMs = 15000, intervalMs = 200) {
   return false
 }
 
-// Dev mode runs the renderer's Vite server in-process (the electron.vite.config
-// renderer section, reproduced here): `npm run dev` is `electron-vite dev`, which
-// always launches a real Electron window, even with --rendererOnly, and that
-// window ignores SIGTERM, so every Tier A run used to leave one behind.
-// --preview still shells out to `electron-vite preview`, which also launches
-// Electron; it runs in its own process group so stopViteServer can SIGKILL it all.
-async function startViteServer(preview) {
-  if (!preview) {
-    log('Starting the renderer Vite dev server (no Electron)...')
-    const { createServer } = await import(join(GUI_DIR, 'node_modules/vite/dist/node/index.js'))
-    const { default: react } = await import(
-      join(GUI_DIR, 'node_modules/@vitejs/plugin-react/dist/index.js'))
-    const pkg = JSON.parse(readFileSync(join(GUI_DIR, 'package.json'), 'utf8'))
-    const server = await createServer({
-      configFile: false,
-      root: join(GUI_DIR, 'src/renderer'),
-      resolve: { alias: { '@renderer': join(GUI_DIR, 'src/renderer/src') } },
-      define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-      plugins: [react()],
-      server: { port: DEV_PORT, strictPort: true },
-      logLevel: 'warn',
+// Neither server here launches Electron: `npm run dev` and `npm run preview` are
+// electron-vite commands that always open a real window, and preview's app also
+// kills whatever holds :5174 and spawns its own backend (BUG-410).
+
+/** True if something accepts connections on a loopback port (IPv4 or IPv6). */
+async function portInUse(port) {
+  const probes = ['127.0.0.1', '::1'].map(host => new Promise((done) => {
+    const socket = connect({ port, host })
+    socket.once('connect', () => { socket.destroy(); done(true) })
+    socket.once('error', () => done(false))
+  }))
+  return (await Promise.all(probes)).some(Boolean)
+}
+
+/** A port the OS reports free. */
+function freePort() {
+  return new Promise((done, fail) => {
+    const probe = createNetServer()
+    probe.once('error', fail)
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address()
+      probe.close(() => done(port))
     })
-    await server.listen()
-    return { stop: () => server.close() }
+  })
+}
+
+/** Serve the built renderer (gui_next/out/renderer) on a free loopback port. */
+async function startStaticServer() {
+  if (!existsSync(join(BUILD_DIR, 'index.html'))) {
+    throw new Error(`${BUILD_DIR} has no index.html — build gui_next first.`)
   }
-  log(`Starting 'npm run preview'...`)
-  const proc = spawn('npm', ['run', 'preview'], { cwd: GUI_DIR, stdio: 'pipe', detached: true })
-  proc.stdout?.on('data', (d) => process.stderr.write(`[preview] ${d}`))
-  proc.stderr?.on('data', (d) => process.stderr.write(`[preview] ${d}`))
+  const server = createHttpServer((req, res) => {
+    let file
+    try {
+      const { pathname } = new URL(req.url, 'http://localhost')
+      file = join(BUILD_DIR, decodeURIComponent(pathname))
+      if (pathname === '/') file = join(file, 'index.html')
+      if (!file.startsWith(BUILD_DIR + sep)) throw new Error('outside the build dir')
+      const body = readFileSync(file)
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES[extname(file)] ?? 'application/octet-stream',
+      })
+      res.end(body)
+    } catch {
+      res.writeHead(404).end('not found')
+    }
+  })
+  await new Promise((done, fail) => {
+    server.once('error', fail)
+    server.listen(0, '127.0.0.1', done)
+  })
+  const url = `http://127.0.0.1:${server.address().port}`
+  log(`Serving ${BUILD_DIR} at ${url}`)
   return {
-    stop: async () => {
-      try { process.kill(-proc.pid, 'SIGKILL') } catch { /* group already gone */ }
-    },
+    url,
+    stop: () => new Promise((done) => {
+      server.close(() => done())
+      server.closeAllConnections()
+    }),
   }
 }
 
-async function stopViteServer(server) {
-  if (server) await server.stop()
+/** Run the renderer's Vite dev server in-process (electron.vite.config's renderer part). */
+async function startViteServer() {
+  const port = await portInUse(DEV_PORT) ? await freePort() : DEV_PORT
+  log(`Starting the renderer Vite dev server on port ${port} (no Electron)...`)
+  const { createServer } = await import(join(GUI_DIR, 'node_modules/vite/dist/node/index.js'))
+  const { default: react } = await import(
+    join(GUI_DIR, 'node_modules/@vitejs/plugin-react/dist/index.js'))
+  const pkg = JSON.parse(readFileSync(join(GUI_DIR, 'package.json'), 'utf8'))
+  const server = await createServer({
+    configFile: false,
+    root: join(GUI_DIR, 'src/renderer'),
+    resolve: { alias: { '@renderer': join(GUI_DIR, 'src/renderer/src') } },
+    define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+    plugins: [react()],
+    server: { port, strictPort: true },
+    logLevel: 'warn',
+  })
+  await server.listen()
+  return { url: `http://localhost:${port}`, stop: () => server.close() }
 }
 
 async function runRendererSession(actions, opts) {
   const { preview, noServer, keepOpen } = opts
-  const port    = preview ? PREVIEW_PORT : DEV_PORT
-  const baseUrl = `http://localhost:${port}`
 
-  let serverProc = null
-  if (!noServer) {
-    serverProc = await startViteServer(preview)
-    // The detached preview group misses the terminal's Ctrl+C (e.g. under --keep).
-    process.once('SIGINT', () => { void stopViteServer(serverProc).then(() => process.exit(130)) })
-  }
-
-  log(`Waiting for server at ${baseUrl}...`)
-  const ready = await waitForServer(baseUrl)
-  if (!ready) {
-    await stopViteServer(serverProc)
-    throw new Error(`Server did not respond at ${baseUrl} within timeout.`)
-  }
+  let server = null
+  if (!noServer) server = preview ? await startStaticServer() : await startViteServer()
+  const baseUrl = server?.url ?? `http://localhost:${preview ? PREVIEW_PORT : DEV_PORT}`
 
   try {
+    log(`Waiting for server at ${baseUrl}...`)
+    if (!await waitForServer(baseUrl)) {
+      throw new Error(`Server did not respond at ${baseUrl} within timeout.`)
+    }
     return await driveRenderer(baseUrl, actions, keepOpen)
   } finally {
-    await stopViteServer(serverProc)
+    if (server) await server.stop()
   }
 }
 
@@ -453,8 +506,8 @@ async function main() {
       '  --renderer-only  Fast path: headless Chromium vs the Vite server (no Electron/Xvfb)',
       '  --no-build       Skip npm run build (assumes gui_next/out is current)',
       '  --keep           Leave the app/browser (and Xvfb) open after actions',
-      '  --preview        renderer-only: npm run preview (4173) instead of the Vite dev server (5173)',
-      '  --no-server      renderer-only: assume a Vite server is already running',
+      '  --preview        renderer-only: serve the built renderer instead of the Vite dev server',
+      '  --no-server      renderer-only: assume a server is already running (5173/4173)',
     ].join('\n') + '\n')
     process.exit(1)
   }

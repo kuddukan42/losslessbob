@@ -24,12 +24,17 @@ const DECADE_CHIPS: Array<[string, number, number]> = [
 
 const STATUS_KEYS = ['all', 'public', 'private', 'missing'] as const
 
+// Display options of the map page; `key` is the field of its 'display' message.
 const DISPLAY_OPTS = [
-  { l: 'Cluster markers',   v: true  },
-  { l: 'Color by decade',   v: true  },
-  { l: 'Heatmap overlay',   v: false },
-  { l: 'Show venue labels', v: false },
-]
+  { key: 'cluster', label: 'map.displayOpts.clusterMarkers' },
+  { key: 'decade',  label: 'map.displayOpts.colorByDecade' },
+  { key: 'heatmap', label: 'map.displayOpts.heatmapOverlay' },
+  { key: 'labels',  label: 'map.displayOpts.showVenueLabels' },
+] as const
+
+type Display = Record<(typeof DISPLAY_OPTS)[number]['key'], boolean>
+
+const DEFAULT_DISPLAY: Display = { cluster: true, decade: false, heatmap: false, labels: false }
 
 const SECTION_LABEL: React.CSSProperties = {
   fontSize: 'var(--lbb-fs-10-5)', fontWeight: 700, color: 'var(--lbb-fg3)',
@@ -47,6 +52,7 @@ export function ScreenMap(): React.JSX.Element {
   const [status,  setStatus]  = useState('all')
   const [search,  setSearch]  = useState('')
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const [display, setDisplay] = useState<Display>(DEFAULT_DISPLAY)
 
   const [trailOn,  setTrailOn]  = useState(false)
   const [trailMin, setTrailMin] = useState('')
@@ -81,6 +87,10 @@ export function ScreenMap(): React.JSX.Element {
   function postTrail(on: boolean, min: string, max: string, gap: number) {
     iframeRef.current?.contentWindow?.postMessage(
       { type: 'trail', on, yearMin: min, yearMax: max, gapDays: gap }, '*')
+  }
+
+  function postDisplay(next: Display) {
+    iframeRef.current?.contentWindow?.postMessage({ type: 'display', ...next }, '*')
   }
 
   function handleApplyFilters() {
@@ -216,15 +226,14 @@ export function ScreenMap(): React.JSX.Element {
           <section>
             <div style={{ ...SECTION_LABEL, marginBottom: 8 }}>{t('map.display')}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {[
-                { l: t('map.displayOpts.clusterMarkers'),  v: DISPLAY_OPTS[0].v },
-                { l: t('map.displayOpts.colorByDecade'),   v: DISPLAY_OPTS[1].v },
-                { l: t('map.displayOpts.heatmapOverlay'),  v: DISPLAY_OPTS[2].v },
-                { l: t('map.displayOpts.showVenueLabels'), v: DISPLAY_OPTS[3].v },
-              ].map((opt, i) => (
-                <label key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-fg2)' }}>
-                  <input type="checkbox" defaultChecked={opt.v} />
-                  {opt.l}
+              {DISPLAY_OPTS.map(opt => (
+                <label key={opt.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-fg2)' }}>
+                  <input type="checkbox" checked={display[opt.key]} onChange={(e) => {
+                    const next = { ...display, [opt.key]: e.target.checked }
+                    setDisplay(next)
+                    postDisplay(next)
+                  }} />
+                  {t(opt.label)}
                 </label>
               ))}
             </div>
@@ -280,6 +289,7 @@ export function ScreenMap(): React.JSX.Element {
           <iframe
             ref={iframeRef}
             src={`${MAP_URL}?embedded=1`}
+            onLoad={() => postDisplay(display)}
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none', transform: 'translateZ(0)' }}
             title="Concert map"
           />
