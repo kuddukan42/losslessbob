@@ -25,6 +25,8 @@ Fixed: tests/test_activity.py: no longer fails while TapeMatch runs on the same 
 Data: show picks recomputed, best pick changed on 61 shows (data/exports/show_picks_changed_20261228.json); descriptions refreshed (BUG-417); LB-5441's lowgen confirmation withdrawn
 Fixed: backend/olof_parser.py: songs around guest sets and unpunctuated song numbers are no longer dropped; 11 shows gain 96 songs (BUG-418)
 Data: 9 Olof pages reparsed in the live database (BUG-418): 96 songs added on 11 shows, song index recomputed (74,562 -> 74,658), show picks recomputed with no change; backup data/backups/losslessbob_preOlofSongs_20261228_173329.db; closes TODO-380
+Fixed: tools/tuit_reconcile.py: only venues Olof knows and real lineage are filled from TUIT (BUG-419)
+Closed: TODO-335: 12 one-of-a-kind tapes have an audio problem, all already on the wanted list
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 

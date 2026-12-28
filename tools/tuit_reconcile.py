@@ -60,6 +60,15 @@ DEFAULT_AUDIT = _project_root / "data" / "logs" / "tuit_reconcile_audit.jsonl"
 
 DECIDED_BY = "tuit_reconcile"
 FILL_FIELDS = ("source_type", "source_chain", "setlist", "venue")
+# Lineage names a medium, a device, a step or a count; TUIT's field often holds only a
+# person ("Spot", "Crystal Cat"): 366 of the 1,345 fills of 2026-10-26 (BUG-419).
+_LINEAGE_RE = re.compile(
+    r"[>→/=+\d]|\b(?:dat|cd|cdr|cass\w*|tape|master|flac|shn|wav\w*|eac|mic\w*|gen\w*|reel|md|"
+    r"minidisc|hd|dvd|lp|vinyl|radio|fm|broadcast|soundboard|sbd|aud\w*|trade\w*|copy|clone|"
+    r"silver|boot\w*|transfer\w*|record\w*|lineage|source|sony|sonic\w*|schoeps|neumann|akg|"
+    r"core sound|dpa|sennheiser|nakamichi|download\w*|torrent|dime\w*|stream\w*|web|digital|"
+    r"analog\w*|remaster\w*|iem\w*|ald|video|tv|file\w*|disc\w*|usb|pc|hard ?drive|edirol|"
+    r"zoom|tascam|marantz)\b", re.IGNORECASE)
 _LB_SELF_REF_RE = re.compile(r"LB-?\s*\d+", re.IGNORECASE)
 _SHOWN = 40  # sample rows per bulk class in the markdown (full set goes to --json)
 
@@ -333,6 +342,21 @@ def _olof_by_date(conn: sqlite3.Connection) -> dict[str, list[dict]]:
     return out
 
 
+def venue_confirmed(venue: str | None, events: list[dict], known: set[str]) -> bool:
+    """Whether Olof knows *venue*: a shared word on that date, or the name on any date.
+
+    TUIT's venue field sometimes holds other text ("BOB DYLAN", "Manufacturer:
+    Yellow Dog", a bootleg's catalogue number), so an unknown name is not filled (BUG-419).
+
+    Args:
+        venue: TUIT's venue text.
+        events: Olof's events on the recording's date (``_olof_by_date`` rows).
+        known: ``norm_text`` of every venue Olof names.
+    """
+    words = _tokens(venue)
+    return norm_text(venue) in known or any(words & _tokens(e["venue"]) for e in events)
+
+
 def _setlist_overlap(songs: list[str], events: list[dict]) -> tuple[int, int]:
     """Best (matched, total) of TUIT songs against any olof event on one date."""
     keys = {song_key(s) for s in songs if song_key(s)}
@@ -366,6 +390,7 @@ def compute(conn: sqlite3.Connection) -> dict:
     conn.row_factory = sqlite3.Row
     pairs = _load_pairs(conn)
     olof = _olof_by_date(conn)
+    known_venues = {norm_text(e["venue"]) for evs in olof.values() for e in evs if e["venue"]}
     stats: Counter = Counter()
     stats["tuit_recordings"] = conn.execute("SELECT COUNT(*) FROM tuit_recordings").fetchone()[0]
     stats["tuit_with_lb"] = conn.execute(
@@ -457,7 +482,10 @@ def compute(conn: sqlite3.Connection) -> dict:
         # VENUE
         vcls = classify_venue(p["t_venue"], p["t_location"], p["e_location"])
         stats[f"venue_{vcls}"] += 1
-        venue_rows.append({**base, "class": vcls})
+        confirmed = venue_confirmed(p["t_venue"], olof.get(base["tuit_date"], []), known_venues)
+        if vcls in ("city_only", "lb_blank") and not confirmed:
+            stats["venue_unconfirmed"] += 1
+        venue_rows.append({**base, "class": vcls, "confirmed": confirmed})
 
         # LINEAGE / SETLIST (presence)
         has_t_lin = bool((p["t_lineage"] or "").strip())
@@ -466,7 +494,8 @@ def compute(conn: sqlite3.Connection) -> dict:
                 (False, True): "lb_only", (False, False): "neither"}[(has_t_lin, has_e_lin)]
         stats[f"lineage_{lcls}"] += 1
         # A bare "LB-4" is TUIT echoing the LB number, not lineage (2026-10-26: 993 of 2,335).
-        if lcls == "tuit_only" and not _LB_SELF_REF_RE.fullmatch(p["t_lineage"].strip()):
+        if (lcls == "tuit_only" and not _LB_SELF_REF_RE.fullmatch(p["t_lineage"].strip())
+                and _LINEAGE_RE.search(p["t_lineage"])):
             lineage_fills.append({**base, "tuit_lineage": p["t_lineage"].strip()})
         has_e_set = bool((p["e_setlist"] or "").strip())
         tcls = {(True, True): "both", (True, False): "tuit_only",
@@ -508,7 +537,7 @@ def plan_fills(date_class: dict[int, set[str]], src_fills: list[dict],
     for r in src_fills:
         cands[(r["lb_number"], "source_type")][r["tuit_source"]].append(r["rec_id"])
     for r in venue_rows:
-        if r["class"] in ("city_only", "lb_blank"):
+        if r["class"] in ("city_only", "lb_blank") and r["confirmed"]:
             cands[(r["lb_number"], "venue")][r["tuit_venue"].strip()].append(r["rec_id"])
     for r in lineage_fills:
         cands[(r["lb_number"], "source_chain")][r["tuit_lineage"]].append(r["rec_id"])
@@ -717,7 +746,7 @@ def render_markdown(res: dict, generated: str | None = None) -> str:
                 [[r["lb_number"], r["rec_id"], r["lb_source"], r["tuit_source"], r["class"],
                   r["target"], r["action"]] for r in res["source_conflicts"]]), "",
         "## Venue", "", *_count_table(s, "venue_"), "",
-        "`city_only`/`lb_blank` are fill candidates; `differs`/`partial` need a human "
+        "`city_only`/`lb_blank` are fill candidates when Olof knows the venue; `differs`/`partial` need a human "
         "(location may name a different venue or a sub-room).", "",
     ]
     differs = [r for r in res["venue"] if r["class"] == "differs"]

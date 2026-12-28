@@ -78,7 +78,8 @@ def db(tmp_path):
     c.executemany("INSERT INTO lb_master VALUES (?, 'public')", [(e[0],) for e in ents])
     c.executemany("INSERT INTO olof_events VALUES (?,?,?,?)",
                   [(1, "1993-10-09", "Shoreline Amphitheatre", "Mountain View"),
-                   (2, "1993-09-19", "Walnut Creek", "Raleigh")])
+                   (2, "1993-09-19", "Walnut Creek", "Raleigh"),
+                   (3, "1978-10-07", "Civic Center", "Providence")])
     c.executemany("INSERT INTO olof_songs VALUES (?,?,?)",
                   [(1, 1, "Jokerman"), (1, 2, "Senor (Tales Of Yankee Power)"),
                    (2, 1, "Jokerman")])
@@ -186,3 +187,28 @@ def test_report_renders(db, tmp_path):
     md = out.read_text()
     assert "### Full-date conflicts" in md and "| 105 |" in md
     assert "Circa-date refinements" in md and "compilation" in md
+
+
+def test_venue_confirmed_rejects_text_that_is_no_venue():
+    """BUG-419: TUIT's venue field also holds titles, credits and catalogue numbers."""
+    events = [{"venue": "Maple Leaf Gardens"}]
+    known = {"maple leaf gardens", "fox theatre"}
+    assert tr.venue_confirmed("Maple Leaf Garden, Toronto", events, known)
+    assert tr.venue_confirmed("Fox Theatre", [], known)
+    for junk in ("BOB DYLAN", "Manufacturer: Yellow Dog", "11-16-06", "", None):
+        assert not tr.venue_confirmed(junk, events, known)
+
+
+def test_unconfirmed_venue_is_not_filled():
+    rows = [{"lb_number": n, "rec_id": n, "class": "city_only", "tuit_venue": v, "confirmed": ok}
+            for n, v, ok in ((1, "Fox Theatre", True), (2, "BOB DYLAN", False))]
+    fills = tr.plan_fills({1: {"agree"}, 2: {"agree"}}, [], rows, [], [])
+    assert [f["lb_number"] for f in fills] == [1]
+
+
+def test_lineage_pattern_skips_bare_names():
+    """BUG-419: a person's name is not lineage."""
+    for good in ("aud > cass > flac", "DAT master", "2nd gen", "Trade CD"):
+        assert tr._LINEAGE_RE.search(good), good
+    for name in ("Spot", "Crystal Cat", "mk", "Tom Moore"):
+        assert not tr._LINEAGE_RE.search(name), name

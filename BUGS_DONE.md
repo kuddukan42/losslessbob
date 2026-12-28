@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-419: TUIT fills put junk in venue and bare names in lineage
+Status: Fixed
+File(s): tools/tuit_reconcile.py
+Reported: 2026-12-28
+Fixed: 2026-12-28
+Root cause: The fill took any text in TUIT's venue and lineage fields
+Fix: A venue is filled only when Olof knows it (that day or by name), a lineage only when it names a medium, device, step or count. The 397 live rows are listed in data/exports/tuit_junk_fills_20261228.json; removing them needs tj.
+
 BUG-418: Olof parser drops songs around guest sets and unpunctuated song numbers
 Status: Fixed
 File(s): backend/olof_parser.py
