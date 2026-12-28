@@ -245,8 +245,12 @@ _INTERVIEW_RE = re.compile(r"\b(interview|press conference)\b", re.IGNORECASE)
 _SONG_LINE_RE = re.compile(r"^\d+\.\s+(\S.*)$")
 # Bare position marker, split-cell layout: "16." with title on the next line.
 _BARE_POSITION_RE = re.compile(r"^(\d+)\.$")
+# The same marker typed without its period ("4", 1975-03-23): only read as one where
+# exactly that number is due, see _parse_song_lines.
+_BARE_NUMBER_RE = re.compile(r"^\d{1,2}$")
 # Longest unnumbered in-set block (The Band's 1974 sets run 4-6 songs) skipped
-# without a guest header; a longer run is trailer prose, so the walk stops.
+# without a guest header; a longer run is trailer prose, so the walk stops. A block
+# that does hold a 'Name:' header further down (1976-05-16) may be any length.
 _MAX_UNNUMBERED_BLOCK = 12
 # Trailing "(cover credits)" on a title line.
 _CREDITS_SUFFIX_RE = re.compile(r"^(.*\S)\s*\(([^()]*)\)\s*$")
@@ -1241,9 +1245,11 @@ def _skip_guest_block(lines: list[str], header_idx: int, max_position: int,
     """
     crossed_encore = False
     for j in range(header_idx + 1, len(lines)):
+        line = lines[j]
+        if _is_guest_header(line):
+            max_lines = None
         if max_lines is not None and j - header_idx > max_lines:
             return None
-        line = lines[j]
         if _ENCORE_SEP_RE.match(line):
             crossed_encore = True
             continue
@@ -1321,6 +1327,8 @@ def _parse_song_lines(lines: list[str], start: int,
             is_encore = is_encore or crossed_encore
             continue
         bare = _BARE_POSITION_RE.match(line)
+        if not bare and seen_positions and _BARE_NUMBER_RE.match(line):
+            bare = re.match(rf"^({max(seen_positions) + 1})$", line)
         combined = _SONG_LINE_RE.match(line)
         if bare:
             if i + 1 >= n:
@@ -1332,11 +1340,12 @@ def _parse_song_lines(lines: list[str], start: int,
             position = int(line.split(".", 1)[0])
             title_text = combined.group(1)
             next_i = i + 1
-        elif seen_positions and (resume := _skip_guest_block(
-                lines, i - 1, max(seen_positions), max_lines=_MAX_UNNUMBERED_BLOCK)):
+        elif resume := _skip_guest_block(
+                lines, i - 1, max(seen_positions, default=0), max_lines=_MAX_UNNUMBERED_BLOCK):
             # An unnumbered block between numbered songs with no 'Name:' header --
             # 1974 Tour sets by The Band ("Songs without numbers are performed by The
-            # Band without Bob Dylan"). Skipped like a guest set; not stored.
+            # Band without Bob Dylan"). Skipped like a guest set; not stored. Also
+            # before song 1 (1976-04-29 opens with an unheaded instrumental).
             i, crossed_encore = resume
             is_encore = is_encore or crossed_encore
             continue

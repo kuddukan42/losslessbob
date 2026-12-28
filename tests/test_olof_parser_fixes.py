@@ -1036,3 +1036,38 @@ def test_dateless_event_does_not_shadow_a_dated_one(db_path):
     # Re-parsing the page that owns it is not filtered.
     ev, _ = _drop_dateless_shadows(conn, events, songs, "2019.htm")
     assert len(ev) == 2
+
+
+def _titles(lines: list[str]) -> list[tuple[int, str]]:
+    """Positions and titles _parse_song_lines reads from *lines*."""
+    from backend.olof_parser import _parse_song_lines
+    return [(s.position, s.song_title) for s in _parse_song_lines(lines, 0, 1)[0]]
+
+
+def test_song_number_without_its_period_does_not_end_the_setlist():
+    """BUG-418, 1975-03-23: '3.' is followed by '4', '5'."""
+    lines = ["1.", "Are You Ready For The Country? (Neil Young)", "2", "I Want You",
+             "3", "Helpless (Neil Young)", "Bob Dylan (piano, guitar), Neil Young (piano).",
+             "1, 3 Bob Dylan guitar."]
+    assert [p for p, _ in _titles(lines)] == [1, 2, 3]
+
+
+def test_long_guest_block_whose_first_header_lacks_a_colon_is_skipped():
+    """BUG-418, 1976-05-16: 'Joni Mitchell' without a colon opens a 19-line block."""
+    guests = ["Joni Mitchell", "Black Crow (Joni Mitchell)", "Roger McGuinn:"]
+    guests += [f"Guest Song {i} (Someone Else)" for i in range(16)]
+    lines = ["1.", "Isis", *guests, "2.", "Blowin' In The Wind"]
+    assert _titles(lines) == [(1, "Isis"), (2, "Blowin' In The Wind")]
+
+
+def test_unheaded_guest_block_before_song_one_is_skipped():
+    """BUG-418, 1976-04-29: the page opens with an instrumental and no header."""
+    lines = ["(instrumental)", "Flint Hill Special (Earl Scruggs)", "Rob Stoner:",
+             "Too Good To Be Wasted (Rob Stoner)", "1.", "Mr. Tambourine Man", "2.", "Isis"]
+    assert _titles(lines) == [(1, "Mr. Tambourine Man"), (2, "Isis")]
+
+
+def test_long_prose_after_the_last_song_is_not_a_guest_block():
+    """Without any 'Name:' header the walk still gives up after twelve lines."""
+    lines = ["1.", "Isis", *[f"Some prose line {i}" for i in range(20)], "2.", "Not A Song"]
+    assert _titles(lines) == [(1, "Isis")]

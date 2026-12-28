@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-418: Olof parser drops songs around guest sets and unpunctuated song numbers
+Status: Fixed
+File(s): backend/olof_parser.py
+Reported: 2026-12-28
+Fixed: 2026-12-28
+Root cause: The walk stopped at a number without a period, at a guest block over 12 lines whose first header has no colon, and at an unheaded guest block before song 1
+Fix: All three are read; the next expected song number is still required. Full reparse of 4,584 events on a copy: 11 shows gain 96 songs, no other row changes. Every concert now has songs. Live data changes at the next reparse.
+
 BUG-417: Recording descriptions show raw metric names and change between identical reranks
 Status: Fixed
 File(s): concert_ranker/scoring.py
