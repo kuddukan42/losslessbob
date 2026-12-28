@@ -4,8 +4,9 @@ import re
 import sqlite3
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -24,10 +25,8 @@ logger = logging.getLogger(__name__)
 # --- Thread-local persistent connection pool (DB-02) ---
 _local = threading.local()
 
-# _write_lock retained for the import_master_db() ATTACH/DETACH workflow which
-# needs to hold a broader lock across multiple statements that cannot be split
-# into a single queue callable (ATTACH/DETACH are connection-level, not
-# transaction-level, and must run on the same connection as the DML).
+# Serialises the writers that use their own connection: init_db(), and run_write() on a
+# database the write queue is not bound to. The queue itself does not take it.
 _write_lock = threading.RLock()
 
 # --- Checksum pre-filter for fast NOT-FOUND short-circuit (DB-07) ---
@@ -35,7 +34,8 @@ _write_lock = threading.RLock()
 # _ChecksumFilter) — the pybloom_live filter cost ~5.5 s of GIL-bound CPU per build.
 _bloom: "_ChecksumFilter | None" = None
 _bloom_db_path: str | None = None  # path the filter was built from (BUG-187)
-_bloom_count: int | None = None  # checksums row count the filter was built from (BUG-261)
+_bloom_max_id: int | None = None  # highest checksums.id the filter holds (BUG-261)
+_bloom_generation = 0  # raised by invalidate_bloom(); a build started before it is dropped
 _bloom_lock = threading.Lock()
 _bloom_rebuilding: set[str] = set()  # db paths with a rebuild in flight
 
@@ -76,6 +76,38 @@ def get_connection(db_path=None):
         conn.execute("PRAGMA busy_timeout=30000")
         cache[path] = conn
     return cache[path]
+
+
+def run_write(fn: Callable[[sqlite3.Connection], Any], db_path=None, timeout: float = 30.0,
+              own_transactions: bool = False) -> Any:
+    """Run *fn* in one write transaction on *db_path*.
+
+    The app database goes through the write queue. Another database (a tool's or a
+    test's) is written on this thread's own connection, never the queue's by mistake.
+
+    Args:
+        fn: Callable that gets the connection; must not start another queued write.
+        db_path: Target database; None means the one the queue is bound to.
+        timeout: Seconds to wait for the queue, see :meth:`DatabaseWriteQueue.execute`.
+        own_transactions: *fn* does its own BEGIN and COMMIT, e.g. around ATTACH.
+
+    Returns:
+        Whatever *fn* returns.
+    """
+    if db_path is None or Path(db_path).resolve() == Path(get_write_queue().db_path).resolve():
+        return get_write_queue().execute(fn, timeout, own_transactions)
+    with _write_lock:
+        conn = get_connection(db_path)
+        if own_transactions:
+            return fn(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            value = fn(conn)
+            conn.commit()
+            return value
+        except Exception:
+            conn.rollback()
+            raise
 
 
 def close_connection(db_path) -> None:
@@ -122,21 +154,33 @@ class _ChecksumFilter:
 
 def rebuild_bloom(db_path=None):
     """Load all checksums into the in-process pre-filter. Call after import/init."""
-    global _bloom, _bloom_db_path, _bloom_count
+    global _bloom, _bloom_db_path, _bloom_max_id
+    with _bloom_lock:
+        generation = _bloom_generation
     conn = get_connection(db_path)
-    count = 0
+    max_id = 0
 
     def _rows() -> Iterable[str]:
-        nonlocal count
-        for row in conn.execute("SELECT checksum FROM checksums"):
-            count += 1
-            yield row[0]
+        nonlocal max_id
+        for row in conn.execute("SELECT id, checksum FROM checksums"):
+            max_id = max(max_id, row[0])
+            yield row[1]
 
     bf = _ChecksumFilter(_rows())
     with _bloom_lock:
+        if generation != _bloom_generation:
+            return  # the table was replaced while this was reading it
         _bloom = bf
         _bloom_db_path = str(db_path or DB_PATH)
-        _bloom_count = count
+        _bloom_max_id = max_id
+
+
+def invalidate_bloom() -> None:
+    """Drop the pre-filter after the checksums table was replaced as a whole."""
+    global _bloom, _bloom_generation
+    with _bloom_lock:
+        _bloom = None
+        _bloom_generation += 1
 
 
 def _rebuild_bloom_bg(db_path=None) -> None:
@@ -744,10 +788,9 @@ def get_meta(key, db_path=None):
 
 
 def set_meta(key, value, db_path=None):
-    _k, _v = key, value
-    get_write_queue().execute(
-        lambda c: c.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?,?)", (_k, _v))
-    )
+    run_write(
+        lambda c: c.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?,?)", (key, value)),
+        db_path)
 
 
 def get_stats(db_path=None):
@@ -849,24 +892,25 @@ def lookup_checksums(parsed_entries, db_path=None):
 
     # Bloom pre-filter: separate definite misses from candidates (DB-07).
     # Only use the bloom if it was built for this exact db_path (a filter built
-    # from a different DB would give false negatives — BUG-187) AND its stamped
-    # row count still matches the live table. init_db() rebuilds the bloom in a
+    # from a different DB would give false negatives — BUG-187) AND the highest id
+    # it holds is still the live table's. init_db() rebuilds the bloom in a
     # background thread that can race ahead of a caller's own checksum inserts
     # made right after init_db() returns (same db_path, so BUG-187's guard alone
     # doesn't catch it) — an empty/partial bloom built too early would otherwise
     # report freshly-inserted checksums as false NOT FOUNDs for the rest of the
-    # session (BUG-261). A live COUNT(*) mismatch means the bloom is stale: skip
+    # session (BUG-261). A live MAX(id) mismatch means the bloom is stale (ids are
+    # AUTOINCREMENT, so every added row raises it, and it costs no table scan): skip
     # it for this call (falls through to SQLite, always safe) and kick off a
     # fresh background rebuild so later calls get the bloom's speed back.
     active_path = str(db_path or DB_PATH)
     with _bloom_lock:
         _active_bloom = _bloom if _bloom_db_path == active_path else None
-        _active_bloom_count = _bloom_count
+        _active_bloom_max_id = _bloom_max_id
     if _active_bloom is None:
         _start_bloom_rebuild(db_path)  # lazy first build (or after an import reset)
     else:
-        live_count = conn.execute("SELECT COUNT(*) FROM checksums").fetchone()[0]
-        if live_count != _active_bloom_count:
+        live_max_id = conn.execute("SELECT COALESCE(MAX(id), 0) FROM checksums").fetchone()[0]
+        if live_max_id != _active_bloom_max_id:
             _active_bloom = None
             _start_bloom_rebuild(db_path)
     if _active_bloom is not None:
@@ -919,7 +963,6 @@ def lookup_checksums(parsed_entries, db_path=None):
                     "xref": m["xref"],
                     "status": status,
                     "is_duplicate": is_duplicate,
-                    "missing_from_set": [],
                     "detail_url": detail_url(lb),
                 })
         else:
@@ -932,7 +975,6 @@ def lookup_checksums(parsed_entries, db_path=None):
                 "xref": 0,
                 "status": "NOT FOUND",
                 "is_duplicate": False,
-                "missing_from_set": [],
                 "detail_url": None,
             })
 
@@ -941,7 +983,7 @@ def lookup_checksums(parsed_entries, db_path=None):
         detail.append({
             "checksum": chk, "filename": fname, "db_filename": None, "type": chk_type,
             "lb_number": None, "xref": 0, "status": "NOT FOUND",
-            "is_duplicate": False, "missing_from_set": [], "detail_url": None,
+            "is_duplicate": False, "detail_url": None,
         })
 
     # Degenerate entries: visible in detail but flagged ignored so the summary
@@ -950,7 +992,7 @@ def lookup_checksums(parsed_entries, db_path=None):
         detail.append({
             "checksum": chk, "filename": fname, "db_filename": None, "type": chk_type,
             "lb_number": None, "xref": 0, "status": "NOT FOUND",
-            "is_duplicate": False, "missing_from_set": [], "detail_url": None,
+            "is_duplicate": False, "detail_url": None,
             "ignored": True,
         })
 
@@ -1001,10 +1043,11 @@ def lookup_checksums(parsed_entries, db_path=None):
         lb = item["lb_number"]
         if lb is None:
             continue
-        missing = _lb_xref_missing.get((lb, item["xref"]), set())
-        item["missing_from_set"] = list(missing)
-        if missing and item["status"] == "MATCHED":
+        if _lb_xref_missing.get((lb, item["xref"])) and item["status"] == "MATCHED":
             item["status"] = "MATCHED (INCOMPLETE)"
+
+    def _incomplete(item: dict) -> bool:
+        return bool(_lb_xref_missing.get((item["lb_number"], item["xref"])))
 
     # Per-LB total missing count aggregated across all xref groups (for summary display)
     _lb_missing_count: dict = {}
@@ -1022,8 +1065,8 @@ def lookup_checksums(parsed_entries, db_path=None):
         if item["status"] == "DUPLICATE":
             _dup_by_chk[item["checksum"]].append(item)
     for _items in _dup_by_chk.values():
-        fully_matched = [i for i in _items if not i["missing_from_set"]]
-        incomplete = [i for i in _items if i["missing_from_set"]]
+        fully_matched = [i for i in _items if not _incomplete(i)]
+        incomplete = [i for i in _items if _incomplete(i)]
         if fully_matched and incomplete:
             # Clear winner — only the complete LB(s) win.
             for item in fully_matched:
@@ -1093,7 +1136,7 @@ def lookup_checksums(parsed_entries, db_path=None):
             s["duplicates"] += 1
         if item["xref"]:
             s["xrefs"] += 1
-        if item["missing_from_set"]:
+        if _incomplete(item):
             s["status"] = "INCOMPLETE"
 
     # If every matched item for an LB is still a duplicate (none were promoted to MATCHED
@@ -1131,6 +1174,7 @@ def lookup_checksums(parsed_entries, db_path=None):
                 "given": gstats["given"],
                 "matched": gstats["matched"],
                 "missing": len(_lb_xref_missing.get((glb, gxref), set())),
+                "missing_checksums": sorted(_lb_xref_missing.get((glb, gxref), set())),
             }
             for (glb, gxref), gstats in _group_stats.items()
             if glb == lb
@@ -1687,13 +1731,16 @@ def import_master_db(snapshot_path: "Path | str", db_path=None,
         "SELECT lb_status, COUNT(*) FROM lb_master GROUP BY lb_status"
     ).fetchall()}
 
-    with _write_lock:
+    row_counts: dict[str, int] = {}
+    skipped_tables: list[str] = []
+
+    def _replace_master_tables(conn: sqlite3.Connection) -> None:
+        # ATTACH and PRAGMA foreign_keys only work outside a transaction.
         conn.execute("PRAGMA foreign_keys = OFF")
         try:
             conn.execute("ATTACH DATABASE ? AS incoming", (str(snapshot_path),))
             try:
-                row_counts: dict[str, int] = {}
-                skipped_tables: list[str] = []
+                conn.execute("BEGIN IMMEDIATE")
                 # Order matters when FKs exist (entries before entry_files etc.),
                 # but with foreign_keys OFF for this scope it doesn't.
                 for tbl in MASTER_TABLES:
@@ -1731,20 +1778,20 @@ def import_master_db(snapshot_path: "Path | str", db_path=None,
                     conn.execute("INSERT INTO entries_fts(entries_fts) VALUES('rebuild')")
                 except sqlite3.OperationalError as e:
                     logger.warning("FTS rebuild failed (will rebuild on next FTS access): %s", e)
-                conn.commit()
+                conn.execute("COMMIT")
             except Exception:
                 # Before DETACH: SQLite refuses to detach inside a transaction.
-                conn.rollback()
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
                 raise
             finally:
                 conn.execute("DETACH DATABASE incoming")
         finally:
             conn.execute("PRAGMA foreign_keys = ON")
 
-    # Reset bloom filter so the next checksum lookup rebuilds it from new data
-    global _bloom
-    with _bloom_lock:
-        _bloom = None
+    run_write(_replace_master_tables, db_path, timeout=300, own_transactions=True)
+
+    invalidate_bloom()
 
     post_status = {r[0]: r[1] for r in conn.execute(
         "SELECT lb_status, COUNT(*) FROM lb_master GROUP BY lb_status"
@@ -1765,8 +1812,8 @@ def import_master_db(snapshot_path: "Path | str", db_path=None,
     # committed, so a bookkeeping failure must not turn a good import into an
     # error — /lbdir/sync would just be missing one row.
     try:
-        _record_snapshot_history(
-            conn,
+        run_write(lambda c: _record_snapshot_history(
+            c,
             master_version=manifest.get("master_version"),
             master_published_at=manifest.get("master_published_at"),
             imported_at=imported_at,
@@ -1775,7 +1822,7 @@ def import_master_db(snapshot_path: "Path | str", db_path=None,
             lb_status_changes=changed,
             row_counts=row_counts,
             backup_path=str(backup_path),
-        )
+        ), db_path)
     except sqlite3.Error:
         logger.exception("import_master_db: failed recording lb_snapshot_history")
 
@@ -1804,7 +1851,7 @@ def _record_snapshot_history(conn: sqlite3.Connection, *, master_version: str | 
     than a meaningless zero.
 
     Args:
-        conn: Open connection to the target database (already committed).
+        conn: Open connection to the target database (the import is already committed).
         master_version: ``master_version`` from the incoming manifest.
         master_published_at: ``master_published_at`` from the incoming manifest.
         imported_at: ISO-8601 UTC stamp for this import.
@@ -1816,7 +1863,7 @@ def _record_snapshot_history(conn: sqlite3.Connection, *, master_version: str | 
     """
     import json as _json
 
-    conn.executescript("""
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS lb_snapshot_history (
             id                  INTEGER PRIMARY KEY AUTOINCREMENT,
             master_version      TEXT,
@@ -1830,7 +1877,7 @@ def _record_snapshot_history(conn: sqlite3.Connection, *, master_version: str | 
             status_counts_json  TEXT,
             row_counts_json     TEXT,
             backup_path         TEXT
-        );
+        )
     """)
 
     entries_total = conn.execute("SELECT COUNT(*) FROM lb_master").fetchone()[0]
@@ -1854,7 +1901,6 @@ def _record_snapshot_history(conn: sqlite3.Connection, *, master_version: str | 
     """, (master_version, master_published_at, imported_at, source,
           entries_total, entries_held, entries_total - prev_total, lb_status_changes,
           _json.dumps(status_counts), _json.dumps(row_counts), backup_path))
-    conn.commit()
 
 
 from backend.db.aliases import (  # re-export (TODO-369 S2)

@@ -216,6 +216,23 @@ def attachments_reconcile() -> Response:
         return jsonify({"error": str(e)}), 500
 
 
+_checksum_lbs: tuple[tuple, int] | None = None  # (what the count was made from, count)
+
+
+def _count_checksum_lbs(conn: sqlite3.Connection) -> int:
+    """Return how many LB numbers have checksums, counted again only after an import."""
+    global _checksum_lbs
+    key = tuple(conn.execute(
+        "SELECT (SELECT MAX(id) FROM checksums), "
+        "(SELECT value FROM meta WHERE key='import_hash'), "
+        "(SELECT value FROM meta WHERE key='master_version')").fetchone())
+    cached = _checksum_lbs
+    if cached is None or cached[0] != key:
+        count = conn.execute("SELECT COUNT(DISTINCT lb_number) FROM checksums").fetchone()[0]
+        cached = _checksum_lbs = (key, count)
+    return cached[1]
+
+
 @bp.route("/api/attachments/cached", methods=["GET"])
 def attachments_cached() -> Response:
     """Return downloaded entry_files grouped by LB number, plus total entry count.
@@ -248,10 +265,7 @@ def attachments_cached() -> Response:
                 {"filename": r["filename"], "clean_name": r["clean_name"], "downloaded": r["downloaded"]}
             )
         all_entries = [v for _, v in sorted(grouped.items())]
-        total = conn.execute(
-            "SELECT COUNT(DISTINCT lb_number) FROM checksums"
-        ).fetchone()[0]
-        return jsonify({"entries": all_entries, "total": total})
+        return jsonify({"entries": all_entries, "total": _count_checksum_lbs(conn)})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

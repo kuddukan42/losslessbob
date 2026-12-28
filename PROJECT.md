@@ -107,6 +107,7 @@ losslessbob/
 │   │   └── pipeline_cache.py / olof.py / map_data.py / dylan_performances.py
 │   ├── db_queue.py           # DB-09: DatabaseWriteQueue — single writer thread, serialises all writes
 │   ├── db_restore.py         # Staged restore of the main DB, swapped in by run_backend.py before any connection opens
+│   ├── path_exists.py        # 60 s cache of torrent folder/file existence checks
 │   ├── paths.py              # Central path resolver: normal / PyInstaller-frozen / portable-ZIP builds; SITE_* dirs. `LOSSLESSBOB_APP_ROOT` env var overrides APP_ROOT in the unfrozen branch (CI/cloud-agent/fixture use, TODO-261) — unset behavior unchanged
 │   ├── version.py            # App VERSION string, read from the VERSION file at APP_ROOT
 │   ├── checksum_utils.py     # Shared: FFP/MD5/shntool compute, lbdir parse, verify, generate

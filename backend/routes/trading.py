@@ -1,6 +1,7 @@
 """Collection trading routes: export, friends, compare, batch compare (TODO-369)."""
 
 import logging
+import sqlite3
 
 from flask import (
     Blueprint,
@@ -82,34 +83,37 @@ def trading_friends_upsert():
             return jsonify({"error": "friend_name required"}), 400
 
         import datetime as _dt
-        conn = database.get_connection()
         now = _dt.datetime.now(_dt.UTC).isoformat()
-        existing = conn.execute(
-            "SELECT id FROM friend_collections WHERE friend_name = ?", (friend_name,)
-        ).fetchone()
 
-        if existing:
-            friend_id = existing[0]
-            conn.execute(
-                "UPDATE friend_collections SET updated_at = ?, lb_count = ? WHERE id = ?",
-                (now, len(entries), friend_id),
-            )
-            conn.execute("DELETE FROM friend_collection_entries WHERE friend_id = ?", (friend_id,))
-        else:
-            cur = conn.execute(
-                "INSERT INTO friend_collections (friend_name, lb_count) VALUES (?, ?)",
-                (friend_name, len(entries)),
-            )
-            friend_id = cur.lastrowid
+        def _write(conn: sqlite3.Connection) -> int:
+            existing = conn.execute(
+                "SELECT id FROM friend_collections WHERE friend_name = ?", (friend_name,)
+            ).fetchone()
 
-        conn.executemany(
-            "INSERT OR IGNORE INTO friend_collection_entries (friend_id, lb_number, date_str, location, lb_status) VALUES (?, ?, ?, ?, ?)",
-            [
-                (friend_id, e.get("lb_number"), e.get("date_str"), e.get("location"), e.get("lb_status"))
-                for e in entries if e.get("lb_number")
-            ],
-        )
-        conn.commit()
+            if existing:
+                friend_id = existing[0]
+                conn.execute(
+                    "UPDATE friend_collections SET updated_at = ?, lb_count = ? WHERE id = ?",
+                    (now, len(entries), friend_id),
+                )
+                conn.execute("DELETE FROM friend_collection_entries WHERE friend_id = ?", (friend_id,))
+            else:
+                cur = conn.execute(
+                    "INSERT INTO friend_collections (friend_name, lb_count) VALUES (?, ?)",
+                    (friend_name, len(entries)),
+                )
+                friend_id = cur.lastrowid
+
+            conn.executemany(
+                "INSERT OR IGNORE INTO friend_collection_entries (friend_id, lb_number, date_str, location, lb_status) VALUES (?, ?, ?, ?, ?)",
+                [
+                    (friend_id, e.get("lb_number"), e.get("date_str"), e.get("location"), e.get("lb_status"))
+                    for e in entries if e.get("lb_number")
+                ],
+            )
+            return friend_id
+
+        friend_id = database.run_write(_write)
         return jsonify({"ok": True, "friend_id": friend_id})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -126,9 +130,8 @@ def trading_friends_delete(friend_id):
         JSON: {ok}
     """
     try:
-        conn = database.get_connection()
-        conn.execute("DELETE FROM friend_collections WHERE id = ?", (friend_id,))
-        conn.commit()
+        database.run_write(lambda c: c.execute(
+            "DELETE FROM friend_collections WHERE id = ?", (friend_id,)))
         return jsonify({"ok": True})
     except Exception as e:
         return jsonify({"error": str(e)}), 500

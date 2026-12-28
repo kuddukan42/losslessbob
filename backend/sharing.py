@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from flask import Flask
+from werkzeug.exceptions import HTTPException
 from werkzeug.serving import BaseWSGIServer, make_server
 
 from backend import paths
@@ -54,6 +55,15 @@ def create_share_app() -> Flask:
 
     app = Flask("losslessbob_share", static_folder=None)
     app.register_blueprint(bp)
+
+    @app.errorhandler(Exception)
+    def _hide_details(exc: Exception) -> "tuple[str, int] | HTTPException":
+        # Strangers see these pages: no message, which could name a local path.
+        if isinstance(exc, HTTPException):
+            return exc
+        logger.error("sharing: request failed", exc_info=exc)
+        return "Internal error", 500
+
     return app
 
 

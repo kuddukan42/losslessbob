@@ -14,6 +14,7 @@ from flask import (
 
 from backend import db as database
 from backend.db_queue import get_write_queue
+from backend.path_exists import annotate_torrent_rows
 from backend.paths import detail_url
 
 _log = logging.getLogger(__name__)
@@ -906,15 +907,7 @@ def collection_prefetch() -> Response:
     """
     try:
         torrents = database.get_all_torrents()
-        for row in torrents:
-            row["source_folder_exists"] = (
-                bool(row.get("source_folder"))
-                and Path(row["source_folder"]).is_dir()
-            )
-            row["torrent_file_exists"] = (
-                bool(row.get("torrent_path"))
-                and Path(row["torrent_path"]).exists()
-            )
+        annotate_torrent_rows(torrents)
         # `description` is ~1 KB per row and ~26 MB of this payload, all of
         # it a repeat of /api/search — the GUI joins it from that catalog
         # by lb_number instead.

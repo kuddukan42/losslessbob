@@ -217,15 +217,10 @@ def api_geocode_purge():
     if scope not in ("failed", "all"):
         return jsonify({"error": "scope must be 'failed' or 'all'"}), 400
     try:
-        conn = database.get_connection()
-        if scope == "all":
-            cur = conn.execute("DELETE FROM location_geocoded")
-        else:
-            cur = conn.execute(
-                "DELETE FROM location_geocoded WHERE source = 'failed' OR lat IS NULL"
-            )
-        deleted = cur.rowcount
-        conn.commit()
+        sql = "DELETE FROM location_geocoded"
+        if scope == "failed":
+            sql += " WHERE source = 'failed' OR lat IS NULL"
+        deleted = database.run_write(lambda c: c.execute(sql).rowcount)
         return jsonify({"ok": True, "deleted": deleted})
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500

@@ -1,3 +1,17 @@
+[2026-12-28] — Rest of the 2026-11-15 code review (TODO-386)
+Added: backend/db/__init__.py: run_write(): one way to write, through the queue for the app database and on its own connection for any other. set_meta() with another db_path no longer writes to the app database
+Changed: database reset, master import, geocode purge, friend lists, bootleg scrape, dispute verdicts and category backfill write through the queue; the reset is one transaction (T5)
+Changed: backend/db/__init__.py: lookups detect a stale checksum filter by the highest id instead of counting 710k rows, which also catches equal-sized changes; a filter built while the table was replaced is dropped (P2)
+Added: backend/path_exists.py: torrent folder and file checks are cached for 60 s on the Collection screen, and dropped after any torrent action (P3)
+Changed: /api/lookup: the missing checksums are listed once per group (lb_summary[].xref_groups[].missing_checksums), no longer on every row (P4)
+Changed: backend/routes/entries.py: the attachments total is counted again only after an import (P5)
+Changed: backend/routes/core.py: /api/db/settings only takes known settings (400 otherwise); null clears one instead of storing "None"
+Fixed: backend/sharing.py: errors on the public share pages no longer show details
+Fixed: backend/routes/export.py: an interrupted site-data download leaves a .part file, not a broken zip
+Fixed: backend/scheduler.py: only a *flat_file*.txt in data/ starts an import, not any .txt
+Fixed: gui_next/src/main/index.ts: at start the app only stops its own backend, not another program on port 5174 or with a reused PID
+Fixed: tests/test_refresh.py: uses its own database instead of whatever path an earlier test left, or the live one
+
 [2026-12-28] — Code review data and stability fixes, and the three open bugs
 Fixed: backend/db/__init__.py: import_master_db() copies columns by name; by position it swapped location_geocoded and tapematch_family_meta columns on fresh installs (review D1). A failed import now rolls back before DETACH, so the real error is reported
 Added: backend/db_restore.py: a user-data restore is checked, staged as losslessbob.db.restore and swapped in at the next full start, the old database moving to data/backups; it used to overwrite the open file (D2). /api/package/restore returns restart_required, the GUI says to reopen the app (6 locales)

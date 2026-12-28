@@ -503,11 +503,14 @@ def test_registry_version_key_matches_step_version_sources() -> None:
         )
 
 
-def test_route_how_to_run_resolves_in_url_map() -> None:
+def test_route_how_to_run_resolves_in_url_map(tmp_path, monkeypatch) -> None:
     """Every how_to_run starting POST/GET must resolve in the Flask app's url_map
     (catches a typo'd route string on the card the day it is written)."""
+    import backend.db as db
     from backend.app import create_app
 
+    # create_app() opens the default database: never the live one, nor a leftover path.
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "app.db")
     app = create_app()
     rules = {(rule.rule, method) for rule in app.url_map.iter_rules() for method in rule.methods}
 

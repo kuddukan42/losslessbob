@@ -11,10 +11,19 @@ from flask import (
 )
 
 from backend import db as database
+from backend.path_exists import annotate_torrent_rows, forget_paths
 
 _log = logging.getLogger(__name__)
 
 bp = Blueprint("torrents", __name__)
+
+
+@bp.after_request
+def _forget_changed_paths(resp: Response) -> Response:
+    """These routes create, move and delete torrent files, so look at the disk again."""
+    if request.method != "GET":
+        forget_paths()
+    return resp
 
 
 # ── Torrent Generation ───────────────────────────────────────────────────
@@ -50,16 +59,7 @@ def torrent_list(lb: int) -> Response:
     """List all torrent records for an LB entry."""
     try:
         rows = database.get_torrents_for_lb(lb)
-        # Annotate each row with source_folder_exists for the history panel
-        for row in rows:
-            row["source_folder_exists"] = (
-                bool(row.get("source_folder"))
-                and Path(row["source_folder"]).is_dir()
-            )
-            row["torrent_file_exists"] = (
-                bool(row.get("torrent_path"))
-                and Path(row["torrent_path"]).exists()
-            )
+        annotate_torrent_rows(rows, max_age=0)
         return jsonify(rows)
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500

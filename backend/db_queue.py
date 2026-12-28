@@ -46,8 +46,10 @@ class WriteQueueTimeout(TimeoutError):
 class _WriteItem:
     """One queued write and the state its caller and the writer thread share."""
 
-    def __init__(self, fn: Callable[[sqlite3.Connection], Any], wait: bool) -> None:
+    def __init__(self, fn: Callable[[sqlite3.Connection], Any], wait: bool,
+                 own_transactions: bool = False) -> None:
         self.fn = fn
+        self.own_transactions = own_transactions
         self.done = threading.Event() if wait else None
         self.value: Any = None
         self.error: Exception | None = None
@@ -127,9 +129,11 @@ class DatabaseWriteQueue:
                 continue
             self._running = item
             try:
-                self._conn.execute("BEGIN")
+                if not item.own_transactions:
+                    self._conn.execute("BEGIN")
                 val = item.fn(self._conn)
-                self._conn.execute("COMMIT")
+                if self._conn.in_transaction:
+                    self._conn.execute("COMMIT")
                 item.value = val
             except Exception as exc:
                 try:
@@ -166,7 +170,8 @@ class DatabaseWriteQueue:
         """Absolute path of the database this queue's writer connection is bound to."""
         return self._db_path
 
-    def execute(self, fn: Callable[[sqlite3.Connection], Any], timeout: float = 30.0) -> Any:
+    def execute(self, fn: Callable[[sqlite3.Connection], Any], timeout: float = 30.0,
+                own_transactions: bool = False) -> Any:
         """Submit fn(conn) to the writer thread; block until done; return result or raise.
 
         Args:
@@ -176,6 +181,9 @@ class DatabaseWriteQueue:
             timeout: Seconds to wait for the write. One still queued by then is
                 cancelled; one already running is waited for up to
                 ``_IN_FLIGHT_TIMEOUT_S`` longer, because it may still commit.
+            own_transactions: Do not open a transaction around *fn*. For work that
+                needs ATTACH or ``PRAGMA foreign_keys``, which SQLite only allows
+                outside one; *fn* then runs its own BEGIN and COMMIT.
 
         Returns:
             Whatever *fn* returns (may be ``None``).
@@ -185,7 +193,7 @@ class DatabaseWriteQueue:
                 ``in_flight`` says whether it can still commit.
             Exception: Any exception raised inside *fn* is re-raised here.
         """
-        item = _WriteItem(fn, wait=True)
+        item = _WriteItem(fn, wait=True, own_transactions=own_transactions)
         started = time.monotonic()
         self._queue.put(item)
         if not item.done.wait(min(timeout, _SLOW_WAIT_S)):

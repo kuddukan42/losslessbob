@@ -1,6 +1,7 @@
 """Core routes — checksum lookup, status/uptime, activity, DB management (/api/db/*)."""
 
 import logging
+import sqlite3
 import time
 from pathlib import Path
 
@@ -283,32 +284,38 @@ def db_import_status() -> Response:
         return jsonify({"error": str(e)}), 500
 
 
+# The meta keys /api/db/settings reads and writes. The rest of meta is not a setting:
+# it holds master-data stamps, the curator flag and migration markers.
+_SETTING_KEYS = (
+    "scrape_attachments", "scrape_delay_ms", "auto_scrape", "use_local_pages", "force_scrape",
+    "search_page_size", "qbt_host", "qbt_port", "qbt_category", "qbt_tags", "tracker_list",
+    "wtrf_board_id", "ui_language", "pipeline_file_mode", "private_collection_path",
+    "integrity_scan_interval_hours", "file_verify_enabled", "file_verify_interval_hours",
+    "file_verify_budget_seconds", "file_verify_files_per_mount", "scanner_roots",
+    "scanner_excludes",
+)
+
+
 @bp.route("/api/db/settings", methods=["GET", "POST"])
 def db_settings() -> Response:
     """Get or update persistent application settings stored in the meta table.
 
     GET returns a dict of known setting keys and their current values.
-    POST body: {key: value, ...} — writes each pair via set_meta().
+    POST body: {key: value, ...} — writes each pair via set_meta(); null clears one.
     Returns:
-        JSON settings dict (GET) or {ok: true} (POST).
+        JSON settings dict (GET) or {ok: true} (POST); 400 for a key that is no setting.
     """
     try:
         if request.method == "POST":
             data = request.get_json() or {}
+            if unknown := sorted(set(data) - set(_SETTING_KEYS)):
+                return jsonify({"error": f"Not a setting: {', '.join(unknown)}"}), 400
             for key, value in data.items():
-                database.set_meta(key, str(value))
+                # NULL reads back as "not set"; str() would store the word "None".
+                database.set_meta(key, None if value is None else str(value))
             return jsonify({"ok": True})
         else:
-            keys = ["scrape_attachments", "scrape_delay_ms", "auto_scrape", "use_local_pages",
-                    "force_scrape", "search_page_size",
-                    "qbt_host", "qbt_port", "qbt_category", "qbt_tags",
-                    "tracker_list", "wtrf_board_id", "ui_language",
-                    "pipeline_file_mode", "private_collection_path",
-                    "integrity_scan_interval_hours",
-                    "file_verify_enabled", "file_verify_interval_hours",
-                    "file_verify_budget_seconds", "file_verify_files_per_mount",
-                    "scanner_roots", "scanner_excludes"]
-            result = {k: database.get_meta(k) for k in keys}
+            result = {k: database.get_meta(k) for k in _SETTING_KEYS}
             result["data_dir"] = str(DATA_DIR)
             return jsonify(result)
     except Exception as e:
@@ -328,33 +335,37 @@ def db_reset() -> Response:
         JSON {ok: true} or 500 on error.
     """
     try:
-        with database._write_lock:
-            conn = database.get_connection()
-            # Drop FTS triggers + virtual table linked to entries.
-            # executescript() issues an implicit COMMIT before running.
-            fts_script = (
-                "PRAGMA foreign_keys=OFF;"
-                "DROP TRIGGER IF EXISTS entries_fts_insert;"
-                "DROP TRIGGER IF EXISTS entries_fts_update;"
-                "DROP TRIGGER IF EXISTS entries_fts_delete;"
-                "DROP TABLE IF EXISTS entries_fts;"
-            )
-            master_drops = "".join(
-                f"DROP TABLE IF EXISTS {tbl};"
-                for tbl in database.MASTER_TABLES
-            )
-            conn.executescript(fts_script + master_drops)
-            # Wipe master meta keys; leave user meta keys intact.
-            placeholders = ",".join("?" * len(database.MASTER_META_KEYS))
-            conn.execute(
-                f"DELETE FROM meta WHERE key IN ({placeholders})",
-                tuple(database.MASTER_META_KEYS),
-            )
-            conn.commit()
-            # executescript() doesn't restore PRAGMAs — re-enable explicitly
-            # before init_db() recreates the schema.
-            conn.execute("PRAGMA foreign_keys=ON")
-            database.init_db()
+        meta_keys = tuple(database.MASTER_META_KEYS)
+        statements = [
+            "DROP TRIGGER IF EXISTS entries_fts_insert",
+            "DROP TRIGGER IF EXISTS entries_fts_update",
+            "DROP TRIGGER IF EXISTS entries_fts_delete",
+            "DROP TABLE IF EXISTS entries_fts",
+            *(f"DROP TABLE IF EXISTS {tbl}" for tbl in database.MASTER_TABLES),
+        ]
+
+        def _drop_master_data(conn: sqlite3.Connection) -> None:
+            # SQLite ignores this PRAGMA inside a transaction.
+            conn.execute("PRAGMA foreign_keys=OFF")
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    for sql in statements:
+                        conn.execute(sql)
+                    # Wipe master meta keys; leave user meta keys intact.
+                    conn.execute(
+                        f"DELETE FROM meta WHERE key IN ({','.join('?' * len(meta_keys))})",
+                        meta_keys)
+                    conn.execute("COMMIT")
+                except Exception:
+                    conn.execute("ROLLBACK")
+                    raise
+            finally:
+                conn.execute("PRAGMA foreign_keys=ON")
+
+        database.run_write(_drop_master_data, timeout=120, own_transactions=True)
+        database.invalidate_bloom()
+        database.init_db()
         return jsonify({"ok": True})
     except Exception as e:
         return jsonify({"error": str(e)}), 500

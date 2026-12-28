@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import sqlite3
 import threading
 from typing import Any
 
@@ -19,6 +20,7 @@ from backend.db import (
     DB_PATH,
     backup_database,
     get_connection,
+    run_write,
 )
 from backend.job_progress import SingleFlight
 
@@ -227,25 +229,26 @@ def _apply_diff(
     ids_to_remove: list[int],
     db_path,
 ) -> None:
-    conn = get_connection(db_path)
-    if to_add:
-        conn.executemany(
-            "INSERT INTO bootleg_titles"
-            "(lb_number, title, date_str, date_iso, year, location, cd_count, lbbcd_id, lbbcd_url)"
-            " VALUES(:lb_number,:title,:date_str,:date_iso,:year,:location,:cd_count,:lbbcd_id,:lbbcd_url)",
-            to_add,
-        )
-    for row in to_change:
-        conn.execute(
-            "UPDATE bootleg_titles SET location=?, cd_count=?, lbbcd_id=?, lbbcd_url=?, "
-            "date_iso=?, year=? WHERE id=?",
-            (row["location"], row["cd_count"], row["lbbcd_id"], row["lbbcd_url"],
-             row["date_iso"], row["year"], row["id"]),
-        )
-    if ids_to_remove:
-        ph = ",".join("?" * len(ids_to_remove))
-        conn.execute(f"DELETE FROM bootleg_titles WHERE id IN ({ph})", ids_to_remove)
-    conn.commit()
+    def _write(conn: sqlite3.Connection) -> None:
+        if to_add:
+            conn.executemany(
+                "INSERT INTO bootleg_titles"
+                "(lb_number, title, date_str, date_iso, year, location, cd_count, lbbcd_id, lbbcd_url)"
+                " VALUES(:lb_number,:title,:date_str,:date_iso,:year,:location,:cd_count,:lbbcd_id,:lbbcd_url)",
+                to_add,
+            )
+        for row in to_change:
+            conn.execute(
+                "UPDATE bootleg_titles SET location=?, cd_count=?, lbbcd_id=?, lbbcd_url=?, "
+                "date_iso=?, year=? WHERE id=?",
+                (row["location"], row["cd_count"], row["lbbcd_id"], row["lbbcd_url"],
+                 row["date_iso"], row["year"], row["id"]),
+            )
+        if ids_to_remove:
+            ph = ",".join("?" * len(ids_to_remove))
+            conn.execute(f"DELETE FROM bootleg_titles WHERE id IN ({ph})", ids_to_remove)
+
+    run_write(_write, db_path)
 
 
 # ── Public entry point ────────────────────────────────────────────────────────
@@ -410,13 +413,11 @@ def start_scrape_async(force: bool = False, db_path=None) -> bool:
 
 def _record_scrape(db_path, url, etag, last_modified, body_sha,
                    rows_total, rows_added, rows_changed, rows_removed, status) -> None:
-    conn = get_connection(db_path)
-    conn.execute(
+    run_write(lambda c: c.execute(
         "INSERT INTO bootleg_scrapes"
         "(source_url, http_etag, http_last_modified, body_sha256,"
         " rows_total, rows_added, rows_changed, rows_removed, status)"
         " VALUES(?,?,?,?,?,?,?,?,?)",
         (url, etag, last_modified, body_sha,
          rows_total, rows_added, rows_changed, rows_removed, status),
-    )
-    conn.commit()
+    ), db_path)

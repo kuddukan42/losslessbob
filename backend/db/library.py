@@ -5,7 +5,7 @@ Split from backend.db (TODO-369 S2).
 
 import sqlite3
 
-from backend.db import get_connection
+from backend.db import get_connection, run_write
 from backend.db.taper import classify_source_type, is_known_taper
 
 
@@ -704,9 +704,13 @@ def classify_entry_categories(db_path=None, conn=None) -> dict[str, int]:
         counts["classified"] = counts.get("classified", 0) + 1
         counts[category] = counts.get(category, 0) + 1
 
-    conn.executemany("UPDATE entries SET lb_category=? WHERE lb_number=?", updates)
+    def _write(c: sqlite3.Connection) -> None:
+        c.executemany("UPDATE entries SET lb_category=? WHERE lb_number=?", updates)
+
     if _own_conn:
-        conn.commit()
+        run_write(_write, db_path)
+    else:
+        _write(conn)
 
     return counts
 

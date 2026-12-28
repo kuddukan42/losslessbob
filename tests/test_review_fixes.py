@@ -448,3 +448,203 @@ def test_restart_waits_for_consent_while_jobs_run(monkeypatch, busy, body, code)
     if code == 409:
         assert resp.get_json()["jobs"] == ["filing"]
     assert called.wait(2 if code == 202 else 0.5) is (code == 202)
+
+
+# ── T5: every app write goes through the queue; other databases are never mixed up ──
+
+
+@pytest.fixture
+def app_db(tmp_path, monkeypatch):
+    """A full database the queue is bound to, plus a client for one blueprint."""
+    from flask import Flask
+
+    path = tmp_path / "app.db"
+    monkeypatch.setattr(paths, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(db, "DB_PATH", path)
+    db.init_db(path)
+    db.join_init_bg_threads()
+
+    def _client(bp):
+        app = Flask(__name__)
+        app.register_blueprint(bp)
+        return app.test_client()
+
+    return path, _client
+
+
+def test_run_write_follows_db_path(app_db, tmp_path):
+    path, _ = app_db
+    other = tmp_path / "other.db"
+    sqlite3.connect(other).executescript("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);")
+    db.set_meta("k", "other", other)
+    assert db.get_meta("k", path) is None and db.get_meta("k", other) == "other"
+
+    def _fail(conn):
+        conn.execute("DELETE FROM meta")
+        raise RuntimeError("stop")
+
+    with pytest.raises(RuntimeError):
+        db.run_write(_fail, other)
+    assert db.get_meta("k", other) == "other"
+
+
+def test_reset_drops_master_data_and_keeps_the_rest(app_db):
+    from backend.routes import core
+
+    path, client = app_db
+    db.run_write(lambda c: (
+        c.execute("INSERT INTO entries(lb_number, status) VALUES (1,'ok')"),
+        c.execute("INSERT INTO my_collection(lb_number, folder_name, disk_path) VALUES (1,'m','/m')")))
+    db.set_meta("ui_language", "nl")
+    db.set_meta("last_lb_number", "1")
+    # A reader with an open statement and a slow write must not break it.
+    db.get_write_queue().execute_async(lambda c: time.sleep(0.3))
+    resp = client(core.bp).post("/api/db/reset")
+    assert resp.get_json() == {"ok": True}
+    db.join_init_bg_threads()
+    conn = db.get_connection(path)
+    assert conn.execute("SELECT COUNT(*) FROM entries").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM my_collection").fetchone()[0] == 1
+    assert db.get_meta("ui_language") == "nl" and db.get_meta("last_lb_number") is None
+    assert db.run_write(lambda c: c.execute("PRAGMA foreign_keys").fetchone()[0]) == 1
+
+
+def test_failed_exclusive_write_leaves_no_transaction(wq):
+    def _fail(conn):
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("INSERT INTO t VALUES (1)")
+        raise RuntimeError("stop")
+
+    with pytest.raises(RuntimeError):
+        wq.execute(_fail, own_transactions=True)
+    assert wq.execute(lambda c: c.execute("SELECT COUNT(*) FROM t").fetchone()[0]) == 0
+
+
+def test_friend_import_replaces_the_list(app_db):
+    from backend.routes import trading
+
+    path, client = app_db
+    c = client(trading.bp)
+    first = c.post("/api/trading/friends", json={
+        "friend_name": "A", "entries": [{"lb_number": 1}, {"lb_number": 2}]}).get_json()
+    again = c.post("/api/trading/friends", json={
+        "friend_name": "A", "entries": [{"lb_number": 3}]}).get_json()
+    assert again == first == {"ok": True, "friend_id": first["friend_id"]}
+    rows = db.get_connection(path).execute(
+        "SELECT lb_number FROM friend_collection_entries").fetchall()
+    assert [r[0] for r in rows] == [3]
+
+
+# ── P2, P4: lookup ───────────────────────────────────────────────────────────
+
+
+def _add_checksums(*rows):
+    db.run_write(lambda c: c.executemany(
+        "INSERT INTO checksums(checksum, filename, chk_type, lb_number) VALUES (?,?,'m',?)", rows))
+
+
+def _hash(n: int) -> str:
+    return f"{n:031d}a"
+
+
+def test_stale_filter_never_hides_a_checksum(app_db):
+    path, _ = app_db
+    _add_checksums((_hash(1), "1.flac", 1), (_hash(2), "2.flac", 1))
+    db.rebuild_bloom(path)
+    # Same row count as when the filter was built: only the id shows the change.
+    db.run_write(lambda c: c.execute("DELETE FROM checksums WHERE checksum=?", (_hash(2),)))
+    _add_checksums((_hash(3), "3.flac", 1))
+    summary, _detail = db.lookup_checksums([(_hash(3), "3.flac", "m")], path)
+    assert summary["matched"] == 1
+
+
+def test_filter_built_from_replaced_data_is_dropped(app_db, monkeypatch):
+    path, _ = app_db
+    _add_checksums((_hash(1), "1.flac", 1))
+    real = db._ChecksumFilter
+
+    def _replaced_meanwhile(rows):
+        built = real(rows)
+        db.invalidate_bloom()
+        return built
+
+    monkeypatch.setattr(db, "_ChecksumFilter", _replaced_meanwhile)
+    db.rebuild_bloom(path)
+    assert db._bloom is None
+
+
+def test_missing_checksums_are_listed_once_per_group(app_db):
+    path, _ = app_db
+    _add_checksums(*((_hash(n), f"{n}.flac", 1) for n in range(1, 6)))
+    summary, detail = db.lookup_checksums(
+        [(_hash(n), f"{n}.flac", "m") for n in (1, 2, 3)], path)
+    lb = summary["lb_summary"][0]
+    assert lb["status"] == "INCOMPLETE" and lb["missing_from_set"] == 2
+    assert lb["xref_groups"][0]["missing_checksums"] == [_hash(4), _hash(5)]
+    assert {d["status"] for d in detail} == {"MATCHED (INCOMPLETE)"}
+    assert not any("missing_from_set" in d for d in detail)
+
+
+# ── P3, P5 and the smaller notes ─────────────────────────────────────────────
+
+
+def test_torrent_paths_are_cached_until_forgotten(tmp_path):
+    from backend import path_exists
+
+    torrent = tmp_path / "a.torrent"
+    torrent.write_bytes(b"x")
+    row = {"source_folder": str(tmp_path), "torrent_path": str(torrent)}
+
+    def _flags(**kw) -> tuple[bool, bool]:
+        path_exists.annotate_torrent_rows([row], **kw)
+        return row["source_folder_exists"], row["torrent_file_exists"]
+
+    path_exists.forget_paths()
+    assert _flags() == (True, True)
+    torrent.unlink()
+    assert _flags() == (True, True)
+    assert _flags(max_age=0) == (True, False)
+    torrent.write_bytes(b"x")
+    path_exists.forget_paths()
+    assert _flags() == (True, True)
+
+
+def test_attachment_total_follows_the_checksums(app_db):
+    from backend.routes import entries
+
+    _path, client = app_db
+    c = client(entries.bp)
+    _add_checksums((_hash(1), "1.flac", 1))
+    assert c.get("/api/attachments/cached").get_json()["total"] == 1
+    _add_checksums((_hash(2), "1.flac", 2))
+    assert c.get("/api/attachments/cached").get_json()["total"] == 2
+
+
+def test_settings_route_only_takes_settings(app_db):
+    from backend.routes import core
+
+    _path, client = app_db
+    c = client(core.bp)
+    url = "/api/db/settings"
+    assert c.post(url, json={"qbt_host": "h", "is_curator": "1"}).status_code == 400
+    assert db.get_meta("qbt_host") is None and db.get_meta("is_curator") is None
+    assert c.post(url, json={"qbt_host": "h"}).status_code == 200
+    assert c.post(url, json={"qbt_host": None}).status_code == 200
+    assert c.get(url).get_json()["qbt_host"] is None
+
+
+def test_share_errors_do_not_name_paths(monkeypatch):
+    def _boom(token):
+        raise OSError("/home/someone/secret")
+
+    monkeypatch.setattr(sharing, "get_share", _boom)
+    client = sharing.create_share_app().test_client()
+    resp = client.get("/api/share/x/")
+    assert resp.status_code == 500 and b"secret" not in resp.data
+    assert client.get("/nothing").status_code == 404
+
+
+@pytest.mark.parametrize(("name", "wanted"), [
+    ("checksum_lookup_lb_flat_file.txt", True), ("notes.txt", False), (".x_flat_file.txt", False)])
+def test_watcher_only_imports_flat_files(name, wanted):
+    assert bool(scheduler._FLAT_FILE_RE.fullmatch(name)) is wanted

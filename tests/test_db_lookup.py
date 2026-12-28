@@ -252,6 +252,7 @@ class TestXrefGroupsAndMatchedXref:
             groups = {g["xref"]: g for g in lb_summary["xref_groups"]}
             assert groups.get(self.XREF_ID) == {
                 "xref": self.XREF_ID, "given": 2, "matched": 2, "missing": 0,
+                "missing_checksums": [],
             }
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -276,7 +277,8 @@ class TestXrefGroupsAndMatchedXref:
             assert lb_summary["matched_xref"] == 0
 
             groups = {g["xref"]: g for g in lb_summary["xref_groups"]}
-            assert groups.get(0) == {"xref": 0, "given": 2, "matched": 2, "missing": 0}
+            assert groups.get(0) == {"xref": 0, "given": 2, "matched": 2, "missing": 0,
+                                     "missing_checksums": []}
             assert self.XREF_ID not in groups
         finally:
             shutil.rmtree(tmp, ignore_errors=True)

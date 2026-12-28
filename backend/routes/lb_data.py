@@ -142,9 +142,8 @@ def checksum_disputes_update(dispute_id: int) -> Response:
         body = request.get_json(force=True) or {}
         status = (body.get("status") or "").strip()
         try:
-            updated = checksum_provenance.set_dispute_status(
-                database.get_connection(), dispute_id, status, body.get("note")
-            )
+            updated = database.run_write(lambda c: checksum_provenance.set_dispute_status(
+                c, dispute_id, status, body.get("note")))
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
         if not updated:

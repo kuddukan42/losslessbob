@@ -113,11 +113,24 @@ function killProcessTree(pid: number): void {
   } catch { /* already dead */ }
 }
 
+/** True if a process looks like our backend: a PID or port may belong to another program. */
+function isOurBackend(pid: number): boolean {
+  try {
+    const cmd = process.platform === 'win32'
+      ? execSync('powershell -NoProfile -Command "(Get-CimInstance Win32_Process '
+          + `-Filter 'ProcessId=${pid}').CommandLine"`, { encoding: 'utf8' })
+      : execSync(`ps -o command= -p ${pid}`, { encoding: 'utf8' })
+    return /run_backend\.py|LosslessBobBackend/.test(cmd)
+  } catch {
+    return false // gone, or not readable
+  }
+}
+
 async function killStalePid(): Promise<void> {
   try {
     const raw = await readFile(PID_FILE, 'utf8')
     const pid = parseInt(raw.trim(), 10)
-    if (pid) {
+    if (pid && isOurBackend(pid)) {
       killProcessTree(pid)
       await new Promise(r => setTimeout(r, 400))
     }
@@ -132,13 +145,15 @@ async function killPortProcess(port: number): Promise<void> {
       const pids = [...new Set(out.trim().split('\n')
         .map(l => l.trim().split(/\s+/).pop())
         .filter((p): p is string => !!p && /^\d+$/.test(p)))]
-      pids.forEach(pid => { try { execSync(`taskkill /F /T /PID ${pid}`, { stdio: 'ignore' }) } catch {} })
+      pids.filter(pid => isOurBackend(Number(pid))).forEach(pid => { try { execSync(`taskkill /F /T /PID ${pid}`, { stdio: 'ignore' }) } catch {} })
     } else {
       const out = execSync(`lsof -ti :${port}`, { encoding: 'utf8' }).trim()
       if (out) {
         out.split('\n').forEach(pid => {
           const n = parseInt(pid.trim(), 10)
-          if (n) killProcessTree(n)
+          if (!n) return
+          if (isOurBackend(n)) killProcessTree(n)
+          else console.error(`[main] port ${port} is used by another program (PID ${n})`)
         })
         await new Promise(r => setTimeout(r, 400))
       }

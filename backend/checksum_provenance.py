@@ -824,10 +824,10 @@ def get_findings(
 def set_dispute_status(
     conn: sqlite3.Connection, dispute_id: int, status: str, note: str | None = None
 ) -> bool:
-    """Record a human verdict on a dispute.
+    """Record a human verdict on a dispute. The caller commits.
 
     Args:
-        conn: Open database connection.
+        conn: Open database connection, with the schema in place.
         dispute_id: ``checksum_disputes.id``.
         status: ``open``, ``confirmed`` (the reference value is at fault) or
             ``dismissed``.
@@ -841,12 +841,10 @@ def set_dispute_status(
     """
     if status not in ("open", "confirmed", "dismissed"):
         raise ValueError(f"invalid dispute status: {status!r}")
-    ensure_schema(conn)
     cur = conn.execute(
         "UPDATE checksum_disputes SET status=?, note=COALESCE(?, note) WHERE id=?",
         (status, note, dispute_id),
     )
-    conn.commit()
     return cur.rowcount > 0
 
 

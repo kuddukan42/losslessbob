@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -29,6 +30,10 @@ def _notify(msg: str) -> None:
     logger.info("file watcher: %s", msg)
 
 
+# The site names it checksum_lookup_lb_flat_file.txt. Any other .txt is not an import.
+_FLAT_FILE_RE = re.compile(r"[^.].*flat_file.*\.txt", re.IGNORECASE)
+
+
 class FileEventHandler(FileSystemEventHandler):
     def __init__(self, db_path=None):
         super().__init__()
@@ -45,10 +50,7 @@ class FileEventHandler(FileSystemEventHandler):
         if event.is_directory:
             return
         path = Path(event.src_path)
-        if path.suffix.lower() != ".txt":
-            return
-        name = path.name
-        if name.startswith('.') or name.lower() in ('thumbs.db', 'desktop.ini'):
+        if not _FLAT_FILE_RE.fullmatch(path.name):
             return
 
         key = str(path)

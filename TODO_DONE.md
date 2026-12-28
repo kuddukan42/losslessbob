@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-386: Code review 2026-11-15: what is left
+Priority: Medium
+Status: Done
+Added: 2026-12-28
+Closed: 2026-12-28
+Description: instructions/CODE_REVIEW_2026-11-15.md. S1-S7 findings were handled by 89112c65d (re-check S7 and the smaller notes); D1-D5, T1-T4, T6 and P1 fixed 2026-12-28. Left: T5 (db reset, master import and the modules that commit on their own connection; the three purge routes are done), P2-P5, the smaller notes. T7 done 2026-12-28 (real restart).
+All findings of instructions/CODE_REVIEW_2026-11-15.md handled by 2026-12-28. T5: run_write() sends every app write through the queue, incl. db reset and master import; set_meta honours db_path. Left on their own connection on purpose: the olof/bobserve fetchers and parsers (BUG-246), venue_gazetteer and the audit tools (separate processes), init_db, and observations.db; both sides wait up to 30 s for a lock. Not done: raising on a db_path mismatch, since run_write() now writes to the right database instead.
+
 TODO-385: Clear the 365,122 repeated 'missing' integrity events
 Priority: Low
 Status: Done

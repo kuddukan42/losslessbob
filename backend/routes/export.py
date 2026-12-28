@@ -712,7 +712,8 @@ def sitedata_github_install() -> Response:
                 dresp.raise_for_status()
 
                 downloaded = 0
-                with open(zip_dest, "wb") as fh:
+                part_dest = zip_dest.with_name(zip_dest.name + ".part")
+                with open(part_dest, "wb") as fh:
                     for chunk in dresp.iter_content(chunk_size=1 << 18):
                         if chunk:
                             fh.write(chunk)
@@ -730,16 +731,17 @@ def sitedata_github_install() -> Response:
                 ev_q.put({"type": "progress",
                           "label": f"Verifying {part} checksum…", "pct": None})
                 sha = hashlib.sha256()
-                with open(zip_dest, "rb") as fh:
+                with open(part_dest, "rb") as fh:
                     for chunk in iter(lambda: fh.read(1 << 20), b""):
                         sha.update(chunk)
                 expected_sha = manifest.get("sha256", "")
                 if sha.hexdigest() != expected_sha:
-                    zip_dest.unlink(missing_ok=True)
+                    part_dest.unlink(missing_ok=True)
                     ev_q.put({"type": "error", "error": "sha256_mismatch",
                               "message": f"SHA256 mismatch for {part} — download may be "
                                              "corrupt. Please try again."})
                     return
+                os.replace(part_dest, zip_dest)
 
                 with open(manifest_dest, "w", encoding="utf-8") as fh:
                     _json.dump(manifest, fh, indent=2)
