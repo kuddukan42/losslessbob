@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import shutil
+import sqlite3
 import threading
 from datetime import UTC
 from pathlib import Path
@@ -17,6 +18,7 @@ from flask import (
 )
 
 from backend import db as database
+from backend.db_restore import stage_restore
 from backend.github_upload import _github_upload_asset
 from backend.paths import (
     DATA_DIR,
@@ -42,6 +44,7 @@ def package_user_data() -> Response:
     import zipfile
     from datetime import date, datetime
 
+    db_copy: Path | None = None
     try:
         exports_dir = DATA_DIR / "exports"
         exports_dir.mkdir(parents=True, exist_ok=True)
@@ -53,8 +56,17 @@ def package_user_data() -> Response:
             zip_path = exports_dir / f"losslessbob_userdata_{date_str}_{counter}.zip"
             counter += 1
 
+        # Zipping the live file would miss what is still in its WAL.
+        db_copy = zip_path.with_suffix(".db.tmp")
+        if (DATA_DIR / "losslessbob.db").exists():
+            copy_conn = sqlite3.connect(str(db_copy))
+            try:
+                database.get_connection().backup(copy_conn)
+            finally:
+                copy_conn.close()
+
         candidates = [
-            (DATA_DIR / "losslessbob.db", "losslessbob.db"),
+            (db_copy, "losslessbob.db"),
             (DATA_DIR / "settings.ini", "settings.ini"),
             (DATA_DIR / "gui_state.json", "gui_state.json"),
         ]
@@ -80,6 +92,9 @@ def package_user_data() -> Response:
     except Exception:
         _log.exception("package_user_data failed")
         return jsonify({"error": "internal_error"}), 500
+    finally:
+        if db_copy is not None:
+            db_copy.unlink(missing_ok=True)
 
 
 def _package_site_data(part: str | None) -> "tuple[Path, Path, dict]":
@@ -257,7 +272,8 @@ def package_restore() -> Response:
     """Restore a zip archive produced by /api/package/user_data or /api/package/scrape_data.
 
     Body: {zip_path: str, dry_run: bool = false}
-    Returns: {ok, type, restored: [{name, dest}], conflicts: [{name, dest}], dry_run: bool}
+    Returns: {ok, type, restored: [{name, dest}], conflicts: [{name, dest}], dry_run: bool,
+        restart_required: bool}. The database is swapped in at the next backend start.
     """
     import zipfile
 
@@ -301,6 +317,7 @@ def package_restore() -> Response:
 
             restored = []
             conflicts = []
+            restart_required = False
 
             if pkg_type == "user_data":
                 user_files = [
@@ -316,9 +333,18 @@ def package_restore() -> Response:
                         conflicts.append(entry)
                     else:
                         restored.append(entry)
-                    if not dry_run:
-                        dest.parent.mkdir(parents=True, exist_ok=True)
-                        dest.write_bytes(zf.read(arc_name))
+                    if dry_run:
+                        continue
+                    if arc_name == "losslessbob.db":
+                        try:
+                            with zf.open(arc_name) as src:
+                                stage_restore(src, dest)
+                        except ValueError as exc:
+                            return jsonify({"error": "bad_database", "message": str(exc)}), 400
+                        restart_required = True
+                        continue
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(zf.read(arc_name))
                 if not dry_run:
                     _log.info("package_restore(user_data): restored %d files from %s",
                               len(restored) + len(conflicts), zip_path.name)
@@ -336,6 +362,7 @@ def package_restore() -> Response:
                 "restored": restored,
                 "conflicts": conflicts,
                 "dry_run": dry_run,
+                "restart_required": restart_required,
             })
     except zipfile.BadZipFile:
         return jsonify({"error": "bad_zip", "message": "File is not a valid zip archive."}), 400

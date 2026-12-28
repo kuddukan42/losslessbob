@@ -10,6 +10,7 @@ import logging
 import queue
 import sqlite3
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -21,6 +22,57 @@ PRAGMA synchronous=NORMAL;
 PRAGMA cache_size=-32000;
 PRAGMA foreign_keys=ON;
 """
+
+
+# Waits longer than this are logged, so a long-running writer can be identified.
+_SLOW_WAIT_S = 5.0
+# A write that has started cannot be cancelled, so its caller waits this much longer.
+_IN_FLIGHT_TIMEOUT_S = 600.0
+
+
+class WriteQueueTimeout(TimeoutError):
+    """A queued write did not finish in time.
+
+    Attributes:
+        in_flight: False if the write was cancelled before it started and will never
+            run; True if it is still executing and may yet commit.
+    """
+
+    def __init__(self, message: str, *, in_flight: bool) -> None:
+        super().__init__(message)
+        self.in_flight = in_flight
+
+
+class _WriteItem:
+    """One queued write and the state its caller and the writer thread share."""
+
+    def __init__(self, fn: Callable[[sqlite3.Connection], Any], wait: bool) -> None:
+        self.fn = fn
+        self.done = threading.Event() if wait else None
+        self.value: Any = None
+        self.error: Exception | None = None
+        self._lock = threading.Lock()
+        self._state = "queued"
+
+    @property
+    def name(self) -> str:
+        """Name of the submitted callable, for log lines."""
+        return getattr(self.fn, "__qualname__", None) or repr(self.fn)
+
+    def _claim(self, state: str) -> bool:
+        with self._lock:
+            if self._state != "queued":
+                return False
+            self._state = state
+            return True
+
+    def start(self) -> bool:
+        """Mark the write as running; False if its caller has already given up."""
+        return self._claim("running")
+
+    def cancel(self) -> bool:
+        """Drop a write that has not started; False if it is running or finished."""
+        return self._claim("cancelled")
 
 
 class DatabaseWriteQueue:
@@ -40,6 +92,7 @@ class DatabaseWriteQueue:
         self._queue: queue.Queue = queue.Queue()
         self._conn: sqlite3.Connection | None = None
         self._ready = threading.Event()
+        self._running: _WriteItem | None = None
         self._thread = threading.Thread(target=self._run, daemon=True, name="db-writer")
         self._thread.start()
         # Block until the writer has finished its PRAGMA setup.  This ensures
@@ -52,6 +105,7 @@ class DatabaseWriteQueue:
     def _run(self) -> None:
         self._conn = sqlite3.connect(
             self._db_path,
+            timeout=30,  # some modules still write on their own connection
             check_same_thread=False,
             isolation_level=None,  # autocommit — we manage all transaction boundaries explicitly
         )
@@ -68,26 +122,30 @@ class DatabaseWriteQueue:
             if item is None:  # shutdown sentinel
                 self._queue.task_done()
                 break
-            fn, result_event, result_box = item
+            if not item.start():
+                self._queue.task_done()
+                continue
+            self._running = item
             try:
                 self._conn.execute("BEGIN")
-                val = fn(self._conn)
+                val = item.fn(self._conn)
                 self._conn.execute("COMMIT")
-                result_box[0] = val
+                item.value = val
             except Exception as exc:
                 try:
                     self._conn.execute("ROLLBACK")
                 except Exception:
                     pass
-                result_box[1] = exc
-                if result_event is None:
+                item.error = exc
+                if item.done is None:
                     # Fire-and-forget submission: no caller will ever see this
                     # exception, so the log line is the only record of the failure.
                     _log.warning("db-writer: async write failed: %s", exc, exc_info=True)
             finally:
+                self._running = None
                 self._queue.task_done()
-                if result_event is not None:
-                    result_event.set()
+                if item.done is not None:
+                    item.done.set()
 
         # Close the connection from the thread that opened it (BUG-264).  The
         # writer owns self._conn; shutdown() only signals + joins and never
@@ -115,23 +173,41 @@ class DatabaseWriteQueue:
             fn: Callable that receives the writer connection and performs all
                 SQL mutations.  Must NOT call other write-queue functions
                 (re-entrancy would deadlock).  May return a value.
-            timeout: Seconds to wait before raising :exc:`TimeoutError`.
+            timeout: Seconds to wait for the write. One still queued by then is
+                cancelled; one already running is waited for up to
+                ``_IN_FLIGHT_TIMEOUT_S`` longer, because it may still commit.
 
         Returns:
             Whatever *fn* returns (may be ``None``).
 
         Raises:
-            TimeoutError: If the write is not complete within *timeout* seconds.
+            WriteQueueTimeout: If the write is not complete in time; its
+                ``in_flight`` says whether it can still commit.
             Exception: Any exception raised inside *fn* is re-raised here.
         """
-        result_box: list = [None, None]  # [value, exception]
-        event = threading.Event()
-        self._queue.put((fn, event, result_box))
-        if not event.wait(timeout):
-            raise TimeoutError(f"DB write timed out after {timeout}s")
-        if result_box[1] is not None:
-            raise result_box[1]
-        return result_box[0]
+        item = _WriteItem(fn, wait=True)
+        started = time.monotonic()
+        self._queue.put(item)
+        if not item.done.wait(min(timeout, _SLOW_WAIT_S)):
+            running = self._running
+            _log.warning(
+                "db-writer: %s has waited %.1fs (running: %s, %d queued)", item.name,
+                time.monotonic() - started, running.name if running else "none",
+                self._queue.qsize(),
+            )
+            remaining = timeout - (time.monotonic() - started)
+            if not item.done.wait(max(0.0, remaining)):
+                if item.cancel():
+                    raise WriteQueueTimeout(
+                        f"DB write timed out after {timeout}s and was cancelled",
+                        in_flight=False)
+                if not item.done.wait(_IN_FLIGHT_TIMEOUT_S):
+                    raise WriteQueueTimeout(
+                        f"DB write still running after {timeout + _IN_FLIGHT_TIMEOUT_S}s",
+                        in_flight=True)
+        if item.error is not None:
+            raise item.error
+        return item.value
 
     def execute_async(self, fn: Callable[[sqlite3.Connection], None]) -> None:
         """Fire-and-forget: submit fn(conn) without waiting for completion.
@@ -141,7 +217,7 @@ class DatabaseWriteQueue:
                 not re-raised to any caller; the writer thread logs them at
                 WARNING level.
         """
-        self._queue.put((fn, None, [None, None]))
+        self._queue.put(_WriteItem(fn, wait=False))
 
     def shutdown(self, timeout: float = 5.0) -> None:
         """Drain the queue and stop the writer thread cleanly.

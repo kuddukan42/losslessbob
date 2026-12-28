@@ -560,6 +560,17 @@ def log_integrity_event(lb_number: int, disk_path: str, event_type: str, detail:
     )
 
 
+def log_integrity_events(events: list[tuple]) -> None:
+    """Insert several integrity events in one write.
+
+    Args:
+        events: Tuples of (lb_number, disk_path, event_type, detail, mount_id).
+    """
+    get_write_queue().execute(lambda c: c.executemany(
+        "INSERT INTO integrity_events(lb_number, disk_path, event_type, detail, mount_id) "
+        "VALUES(?,?,?,?,?)", events))
+
+
 def get_integrity_events(unacked_only: bool = True, limit: int = 100, db_path=None) -> list:
     """Return integrity events, newest first."""
     where = "WHERE acknowledged=0" if unacked_only else ""

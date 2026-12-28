@@ -729,7 +729,26 @@ def start_file_job(
     with _FILE_JOB_LOCK:
         if _FILE_JOB["running"]:
             return {"ok": False, "error": "A filing job is already in progress", "error_code": "busy"}
+        previous = dict(_FILE_JOB)
+        _FILE_JOB.update({"running": True, "stage": "scanning", "result": None})
 
+    started = False
+    try:
+        outcome = _start_claimed_file_job(
+            lb_number, folder_path, file_mode, mount_id_override, xref, db_path)
+        started = outcome["ok"]
+        return outcome
+    finally:
+        if not started:
+            with _FILE_JOB_LOCK:
+                _FILE_JOB.update(previous)
+
+
+def _start_claimed_file_job(
+    lb_number: int, folder_path: str, file_mode: str,
+    mount_id_override: int | None, xref: int, db_path,
+) -> dict:
+    """Body of :func:`start_file_job`, run while it holds the single-job claim."""
     folder = Path(folder_path)
     if not folder.exists() or not folder.is_dir():
         return {
@@ -819,7 +838,9 @@ def start_file_job(
                         _FILE_JOB["bytes_done"] = bytes_total
                     _fsync_path(dest_parent, required=False)
                     _fsync_path(folder.parent, required=False)
-                except OSError:
+                except OSError as exc:
+                    if exc.errno != errno.EXDEV:
+                        raise
                     # Cross-device move: staged copy with progress, flushed and
                     # hash-verified against the source, then remove the source.
                     _copy_verified(folder, dest)
@@ -856,13 +877,8 @@ def start_file_job(
             })
             return
         except Exception as exc:
-            # Only clean up a partial dest while the source is still intact —
-            # if folder is gone, dest is the only remaining copy of the data.
-            if dest.exists() and folder.exists():
-                try:
-                    shutil.rmtree(str(dest))
-                except Exception:
-                    pass
+            # dest is left alone: it only ever appears complete, by an atomic
+            # rename, so one that exists here may be someone else's folder.
             _finish({
                 "ok": False, "filed_to": "", "dest": "", "file_mode": file_mode,
                 "error": f"Filesystem {file_mode} failed: {exc}",
@@ -917,5 +933,16 @@ def start_file_job(
             "existing_disk_path": existing_disk_path,
         })
 
-    threading.Thread(target=_run, name=f"pipeline-file-lb{lb_number}", daemon=True).start()
+    def _run_guarded() -> None:
+        try:
+            _run()
+        except Exception as exc:  # noqa: BLE001 — a stuck claim would block all filing
+            logger.exception("start_file_job: LB-%05d stopped unexpectedly", lb_number)
+            _finish({
+                "ok": False, "filed_to": "", "dest": "", "file_mode": file_mode,
+                "error": f"Filing stopped unexpectedly: {exc}", "error_code": "fs_error",
+            })
+
+    threading.Thread(
+        target=_run_guarded, name=f"pipeline-file-lb{lb_number}", daemon=True).start()
     return {"ok": True}

@@ -1084,6 +1084,7 @@
       "dataFolderUnknown": "Datenordner unbekannt",
       "packageExportFailed": "Export fehlgeschlagen: {{error}}",
       "restored": "Wiederhergestellte {{n}}-Datei(en) aus {{type}}-Paket.",
+      "restoredRestart": "{{n}} Datei(en) wiederhergestellt. App schließen und neu öffnen, um die wiederhergestellte Datenbank zu laden.",
       "buildingArchive": "Aufbau des Archivs der gescrapten Website - dies kann einen Moment dauern...",
       "noRecognisableFiles": "Die Zip-Datei enthält keine erkennbaren Dateien zum Wiederherstellen.",
       "scrapedExported": "Exportierte gescrapte Daten - {{count}} Dateien, {{size}} MB"

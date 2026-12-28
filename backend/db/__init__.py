@@ -1558,6 +1558,26 @@ def generate_release_notes(since_timestamp: str | None = None, db_path=None) -> 
     return "\n".join(lines)
 
 
+def _shared_columns(conn: sqlite3.Connection, table: str) -> str:
+    """Return the quoted column list *table* has in both ``main`` and ``incoming``.
+
+    Args:
+        conn: Connection with the snapshot attached as ``incoming``.
+        table: Table name, from :data:`MASTER_TABLES`.
+
+    Returns:
+        Comma-separated quoted names, in the local order.
+    """
+    local, incoming = (
+        [r[1] for r in conn.execute(f"PRAGMA {schema}.table_info({table})")]
+        for schema in ("main", "incoming")
+    )
+    if one_sided := set(local) ^ set(incoming):
+        logger.warning("Master import: %s columns on one side only: %s",
+                       table, ", ".join(sorted(one_sided)))
+    return ", ".join(f'"{c}"' for c in local if c in incoming)
+
+
 def import_master_db(snapshot_path: "Path | str", db_path=None,
                      source: str = "file") -> dict:
     """Import a master snapshot into the local DB, preserving user data.
@@ -1570,7 +1590,9 @@ def import_master_db(snapshot_path: "Path | str", db_path=None,
       4. ``ATTACH DATABASE`` the incoming snapshot as ``incoming``.
       5. For each table in :data:`MASTER_TABLES`, if present in ``incoming``:
             ``DELETE FROM main.<t>;
-             INSERT INTO main.<t> SELECT * FROM incoming.<t>;``
+             INSERT INTO main.<t>(cols) SELECT cols FROM incoming.<t>;``
+         with the columns both sides have, by name: a DB grown by ALTER TABLE
+         holds them in another order than a fresh install.
          Tables absent from ``incoming`` (an older snapshot predating a later
          schema addition) are skipped, not treated as an error, and listed in
          the returned ``skipped_tables``.
@@ -1685,9 +1707,10 @@ def import_master_db(snapshot_path: "Path | str", db_path=None,
                         # untouched rather than failing the whole import.
                         skipped_tables.append(tbl)
                         continue
+                    cols = _shared_columns(conn, tbl)
                     conn.execute(f"DELETE FROM main.{tbl}")
                     conn.execute(
-                        f"INSERT INTO main.{tbl} SELECT * FROM incoming.{tbl}"
+                        f"INSERT INTO main.{tbl}({cols}) SELECT {cols} FROM incoming.{tbl}"
                     )
                     row_counts[tbl] = conn.execute(
                         f"SELECT COUNT(*) FROM main.{tbl}"
@@ -1709,11 +1732,12 @@ def import_master_db(snapshot_path: "Path | str", db_path=None,
                 except sqlite3.OperationalError as e:
                     logger.warning("FTS rebuild failed (will rebuild on next FTS access): %s", e)
                 conn.commit()
+            except Exception:
+                # Before DETACH: SQLite refuses to detach inside a transaction.
+                conn.rollback()
+                raise
             finally:
                 conn.execute("DETACH DATABASE incoming")
-        except Exception:
-            conn.rollback()
-            raise
         finally:
             conn.execute("PRAGMA foreign_keys = ON")
 
@@ -1876,6 +1900,7 @@ from backend.db.collection import (  # re-export (TODO-369 S2)
     get_xref_map,
     increment_listen_count,
     log_integrity_event,
+    log_integrity_events,
     purge_collection,
     purge_collection_meta,
     purge_integrity_events,

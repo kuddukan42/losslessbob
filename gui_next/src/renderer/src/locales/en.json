@@ -1075,6 +1075,7 @@
       "dataFolderUnknown": "Data folder unknown",
       "packageExportFailed": "Export failed: {{error}}",
       "restored": "Restored {{n}} file(s) from {{type}} package.",
+      "restoredRestart": "Restored {{n}} file(s). Close and reopen the app to load the restored database.",
       "buildingArchive": "Building scraped site archive — this may take a moment…",
       "noRecognisableFiles": "Zip contains no recognisable files to restore.",
       "scrapedExported": "Scraped data exported — {{count}} files, {{size}} MB"

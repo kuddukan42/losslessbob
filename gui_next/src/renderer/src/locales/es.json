@@ -1084,6 +1084,7 @@
       "dataFolderUnknown": "Carpeta de datos desconocida",
       "packageExportFailed": "Error de exportación: {{error}}",
       "restored": "Archivo(s) {{n}} restaurado(s) del paquete {{type}}.",
+      "restoredRestart": "{{n}} archivo(s) restaurado(s). Cierre y vuelva a abrir la aplicación para cargar la base de datos restaurada.",
       "buildingArchive": "Construyendo el archivo del sitio - esto puede tardar un momento...",
       "noRecognisableFiles": "Zip no contiene archivos reconocibles para restaurar.",
       "scrapedExported": "Datos raspados exportados - Archivos {{count}}, {{size}} MB"

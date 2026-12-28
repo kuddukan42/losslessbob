@@ -1084,6 +1084,7 @@
       "dataFolderUnknown": "Cartella dati sconosciuta",
       "packageExportFailed": "Esportazione fallita: {{error}}",
       "restored": "Ripristinati i file {{n}} dal pacchetto {{type}}.",
+      "restoredRestart": "{{n}} file ripristinati. Chiudi e riapri l'app per caricare il database ripristinato.",
       "buildingArchive": "Creazione dell'archivio del sito raschiato: potrebbe volerci un po'...",
       "noRecognisableFiles": "Il zip non contiene file riconoscibili da ripristinare.",
       "scrapedExported": "Dati esportati - file {{count}}, {{size}} MB"

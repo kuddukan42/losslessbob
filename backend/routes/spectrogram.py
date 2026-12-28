@@ -84,22 +84,26 @@ def spectrogram_generate() -> Response:
         force:      false,
     }
     """
-    with _spectro_lock:
-        if _spectro_state["status"] not in ("idle", "done", "error"):
-            return jsonify({"error": "Generation already running"}), 409
-        _spectro_state["status"] = "running"
-
     data    = request.get_json() or {}
     folders = data.get("folders", [])
     if not folders:
         return jsonify({"error": "folders list required"}), 400
 
-    opts = {
-        "width":     int(data.get("width",    1500)),
-        "height":    int(data.get("height",    513)),
-        "dyn_range": int(data.get("dyn_range", 120)),
-        "force":     bool(data.get("force",  False)),
-    }
+    try:
+        opts = {
+            "width":     int(data.get("width",    1500)),
+            "height":    int(data.get("height",    513)),
+            "dyn_range": int(data.get("dyn_range", 120)),
+            "force":     bool(data.get("force",  False)),
+        }
+    except (TypeError, ValueError):
+        return jsonify({"error": "width, height and dyn_range must be numbers"}), 400
+
+    # Claimed only once the request is known to be good, or a bad one blocks the rest.
+    with _spectro_lock:
+        if _spectro_state["status"] not in ("idle", "done", "error"):
+            return jsonify({"error": "Generation already running"}), 409
+        _spectro_state["status"] = "running"
     import threading as _t
     _t.Thread(target=_do_spectro_batch,
               args=([str(f) for f in folders], opts),

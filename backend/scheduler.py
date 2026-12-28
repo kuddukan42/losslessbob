@@ -1,4 +1,5 @@
 import logging
+import os
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -108,38 +109,92 @@ def start_file_watcher(db_path=None):
 _collection_poll_stop: threading.Event | None = None
 _collection_poll_thread: threading.Thread | None = None
 
-_COLLECTION_POLL_INTERVAL = 60  # seconds
+_COLLECTION_POLL_INTERVAL = 60  # seconds between checks of the collection roots
+_COLLECTION_SWEEP_EVERY = 15  # every how many checks each folder is looked at too
+
+
+def _root_online(root: str) -> bool:
+    """Return True if *root* holds anything; an unmounted drive leaves none or an empty dir."""
+    try:
+        with os.scandir(root) as entries:
+            return next(entries, None) is not None
+    except OSError:
+        return False
+
+
+def _load_reported_missing(db_path=None) -> set[tuple[int | None, str]]:
+    """Return (lb_number, path) of events still open, so a restart does not repeat them."""
+    from backend.db import get_connection
+    with get_connection(db_path) as conn:
+        return {(r[0], r[1]) for r in conn.execute(
+            "SELECT DISTINCT lb_number, disk_path FROM integrity_events "
+            "WHERE acknowledged=0 AND event_type IN ('missing', 'mount_offline')")}
+
+
+def _collection_poll_once(reported: set[tuple[int | None, str]], sweep: bool,
+                          db_path=None) -> None:
+    """Log one event per collection root that is offline and per folder that is gone.
+
+    Folders under an offline root are skipped: one event stands for all of them.
+
+    Args:
+        reported: (lb_number, path) already logged; updated in place. The LB number is
+            None for a root.
+        sweep: Also check every folder, not only the roots.
+        db_path: Database path; defaults to the app database.
+    """
+    from backend.db import get_connection, get_meta, log_integrity_events
+    with get_connection(db_path) as conn:
+        roots = {r["root_path"].rstrip("/"): r["id"] for r in conn.execute(
+            "SELECT id, root_path FROM collection_mounts")}
+        rows = conn.execute(
+            "SELECT lb_number, disk_path FROM my_collection WHERE disk_path IS NOT NULL"
+        ).fetchall()
+    if private := (get_meta("private_collection_path", db_path=db_path) or "").rstrip("/"):
+        roots.setdefault(private, None)
+
+    by_root: dict[str | None, list[tuple[int, str]]] = {}
+    longest_first = sorted(roots, key=len, reverse=True)
+    for row in rows:
+        path = row["disk_path"]
+        root = next((r for r in longest_first if Path(path).is_relative_to(r)), None)
+        by_root.setdefault(root, []).append((row["lb_number"], path))
+
+    reported &= {(None, r) for r in roots} | {(r["lb_number"], r["disk_path"]) for r in rows}
+    events: list[tuple] = []
+    for root, members in by_root.items():
+        if root is not None:
+            if not _root_online(root):
+                if (None, root) not in reported:
+                    events.append((None, root, "mount_offline",
+                                   f"Drive or folder not available: {root} "
+                                   f"({len(members)} collection folders)", roots[root]))
+                continue
+            reported.discard((None, root))
+        if not sweep:
+            continue
+        for lb, path in members:
+            if Path(path).exists():
+                reported.discard((lb, path))
+            elif (lb, path) not in reported:
+                events.append((lb, path, "missing", f"Path no longer accessible: {path}",
+                               roots.get(root)))
+    if events:
+        log_integrity_events(events)
+        reported |= {(e[0], e[1]) for e in events}
 
 
 def _collection_poll_worker(stop_event: threading.Event, db_path=None) -> None:
-    from backend.db import get_connection, log_integrity_event
-    reported_missing: set[int] = set()
+    reported: set[tuple[int | None, str]] | None = None
+    checks = 0
     while not stop_event.wait(_COLLECTION_POLL_INTERVAL):
         try:
-            with get_connection(db_path) as conn:
-                rows = conn.execute(
-                    "SELECT lb_number, disk_path FROM my_collection WHERE disk_path IS NOT NULL"
-                ).fetchall()
+            if reported is None:
+                reported = _load_reported_missing(db_path)
+            _collection_poll_once(reported, checks % _COLLECTION_SWEEP_EVERY == 0, db_path)
+            checks += 1
         except Exception:
-            logger.exception("collection_poll: DB query failed")
-            continue
-        current_ids = {row["lb_number"] for row in rows}
-        reported_missing &= current_ids
-        for row in rows:
-            lb = row["lb_number"]
-            dp = Path(row["disk_path"])
-            if not dp.exists():
-                if lb not in reported_missing:
-                    reported_missing.add(lb)
-                    try:
-                        log_integrity_event(
-                            lb, row["disk_path"],
-                            "missing", f"Path no longer accessible: {dp}",
-                        )
-                    except Exception:
-                        logger.exception("collection_poll: log_integrity_event failed")
-            else:
-                reported_missing.discard(lb)
+            logger.exception("collection_poll: check failed")
 
 
 def start_collection_watcher(db_path=None):

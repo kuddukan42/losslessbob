@@ -977,6 +977,43 @@ def verify_folder(folder_path):
     }
 
 
+def _find_moved_audio(
+    fname: str, candidates: list[tuple[str, Path]], md5_exp: str | None, ffp_exp: str | None,
+    folder: Path, cache_map: dict,
+) -> Path | None:
+    """Return the file on disk that a listed audio path most likely means.
+
+    Args:
+        fname: Path as the lbdir lists it; not on disk under that name.
+        candidates: (lower-case relative path, path) of same-named files no entry claims.
+        md5_exp: Listed MD5, if any.
+        ffp_exp: Listed FLAC fingerprint, if any.
+        folder: Folder being checked.
+        cache_map: Its preloaded hash cache.
+
+    Returns:
+        The one candidate whose path fits (one path ends in the other, as with a bare
+        name or an extra top folder), else one whose hash matches, else None. Without a
+        listed hash a lone candidate is accepted.
+    """
+    listed = f"/{fname.lower()}"
+    fits = [p for rel, p in candidates
+            if f"/{rel}".endswith(listed) or listed.endswith(f"/{rel}")]
+    if len(fits) == 1:
+        return fits[0]
+    if md5_exp is None and ffp_exp is None:
+        return candidates[0][1] if len(candidates) == 1 else None
+    for _, path in candidates:
+        want_ffp = ffp_exp is not None and path.suffix.lower() == ".flac"
+        md5, ffp = _cached_file_hashes(
+            str(folder), str(path), path.relative_to(folder).as_posix(), cache_map,
+            md5_exp is not None, want_ffp)
+        if (md5_exp and md5 and md5.lower() == md5_exp.lower()) or (
+                want_ffp and ffp and ffp.lower() == ffp_exp.lower()):
+            return path
+    return None
+
+
 def verify_folder_lbdir(folder_path, lbdir_path):
     """
     Verify all files listed in a parsed lbdir*.txt against actual files on disk.
@@ -1029,9 +1066,11 @@ def verify_folder_lbdir(folder_path, lbdir_path):
     # Bare-name fallback: when a lbdir lists filenames without a disc prefix
     # (e.g. LBF-01334 tracks that live in Disc3/), look up by basename only.
     # Only audio files are indexed — non-audio names may collide across disc dirs.
-    _subdir_index: dict[str, Path] = {
-        _norm_fname(_p.name).lower(): _p for _p in _disk_audio_map.values()
-    }
+    # A file that another entry lists by its own path is never a stand-in (BUG-409).
+    _spare_audio: dict[str, list[tuple[str, Path]]] = {}
+    for _rel, _p in sorted(_disk_audio_map.items()):
+        if _rel not in all_files:
+            _spare_audio.setdefault(Path(_rel).name.lower(), []).append((_rel.lower(), _p))
 
     # Preload the P1 hash cache for this folder once (rule R1 validation happens
     # per-file inside _cached_file_hashes). Any failure degrades to no cache.
@@ -1044,8 +1083,10 @@ def verify_folder_lbdir(folder_path, lbdir_path):
     for fname in sorted(all_files):
         fpath = _disk_audio_map.get(fname)
         if fpath is None and Path(fname).suffix.lower() in AUDIO_EXTS:
-            # Bare-filename lbdir entry — try subdirectory fallback by normalised name
-            fpath = _subdir_index.get(Path(fname).name.lower())
+            fpath = _find_moved_audio(
+                fname, [(rel, p) for rel, p in _spare_audio.get(Path(fname).name.lower(), [])
+                        if p.resolve() not in claimed_paths],
+                md5_map.get(fname), ffp_map.get(fname), folder, cache_map)
         if fpath is None:
             fpath = folder / fname
         on_disk = fpath.exists()

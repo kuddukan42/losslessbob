@@ -1084,6 +1084,7 @@
       "dataFolderUnknown": "Dossier de données inconnu",
       "packageExportFailed": "L'exportation a échoué : {{error}}",
       "restored": "Restauré le(s) fichier(s) {{n}} du paquet {{type}}.",
+      "restoredRestart": "{{n}} fichier(s) restauré(s). Fermez puis rouvrez l'application pour charger la base de données restaurée.",
       "buildingArchive": "Construction de l'archive du site raclé - cela peut prendre un certain temps...",
       "noRecognisableFiles": "Zip ne contient aucun fichier reconnaissable à restaurer.",
       "scrapedExported": "Données exportées - Fichiers {{count}}, {{size}} MB"

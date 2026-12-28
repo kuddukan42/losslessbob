@@ -1420,12 +1420,14 @@ const [dbStats, setDbStats] = useState<DbStats | null>(null)
             const d = await r.json() as {
               ok?: boolean; type?: string; error?: string; message?: string
               restored?: unknown[]; conflicts?: unknown[]
+              restart_required?: boolean
             }
             if (!d.ok || d.error) {
               showToast(t('setup.toast.packageExportFailed', { error: d.message ?? d.error }), 'bad')
             } else {
               const n = (d.restored?.length ?? 0) + (d.conflicts?.length ?? 0)
-              showToast(t('setup.toast.restored', { n, type: d.type }), 'ok')
+              showToast(t(d.restart_required ? 'setup.toast.restoredRestart' : 'setup.toast.restored',
+                { n, type: d.type }), 'ok')
             }
           } catch (e) {
             showToast(t('setup.toast.packageExportFailed', { error: (e as Error).message }), 'bad')

@@ -1084,6 +1084,7 @@
       "dataFolderUnknown": "Gegevensmap onbekend",
       "packageExportFailed": "Export mislukt: {{error}}",
       "restored": "{{n}} bestand(en) uit {{type}} pakket hersteld.",
+      "restoredRestart": "{{n}} bestand(en) hersteld. Sluit de app en open deze opnieuw om de herstelde database te laden.",
       "buildingArchive": "Archief van geschraapte site opbouwen - dit kan even duren...",
       "noRecognisableFiles": "Zip bevat geen herkenbare bestanden om te herstellen.",
       "scrapedExported": "Geëxporteerde geschraapte gegevens - {{count}} bestanden, {{size}} MB"

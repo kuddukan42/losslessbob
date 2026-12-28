@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import queue
+import re
 import secrets
 import shutil
 import socket
@@ -21,6 +22,8 @@ from urllib.parse import quote
 from flask import Flask
 from werkzeug.serving import BaseWSGIServer, make_server
 
+from backend import paths
+
 logger = logging.getLogger(__name__)
 
 SHARE_STATE_FILE = Path("data/active_share.json")
@@ -29,11 +32,16 @@ DEFAULT_TTL_HOURS = 24
 # Shares have their own listener so a tunnel never exposes the main API.
 SHARE_PORT = 5180
 _REAPER_INTERVAL = 300  # seconds
+_TUNNEL_START_TIMEOUT = 15.0  # seconds
+_TUNNEL_URL_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 
 _active_shares: dict[str, dict] = {}
 _shares_lock = threading.Lock()
 _tunnel_pid: int | None = None
 _tunnel_url: str | None = None
+_tunnel_started: str | None = None  # start time of _tunnel_pid, see _tunnel_identity()
+_tunnel_proc: "subprocess.Popen | None" = None  # set when this process started the tunnel
+_tunnel_start_lock = threading.Lock()
 _share_server: "BaseWSGIServer | None" = None
 _share_server_lock = threading.Lock()
 
@@ -81,6 +89,7 @@ def _persist() -> None:
     payload: dict = {
         "tunnel_pid": _tunnel_pid,
         "tunnel_url": _tunnel_url,
+        "tunnel_started": _tunnel_started,
         "shares": {},
     }
     for token, share in _active_shares.items():
@@ -99,7 +108,7 @@ def _persist() -> None:
 
 def load_persisted_shares() -> None:
     """Re-load share state from disk on app startup; drop expired entries."""
-    global _tunnel_pid, _tunnel_url
+    global _tunnel_pid, _tunnel_started, _tunnel_url
     if not SHARE_STATE_FILE.exists():
         return
     try:
@@ -112,11 +121,13 @@ def load_persisted_shares() -> None:
     with _shares_lock:
         _tunnel_pid = payload.get("tunnel_pid")
         _tunnel_url = payload.get("tunnel_url")
+        _tunnel_started = payload.get("tunnel_started")
 
         if _tunnel_pid and not is_tunnel_alive():
             logger.info("sharing: saved tunnel PID %s is dead; clearing tunnel state", _tunnel_pid)
             _tunnel_pid = None
             _tunnel_url = None
+            _tunnel_started = None
 
         for token, share in payload.get("shares", {}).items():
             try:
@@ -306,85 +317,135 @@ def named_tunnel_running() -> bool:
         return False
 
 
+def _tunnel_identity(pid: int) -> str | None:
+    """Return the start time of *pid* if it is a running cloudflared, else None.
+
+    Read from /proc, so always None on other systems than Linux: a tunnel saved by an
+    earlier run cannot be told from an unrelated process there and is not trusted.
+    """
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return None
+    # "pid (comm) state ppid …": comm may itself hold spaces or parentheses.
+    name = stat[stat.find("(") + 1:stat.rfind(")")]
+    fields = stat[stat.rfind(")") + 2:].split()
+    if name != "cloudflared" or fields[0] == "Z":
+        return None
+    return fields[19]
+
+
 def is_tunnel_alive() -> bool:
-    """Return True if the saved tunnel PID is still running."""
+    """Return True if the saved tunnel PID is still our running cloudflared."""
     if _tunnel_pid is None:
         return False
+    if _tunnel_proc is not None and _tunnel_proc.pid == _tunnel_pid:
+        return _tunnel_proc.poll() is None
+    identity = _tunnel_identity(_tunnel_pid)
+    # State files written before the start time was saved have none to compare.
+    return identity is not None and _tunnel_started in (None, identity)
+
+
+def _stop_process(proc: subprocess.Popen) -> None:
+    """Terminate *proc*, kill it if it ignores that, and reap it."""
+    proc.terminate()
     try:
-        os.kill(_tunnel_pid, 0)
-        return True
-    except OSError:
-        return False
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+
+
+def _wait_for_tunnel_url(proc: subprocess.Popen, log_path: Path) -> str | None:
+    """Return the public URL cloudflared logs, or None on exit or timeout."""
+    deadline = time.monotonic() + _TUNNEL_START_TIMEOUT
+    while True:
+        exited = proc.poll() is not None
+        match = _TUNNEL_URL_RE.search(log_path.read_text(errors="replace"))
+        if exited:
+            return None
+        if match:
+            return match.group(0)
+        if time.monotonic() > deadline:
+            return None
+        time.sleep(0.1)
 
 
 def start_cloudflare_tunnel(port: int = SHARE_PORT) -> str | None:
     """Launch a quick Cloudflare Tunnel and return the public URL.
 
-    Parses cloudflared stdout for the assigned trycloudflare.com URL. Saves
-    the PID to state so the tunnel survives across GUI restarts within a session.
+    cloudflared writes to ``data/logs/cloudflared.log`` rather than a pipe: a pipe
+    nobody reads fills up and stalls the tunnel, and one whose reader exits kills it.
+    Saves the PID to state so the tunnel survives across GUI restarts within a session.
 
     Args:
         port: Local share-server port to expose.
 
     Returns:
-        Public HTTPS URL string, or None if cloudflared is not available.
+        Public HTTPS URL string, or None if cloudflared is not available or gave no URL
+        in time; it is stopped in that case.
     """
-    global _tunnel_pid, _tunnel_url
+    global _tunnel_pid, _tunnel_proc, _tunnel_started, _tunnel_url
     if not cloudflared_available():
         logger.warning("sharing: cloudflared not found on PATH")
         return None
-    if is_tunnel_alive():
-        logger.info("sharing: tunnel already alive (PID %s)", _tunnel_pid)
-        return _tunnel_url
+    with _tunnel_start_lock:
+        if is_tunnel_alive():
+            logger.info("sharing: tunnel already alive (PID %s)", _tunnel_pid)
+            return _tunnel_url
 
-    proc = subprocess.Popen(
-        ["cloudflared", "tunnel", "--url", f"http://127.0.0.1:{port}", "--no-autoupdate"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        start_new_session=True,
-    )
+        log_path = paths.LOGS_DIR / "cloudflared.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("wb") as log:
+            proc = subprocess.Popen(
+                ["cloudflared", "tunnel", "--url", f"http://127.0.0.1:{port}",
+                 "--no-autoupdate"],
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+        url: str | None = None
+        try:
+            url = _wait_for_tunnel_url(proc, log_path)
+        finally:
+            if url is None:
+                _stop_process(proc)
+        if url is None:
+            logger.warning("sharing: cloudflared gave no tunnel URL; stopped it, see %s",
+                           log_path)
+            return None
 
-    url: str | None = None
-    deadline = time.monotonic() + 15
-    for line in proc.stdout:  # type: ignore[union-attr]
-        if time.monotonic() > deadline:
-            break
-        line = line.strip()
-        if "trycloudflare.com" in line or "https://" in line:
-            for part in line.split():
-                if part.startswith("https://"):
-                    url = part
-                    break
-        if url:
-            break
-
-    if url:
         with _shares_lock:
+            _tunnel_proc = proc
             _tunnel_pid = proc.pid
+            _tunnel_started = _tunnel_identity(proc.pid)
             _tunnel_url = url
             for share in _active_shares.values():
                 share["tunnel_url"] = url
             _persist()
         logger.info("sharing: tunnel started PID=%s url=%s", proc.pid, url)
-    else:
-        logger.warning("sharing: could not parse tunnel URL from cloudflared output")
-
-    return url
+        return url
 
 
 def stop_cloudflare_tunnel() -> None:
-    """Send SIGTERM to the saved tunnel process."""
-    global _tunnel_pid, _tunnel_url
+    """Stop the saved tunnel process, if it is still ours."""
+    global _tunnel_pid, _tunnel_proc, _tunnel_started, _tunnel_url
     if _tunnel_pid is None:
         return
-    try:
-        os.kill(_tunnel_pid, 15)
-        logger.info("sharing: sent SIGTERM to tunnel PID %s", _tunnel_pid)
-    except OSError:
-        pass
+    if is_tunnel_alive():
+        if _tunnel_proc is not None and _tunnel_proc.pid == _tunnel_pid:
+            _stop_process(_tunnel_proc)
+        else:
+            try:
+                os.kill(_tunnel_pid, 15)
+            except OSError:
+                pass
+        logger.info("sharing: stopped tunnel PID %s", _tunnel_pid)
     with _shares_lock:
+        _tunnel_proc = None
         _tunnel_pid = None
+        _tunnel_started = None
         _tunnel_url = None
         _persist()
 

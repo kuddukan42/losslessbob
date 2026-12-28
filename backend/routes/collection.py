@@ -13,6 +13,7 @@ from flask import (
 )
 
 from backend import db as database
+from backend.db_queue import get_write_queue
 from backend.paths import detail_url
 
 _log = logging.getLogger(__name__)
@@ -969,10 +970,7 @@ def collection_purge() -> Response:
 def purge_rename_history() -> Response:
     """Purge all rows from rename_history (lookup history)."""
     try:
-        with database._write_lock:
-            conn = database.get_connection()
-            conn.execute("DELETE FROM rename_history")
-            conn.commit()
+        get_write_queue().execute(lambda c: c.execute("DELETE FROM rename_history"))
         return jsonify({"ok": True})
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
@@ -982,11 +980,10 @@ def purge_rename_history() -> Response:
 def purge_flat_file_history() -> Response:
     """Purge all flat_file_releases and flat_file_changelog rows (import log)."""
     try:
-        with database._write_lock:
-            conn = database.get_connection()
-            conn.execute("DELETE FROM flat_file_changelog")
-            conn.execute("DELETE FROM flat_file_releases")
-            conn.commit()
+        get_write_queue().execute(lambda c: [
+            c.execute("DELETE FROM flat_file_changelog"),
+            c.execute("DELETE FROM flat_file_releases"),
+        ])
         return jsonify({"ok": True})
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
@@ -996,11 +993,10 @@ def purge_flat_file_history() -> Response:
 def purge_scraper_cache() -> Response:
     """Purge all scrape_sessions and site_inventory rows (scraper cache)."""
     try:
-        with database._write_lock:
-            conn = database.get_connection()
-            conn.execute("DELETE FROM site_inventory")
-            conn.execute("DELETE FROM scrape_sessions")
-            conn.commit()
+        get_write_queue().execute(lambda c: [
+            c.execute("DELETE FROM site_inventory"),
+            c.execute("DELETE FROM scrape_sessions"),
+        ])
         return jsonify({"ok": True})
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500

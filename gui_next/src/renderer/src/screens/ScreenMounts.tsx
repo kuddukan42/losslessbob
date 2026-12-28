@@ -88,6 +88,7 @@ const INTEGRITY_EVENT_LABELS: Record<string, string> = {
   files_missing: 'Files missing',
   restored: 'Integrity restored',
   missing: 'Folder unreachable',
+  mount_offline: 'Drive offline',
 }
 
 function toneForIntegrityStatus(status: string): 'ok' | 'warn' | 'bad' | 'info' | 'mute' {
@@ -104,6 +105,7 @@ function toneForIntegrityEvent(eventType: string): 'ok' | 'warn' | 'bad' | 'info
   switch (eventType) {
     case 'content_changed': return 'bad'
     case 'files_missing': return 'warn'
+    case 'mount_offline': return 'warn'
     case 'tags_changed': return 'warn'
     case 'restored': return 'ok'
     default: return 'mute'

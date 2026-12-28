@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 # data/logs/startup.log measures the whole boot.
 import backend.startup_log as startup_log
 from backend.app import create_app, set_restart_callback
+from backend.db_restore import apply_pending_restore
 from backend.paths import LOGS_DIR, ensure_data_dirs
 
 _srv = None
@@ -62,6 +63,9 @@ def main() -> None:
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
     )
     logging.getLogger("backend").setLevel(logging.DEBUG)
+
+    # Only here, not on a soft restart: the write queue outlives those.
+    apply_pending_restore()
 
     # Register before create_app so the route has the callback from the start.
     set_restart_callback(_request_restart)

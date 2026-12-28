@@ -33,6 +33,16 @@ def get_spectrogram_status() -> dict:
 
 
 def _do_spectro_batch(folders: list[str], opts: dict) -> None:
+    """Run the batch and always leave a final status, even on an unexpected error."""
+    try:
+        _run_spectro_batch(folders, opts)
+    except Exception as exc:  # noqa: BLE001 — a stuck "running" blocks every later batch
+        _log.exception("Spectrogram batch stopped unexpectedly")
+        with _spectro_lock:
+            _spectro_state.update(status="error", current=str(exc))
+
+
+def _run_spectro_batch(folders: list[str], opts: dict) -> None:
     """Run spectrogram generation for all audio files in the given folders.
 
     Intended to be executed in a daemon thread. Updates _spectro_state in-place
