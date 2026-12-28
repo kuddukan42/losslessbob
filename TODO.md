@@ -8,8 +8,7 @@ TODO-387: Refresh stored SHN measurements made before BUG-412
 Priority: High
 Status: Open
 Added: 2026-12-28
-Description: BUG-412 (fixed 2026-12-28) cut excerpts of SHN tracks from the wrong place. Still stored from before the fix: (1) native HF metrics (hf_ceiling_hz, a scoring predictor) of about 2,388 SHN-only LBs in quality_recording_metrics; (2) TapeMatch embeddings of SHN sources and the 6,677 of 21,490 pair scores that use one; rule_d merges on emb_score, so some families may be wrong in either direction; (3) the 0.75 rule_d threshold was calibrated with those embeddings. Work: re-measure the SHN folders in the ranker, clear and rebuild SHN entries in embed_cache, re-score the pairs, compare the frozen regression set before and after, then sync. Backups first; read-only on the collection.
-
+Description: BUG-412 (fixed 2026-12-28) took the ranker's native-rate metrics (hf_ceiling_hz, a scoring predictor, air_ratio_db, minidisc/cassette/tv-band flags) of 2,399 SHN recordings from the wrong part of each track. Re-measure only those with tools/refresh_shn_metrics.py, apply to scan 18, rerank, show the grade changes. CORRECTED the same day: TapeMatch embeddings and pair scores are NOT affected. They come from nmfp_embed.py, which has always decoded whole tracks; the affected embed_extract.py is only the synthetic test path.
 TODO-384: MEDIA8 collection: audio and info files that still do not match LB
 Priority: Medium
 Status: Open

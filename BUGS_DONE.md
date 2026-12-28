@@ -16,7 +16,7 @@ File(s): backend/ab_clips.py,concert_ranker/audio/io.py,tools/tapematch/embed_ex
 Reported: 2026-12-28
 Fixed: 2026-12-28
 Root cause: Shorten has no seek table; input seeking fails silently in ffmpeg.
-Fix: backend/audio_seek.py excerpt_args() puts the seek after the input for .shn; used by all excerpt code, and a test forbids a bare -ss elsewhere. Clip cache key bumped so wrongly cut clips are not served. Checked on LB-3455: excerpt identical to the full decode. Stored HF metrics and embeddings of SHN recordings are not refreshed yet (separate TODO).
+Fix: backend/audio_seek.py excerpt_args() puts the seek after the input for .shn; used by all excerpt code, and a test forbids a bare -ss elsewhere. Clip cache key bumped so wrongly cut clips are not served. Checked on LB-3455: excerpt identical to the full decode. Stored HF metrics of SHN recordings are refreshed under TODO-387.
 
 BUG-411: Admin page: confirmed actions do nothing
 Status: Fixed

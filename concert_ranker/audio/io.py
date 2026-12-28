@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from backend.audio_seek import excerpt_args
+from backend.audio_seek import NO_SEEK_EXTS, excerpt_args
 from concert_ranker.audio.cache import (
     NativeProbe,
     TrackCache,
@@ -138,6 +138,15 @@ def _window_starts(duration: float, n: int, win: float) -> list[float]:
     return list(np.linspace(usable_lo, usable_hi, n))
 
 
+def native_probe_from_samples(samples: np.ndarray, sr: int, *,
+                              n_windows: int = NATIVE_N_WINDOWS,
+                              win_sec: float = NATIVE_WINDOW_SEC) -> NativeProbe:
+    """Build the HF NativeProbe from a fully decoded mono track."""
+    n = round(win_sec * sr)
+    firsts = [round(s * sr) for s in _window_starts(len(samples) / sr, n_windows, win_sec)]
+    return build_native_probe([samples[f:f + n] for f in firsts if f < len(samples)], sr)
+
+
 def load_native_probe(path: str | Path, *, sr: int = NATIVE_SR,
                       n_windows: int = NATIVE_N_WINDOWS,
                       win_sec: float = NATIVE_WINDOW_SEC,
@@ -148,6 +157,10 @@ def load_native_probe(path: str | Path, *, sr: int = NATIVE_SR,
     full decode of the file.
     """
     path = str(path)
+    if Path(path).suffix.lower() in NO_SEEK_EXTS:
+        # Every excerpt would decode the file from its beginning; do that once.
+        whole = _ffmpeg_decode(path, sr, channels=1)[:, 0]
+        return native_probe_from_samples(whole, sr, n_windows=n_windows, win_sec=win_sec)
     if duration is None:
         duration = _ffprobe_info(path)["duration"]
     windows = []

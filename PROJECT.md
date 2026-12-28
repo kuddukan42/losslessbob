@@ -358,6 +358,7 @@ losslessbob/
 │   ├── find_unique_tapes.py  # CLI: recordings that differ from every LB copy of their date, strict cutoffs; resumable; → data/exports/unique_tapes/
 │   ├── quality_review_page.py # CLI: builds review.html (+ .template.html) from a compare_folder_quality.py report: suggestions, score charts, verdicts/notes kept in the browser, CSV/JSON export
 │   ├── ab_listen_page.py    # CLI: local A/B listening page (+ .template.html) for LB pairs; excerpts lined up on the waveform, verdicts kept in the browser
+│   ├── refresh_shn_metrics.py # CLI: re-measure (read-only, resumable) and apply the native-rate quality metrics of SHN recordings (TODO-387)
 │   ├── lb_migrate.py         # CLI: plan (read-only) / copy (--apply) / verify / check (damaged audio) / switch / confirm / rollback, --lb N for a trial, the move of my_collection folders + seed overlays + torrents to one drive; size with/without duplicate overlay audio; → data/exports/lb_migrate/ incl. relink.csv (TODO-378)
 │   ├── lb_migrate_copy.py    # copy + verify steps for lb_migrate.py: one hashed copy per inode, hardlinks recreated, resumable via copy_state.db; old drives only read
 │   ├── lb_migrate_jobs.py    # detached job runner for the menu: data/logs/lb_migrate/<id>.log + .json state, one job at a time (TODO-378)
