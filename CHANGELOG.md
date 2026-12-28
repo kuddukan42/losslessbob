@@ -1,3 +1,8 @@
+[2026-12-27] — LB-3231 and LB-15327 completed, lbdirs placed in the 44 new LB folders
+Fixed: live collection (MEDIA8), with tj's OK: LB-3231's 38 SHN tracks copied from LB-1264 (real copies); its 38 WAVs, another set, moved to /mnt/DATA0/tmp/lb_audio_originals_20261227. LB-15327's WAV made from its .aif. All 39 match LB's MD5; both pass their lbdir. Their Local Problems notes say FIXED
+Added: live collection (MEDIA8): the lbdir in each of the 44 LB folders filed today, and LB-16748's .ffp and .md5 (LB's site copies with the original line endings); MD5s match, 47 torrents still at 100%
+Changed: wanted_audio.csv: 475 tracks in 55 LBs. copy_state.db: the 38 WAVs no longer current (backup data/backups/copy_state_pre_3231_20261227_180621.db)
+
 [2026-12-27] — "Local Problems" notes for the 57 LBs with audio gaps, lbdir check fixed for same-named discs, 44 new LBs checked
 Added: backend/checksum_utils.py: LOCAL_PROBLEMS_DIRNAME, PROBLEM_DIRNAMES: `Local Problems/` holds notes about faults in our copy, `LB Problems/` stays for errors in LB's own records; both are skipped by lbdir checks, checksums, torrents, overlays, uploads and the audit
 Added: live collection (MEDIA8): `Local Problems/LB-NNNNN local problem.txt` in 57 LB folders: status, what is wrong, what we have, what was tried, and the tracks needed with LB's MD5. Listed in data/exports/media8_audit/problem_files.csv
