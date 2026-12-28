@@ -1,3 +1,11 @@
+BUG-410: electron_driver --preview starts the real app and replaces the running backend
+Status: Open
+File(s): tools/electron_driver.mjs:456,gui_next/src/main/index.ts:151
+Reported: 2026-12-27
+Description: --renderer-only --preview runs 'npm run preview', which is electron-vite preview: it opens the real app on the desktop, kills whatever holds port 5174 and spawns its own backend, then the driver times out waiting for port 4173 and takes that backend down with it. Seen 2026-12-27 while the dev app was open (port 5173 busy blocks the default tier too). Fix: serve gui_next/out/renderer statically, or set LB_NO_BACKEND_SPAWN=1 and drop --preview; let the Vite tier pick a free port.
+Root cause: Unknown
+Fix: —
+
 BUG-409: lbdir check takes a same-named track from another disc for an absent one
 Status: Open
 File(s): backend/checksum_utils.py

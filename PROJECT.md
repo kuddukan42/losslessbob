@@ -163,7 +163,9 @@ losslessbob/
 │   ├── wtrf_scraper.py       # Searches the WTRF SMF forum for torrent posts matching missing items
 │   ├── tuit_scraper.py       # TUIT private tracker (tangledupintorrents.org): login, /browse + /recordings parsers, torrent fetch (TODO-314)
 │   ├── tuit_olof_spine.py    # CLI: read-only TUIT show spine vs olof_events -> docs/TUIT_OLOF_SPINE.md: date-residue classes + venue join-key scores (TODO-338)
-│   ├── tuit_upload.py        # Outbound TUIT: composes every /upload form field from entries + olof_events + a folder probe (the site autofills nothing but show_id), gates on lb_status + a tuit_recordings duplicate check, POSTs, then seeds via tracker_seed (TODO-343)
+│   ├── tuit_api.py           # Client for TUIT's uploader API (/api/v1/*, X-Passkey header): show-lookup, lb-files, upload, torrent (TODO-343)
+│   ├── tuit_media.py         # ffmpeg preview clip + spectrogram and artwork choice for a TUIT upload, with the official app's settings (TODO-343)
+│   ├── tuit_upload.py        # Outbound TUIT: composes an upload from entries + olof_events + a folder scan + the tracker's show-lookup, checks the audio against LB's hashes, lists blockers, POSTs, then seeds the tracker's own .torrent via tracker_seed (TODO-343)
 │   ├── torrent_verify.py     # Bencode reader + read-only piece-hash check of a folder against a .torrent; gates seeding so incomplete folders are never written to (TODO-314)
 │   ├── seed_overlay.py       # Assembles a seedable folder outside the collection: audio hardlinked, LBF sidecars copied from data/site/files or re-fetched from the LB site (TODO-314). Sources recursively by longest path-suffix + exact size, so nested box-set torrents (<root>/<show>/cd-1/…) resolve and colliding basenames don't cross discs; `link_dirs` hardlinks from several collection folders for a torrent spanning >1 LB entry
 │   ├── overlay_rehome.py     # Re-homes TUIT/WTRF seed overlays left on the old drive by a cross-drive move: rebuilds on the new drive (audio hardlinked to the moved collection, overlay-only files copied), 100% piece verify, qBittorrent remove (deleteFiles=false) + re-add stopped, then unlinks the old overlay file by file. Collection-safety guard on every write/delete, before/after snapshot latches meta overlay_rehome_disabled (TODO-376)
@@ -245,7 +247,7 @@ losslessbob/
 │   ├── test_wtrf_board.py    # backend/wtrf_board.py: board listing parse, page walk, the ownership gate and resume/rescan
 │   ├── test_wtrf_seed.py     # backend/wtrf_seed.py: link parsing/canonicalisation, LB-resolution priority, ambiguity refusal, per-tracker overlay roots
 │   ├── test_tuit_db.py       # backend/db.py: tuit_recordings/tuit_downloads accessors + get_folders_for_lb (TODO-314)
-│   ├── test_tuit_upload.py   # backend/tuit_upload.py: form vocabulary maps, sidecar/info-file picking, show disambiguation, field composition, the pre-POST gates (TODO-343)
+│   ├── test_tuit_upload.py   # backend/tuit_upload.py, tuit_api.py, tuit_media.py: field maps, folder scan, catalogue check, blockers, reply handling, clip + spectrogram (TODO-343)
 │   ├── test_checksum_utils_site_recovery.py # find_site_recoverable_files: MD5 + filename-fallback matching against data/site/files/
 │   ├── test_db_writes.py     # 114-test battery: all DB write functions, constraint violations, rollback, thread safety
 │   ├── test_db_lookup.py     # lookup_checksums() in backend/db.py
@@ -344,7 +346,7 @@ losslessbob/
 │   ├── wtrf_retire.py        # CLI: retire incomplete WTRF torrents older than --min-age-days (30); dry run lists them + writes data/logs/wtrf_retire_<ts>.csv; --apply [--limit N] (TODO-376)
 │   ├── wtrf_repost.py        # CLI: work the wtrf_reposts queue by hand — list [--status], approve/skip LB|URL, post --next N|--lb N|--topic URL [--apply] prints each reply's URL (TODO-376)
 │   ├── tuit_reconcile.py     # CLI: read-only TUIT vs entries report -> docs/tuit_reconcile.md (TODO-332/339); --fill stages additive values in corrections (decided_by='tuit_reconcile'), dry run unless --apply (backup + audit JSONL); --revert
-│   ├── tuit_upload.py        # CLI: post one recording to TUIT and seed it. Dry run by default (composes and prints every form field plus the gaps); --apply is the only flag that sends. --no-torrent for a fast preview, --set FIELD=VALUE to override, --allow-duplicate, --no-seed, --paused (TODO-343)
+│   ├── tuit_upload.py        # CLI: post one recording to TUIT and seed it. Dry run by default (fields, .torrent, clip, spectrogram, warnings, blockers); --apply is the only flag that sends. --no-torrent, --no-media, --set FIELD=VALUE, --allow CODE to overrule category/duplicate_lb/lb_mismatch, --no-seed, --paused (TODO-343)
 │   ├── fit_aud_quality_model.py # CLI: fit the AUD quality regression model used by concert_ranker
 │   ├── refit_aud_model.py    # CLI: refit/recalibrate the AUD quality model against new labels
 │   ├── gui_next_locale_parity.py # CLI: check gui_next locales/*.json for missing/extra keys vs en.json
@@ -666,11 +668,11 @@ checks against `tuit_recordings` (see `db.tuit_has_recording`).
 | rec_id | INTEGER | `/recordings/<id>` once the POST lands |
 | info_hash | TEXT | Infohash of the generated .torrent |
 | torrent_path | TEXT | Local path of that .torrent |
-| show_id | INTEGER | Site show id resolved via `/api/shows/search`, if any |
+| show_id | INTEGER | Site show id resolved via `/api/v1/show-lookup`, if any |
 | source_folder | TEXT | Collection (or overlay) folder the torrent covers |
-| payload_json | TEXT | The exact form fields composed, as JSON |
+| payload_json | TEXT | The fields, files, blockers and warnings composed, as JSON |
 | status | TEXT NOT NULL | `'prepared'`, `'uploaded'`, `'seeded'`, `'rejected'`, `'failed'` (default `'prepared'`) |
-| error | TEXT | Laravel's validation messages, or the failure |
+| error | TEXT | The tracker's error, or the failure |
 | attempted_at | TIMESTAMP | Defaults to CURRENT_TIMESTAMP |
 | uploaded_at | TIMESTAMP | When the POST was accepted |
 | seeded_at | TIMESTAMP | When qBittorrent took the torrent |

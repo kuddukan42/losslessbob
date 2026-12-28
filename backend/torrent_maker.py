@@ -162,7 +162,6 @@ def make_torrent(
     on_progress: Callable[[int, int], None] | None = None,
     db_path=None,
     trackers: list[str] | None = None,
-    source_tag: str = "",
     name: str | None = None,
 ) -> dict:
     """Generate a .torrent file for one LB entry folder.
@@ -180,11 +179,8 @@ def make_torrent(
         db_path: DB path override for testing.
         trackers: Explicit announce URLs, replacing the public tracker list
             entirely. A private tracker's torrent must announce only to that
-            tracker, so the uploader path passes its personalised announce URL
+            tracker, so the TUIT uploader passes its placeholder announce URL
             here rather than adding it to a list of open trackers.
-        source_tag: Value for the torrent's ``source`` field. Private trackers
-            use it to make otherwise identical torrents hash differently; empty
-            leaves the field unset.
         name: Torrent root name. Default ``YYYY-MM-DD Location (LB-XXXXX)``; pass
             the folder's own name to seed it in place, since a client looks
             for ``<save path>/<name>``.
@@ -223,8 +219,6 @@ def make_torrent(
     )
     if trackers:
         t.trackers = trackers
-    if source_tag:
-        t.source = source_tag
 
     # Apply exclusion: use exclude_regexs for exact-name matches and patterns
     excl_regexs = []

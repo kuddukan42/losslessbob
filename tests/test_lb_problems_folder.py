@@ -82,7 +82,7 @@ def test_left_out_of_torrents(folder, tmp_path, monkeypatch, problems):
 def test_left_out_of_overlays_and_uploads(folder, problems):
     index = seed_overlay._index_sources([folder])
     assert "t01.wav" in index and "t02.wav" not in index
-    assert tuit_upload.read_ffp(folder) == ""
+    assert tuit_upload.read_sidecars(folder, (".ffp",)) == ""
     info = tuit_upload.find_info_file(folder)
     assert info is None or problems not in str(info)
     assert not tuit_upload._is_payload(folder, folder / problems / "x.flac")

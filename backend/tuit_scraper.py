@@ -236,7 +236,8 @@ def _swarm(title: str) -> tuple[int | None, int | None, int | None]:
 def _added(title: str) -> tuple[str, str, str]:
     """Parse the browse date cell's title into (added_at ISO UTC, label, uploader).
 
-    The title reads 'Added 7 h ago (26 Nov 2026, 19:37) by tabby'; the site
+    The title reads 'Newest recording (AUD) added 7 h ago (26 Nov 2026, 19:37)
+    by tabby', or 'Added 7 h ago (…) by tabby' for a single recording; the site
     renders the bracketed time in UTC (it matched the old ``datetime`` attribute).
     """
     m = _ADDED_RE.search(title or "")
@@ -245,7 +246,7 @@ def _added(title: str) -> tuple[str, str, str]:
     day, mon, year, hh, mm, who = m.groups()
     iso = (f"{int(year):04d}-{_MONTHS[mon]:02d}-{int(day):02d}"
            f"T{int(hh):02d}:{mm}:00+00:00")
-    label = re.sub(r"^Added\s+", "", title.split("(")[0]).strip()
+    label = re.sub(r"^.*\badded\s+", "", title[:m.start()], flags=re.I).strip()
     return iso, label, who
 
 
@@ -288,8 +289,9 @@ def parse_browse(html: str) -> list[BrowseRow]:
         peers = el.select_one(".bx-peers")
         row.seeders, row.leechers, row.snatched = _swarm(
             (peers.get("title") or "") if peers else "")
+        when = el.select_one(".bx-when[title]") or dt  # its own cell since 2026-12
         row.added_at, row.added_label, row.uploader = _added(
-            (dt.get("title") or "") if dt else "")
+            (when.get("title") or "") if when else "")
         if row.uploader:
             row.uploader_url = f"{BASE_URL}/profile/{row.uploader}"
         rows.append(row)

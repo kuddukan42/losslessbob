@@ -754,3 +754,13 @@ class TestArchivedPages:
                         "Radio": "FM", "Matrix": "MTX"}.get(rec.source_label)
             if expected:
                 assert rec.source_type == expected, (rec.rec_id, rec.source_label)
+
+
+def test_browse_reads_the_date_added_cell_of_2026_12():
+    html = """<div class="bx-row"><span class="bx-dt">1989-06-13</span>
+      <a class="bx-link" href="/recordings/2157">x</a>
+      <span class="bx-when" title="Newest recording (AUD) added 1 d ago
+ (26 Dec 2026, 07:23) by tabby">1 d ago</span></div>"""
+    row = parse_browse(html)[0]
+    assert (row.added_at, row.added_label, row.uploader) == (
+        "2026-12-26T07:23:00+00:00", "1 d ago", "tabby")

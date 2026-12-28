@@ -1,3 +1,12 @@
+[2026-12-27] — TUIT uploader moved to the tracker's app API, with preview clip and spectrogram
+Changed: backend/tuit_upload.py: posts to /api/v1/upload with the stored passkey, sending what TUIT's Windows app v0.5.83 sends (notes, all .ffp/.md5 sidecars, fingerprints, lb_verified, artwork, clip, spectrogram). Shows and duplicates come from the live show-lookup. Problems that must stop an upload are now blockers, not warnings. No web login, no `source` tag, no passkey in the .torrent we build
+Added: backend/tuit_api.py: uploader API client (waits out HTTP 429, never follows redirects). backend/tuit_media.py: 45 s MP3 clip and spectrogram with the app's ffmpeg settings, saved in data/tuit/uploads/
+Added: backend/tuit_upload.py: check_catalogue(): a folder's audio against LB's FFP and MD5 hashes; a missing track blocks unless allow_partial=1
+Fixed: backend/tuit_upload.py: B- is fair and C/C- poor, as TUIT lists them; the description is no longer dropped with an info file; lbdir files are never the notes; the tracker's own .torrent is seeded, not ours
+Fixed: backend/tuit_scraper.py: parse_browse() reads date added and uploader from their new cell (155 of 155 rows)
+Changed: backend/torrent_maker.py: make_torrent() loses its unused source_tag. tools/tuit_upload.py: --no-media and --allow CODE added, --allow-duplicate removed
+Checked: dry runs of LB-10812, LB-15497 (FLAC) and LB-3 (SHN, already on TUIT) against the live tracker with a copy of the database. Nothing was posted (TODO-343)
+
 [2026-12-27] — LB-3231 and LB-15327 completed, lbdirs placed in the 44 new LB folders
 Fixed: live collection (MEDIA8), with tj's OK: LB-3231's 38 SHN tracks copied from LB-1264 (real copies); its 38 WAVs, another set, moved to /mnt/DATA0/tmp/lb_audio_originals_20261227. LB-15327's WAV made from its .aif. All 39 match LB's MD5; both pass their lbdir. Their Local Problems notes say FIXED
 Added: live collection (MEDIA8): the lbdir in each of the 44 LB folders filed today, and LB-16748's .ffp and .md5 (LB's site copies with the original line endings); MD5s match, 47 torrents still at 100%

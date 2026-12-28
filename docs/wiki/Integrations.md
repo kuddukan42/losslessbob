@@ -6,7 +6,7 @@
 > sections · `backend/forum_poster.py` · `backend/sharing.py` ·
 > `backend/qbittorrent.py` · `backend/archive_org.py` · `backend/wtrf_scraper.py` ·
 > `backend/wtrf_seed.py` · `backend/wtrf_board.py` · `backend/tuit_scraper.py` ·
-> `backend/tuit_upload.py` · `backend/tracker_seed.py` · `backend/seed_overlay.py` ·
+> `backend/tuit_upload.py` · `backend/tuit_api.py` · `backend/tuit_media.py` · `backend/tracker_seed.py` · `backend/seed_overlay.py` ·
 > `backend/torrent_verify.py` · `tools/tuit_sync.py` · Status: fresh 2026-10-18
 
 Getting recordings *out* of the collection: torrents, forum posts, tracker
@@ -69,9 +69,11 @@ every torrent already in qBittorrent.
 [Setlist-Sources](Setlist-Sources.md). `tools/tuit_sync.py` drives it:
 `--fetch-torrents --seed --overlay`, `--sync-tours/-venues/-songs`, `--rss`
 (passkey in keyring `SERVICE_TUIT_RSS`, `--set-rss-key`), `--retry-unseeded`;
-hourly `data/tuit/cron_rss.sh` (gitignored). `tuit_upload.py` composes the
-`/upload` form (`prepare_upload` is a dry run; only `post_upload` posts, behind
-seedable/duplicate/verify gates) and seeds via `tracker_seed`; log in
+hourly `data/tuit/cron_rss.sh` (gitignored). `tuit_upload.py` posts
+through the tracker's uploader API (`tuit_api.py`, `/api/v1/*`, same passkey),
+sending what its Windows app sends, with a clip and spectrogram from
+`tuit_media.py`. `prepare_upload` is a dry run; only `post_upload` posts, and
+never while `blockers` stand. It seeds the tracker's own `.torrent`; log in
 `tuit_uploads`.
 
 ## Archive.org
