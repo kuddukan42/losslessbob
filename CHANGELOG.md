@@ -12,6 +12,9 @@ Fixed: backend/checksum_utils.py: an absent track is missing, not failed, when a
 Fixed: backend/resources/map.html, ScreenMap.tsx: the Map screen's Display checkboxes work (BUG-408)
 Fixed: tools/electron_driver.mjs: --preview no longer starts the real app or touches the backend; a busy port 5173 is no problem (BUG-410)
 Added: tests/test_review_fixes.py
+Changed: run_backend.py, backend/routes/admin.py: /api/admin/restart replaces the whole process, so code changes and a staged restore take effect; 409 with the job names while jobs run, unless force is sent (T7)
+Fixed: backend/admin.html: confirmed actions (Restart Server, Reset Database) did nothing (BUG-411); Restart asks again when jobs are running
+Changed: live DB, with tj's OK: 365,122 repeated 'missing' integrity events deleted (TODO-385), backup data/backups/pre_event_cleanup_20261228_093904.db
 
 [2026-12-27] — LB-10812 uploaded to TUIT, the first upload made with our own tool
 Added: TUIT /recordings/8074 (LB-10812, audience, 42 files), with tj's OK; seeding, TUIT shows it LB verified and 1 seeder. Request /requests/23 filled with it, with a comment that LB lists it as audience, not soundboard. TODO-343 closed
