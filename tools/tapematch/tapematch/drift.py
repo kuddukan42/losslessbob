@@ -1,0 +1,143 @@
+"""Waveform matching for tapes whose speed differs or drifts (TODO-388).
+
+The residual matrix corrects one constant speed per pair and correlates 45 s
+windows, so a copy whose speed is misjudged, or wanders by a fraction of a percent,
+reads as unrelated. Here 3 s windows are used, short enough to stay in step. One
+window is located by a full search over time and speed (the lock); the rest of the
+show is then followed from there in small steps, each searched only near where the
+last one says it should be. Following is what separates tapes: a chance lock cannot
+be followed, a copy can, from end to end.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+from scipy import fft
+
+SR = 4000
+WINDOW_SEC = 3.0
+STEP_SEC = 10.0
+LOCK_POSITIONS = (0.35, 0.6, 0.15, 0.8, 0.48, 0.25)
+LOCK_REACH_SEC = 120.0
+LOCK_NEAR = np.arange(-0.0009, 0.00091, 0.0003)
+LOCK_WIDE = np.arange(-0.06, 0.06001, 0.0005)
+LOCK_WIDE_POSITIONS = 4   # the full speed search is the expensive part
+LOCK_GOOD = 0.6   # stop looking for a better lock
+LOCK_MIN = 0.2    # below this, not worth following
+FOLLOW_REACH_SEC = 1.0
+FOLLOW_RATIOS = np.arange(-0.0032, 0.00321, 0.0004)
+FOLLOW_KEEP = 0.25  # a window this good updates speed and lag
+LOST_AFTER = 4
+RELOCK_REACH_SEC = 60.0
+
+
+@dataclass
+class DriftMatch:
+    """Outcome of following one recording through another."""
+
+    lock_corr: float = 0.0
+    lock_ratio: float = 1.0
+    corrs: list[float] = field(default_factory=list)   # one per window, in show order
+    ratios: list[float] = field(default_factory=list)
+    times: list[float] = field(default_factory=list)   # window centre in the reference
+    lags: list[float] = field(default_factory=list)
+
+    @property
+    def median(self) -> float:
+        """Median correlation over the whole show; 0 when nothing locked."""
+        return float(np.median(self.corrs)) if self.corrs else 0.0
+
+    def coverage(self, level: float = 0.35) -> float:
+        """Share of the show's windows that match at ``level`` or better."""
+        return float(np.mean(np.asarray(self.corrs) >= level)) if self.corrs else 0.0
+
+
+def prepare(mono: np.ndarray) -> np.ndarray:
+    """High-pass a mono signal at ``SR`` so tonal bass does not dominate."""
+    return np.diff(np.asarray(mono, "f4"))
+
+
+def _search(ref: np.ndarray, other: np.ndarray, centre: int, guess: float, reach: float,
+            ratios: np.ndarray) -> tuple[float, float, float]:
+    """Find ``ref``'s window at ``centre`` near ``guess`` in ``other``.
+
+    Returns:
+        ``(correlation, ratio, position)``, position in samples of ``other``.
+    """
+    n = int(WINDOW_SEC * SR)
+    spare = int(n * 0.55)
+    lo = max(0, int(guess - reach * SR - n / 2))
+    target = other[lo:int(guess + reach * SR + n / 2)]
+    seg = ref[max(0, centre - spare):centre + spare]
+    if len(target) <= n or len(seg) < 2 * spare:
+        return 0.0, 1.0, guess
+    size = fft.next_fast_len(len(target) + n, real=True)
+    spectrum = fft.rfft(target, size)
+    power = np.concatenate([[0.0], np.cumsum(target.astype("f8") ** 2)])
+    energy = np.sqrt(np.maximum(power[n:] - power[:-n], 0))
+    energy = (np.maximum(energy, 0.05 * np.median(energy)) + 1e-9).astype("f4")
+    steps, axis = np.arange(n) - (n - 1) / 2, np.arange(len(seg))
+    best = (0.0, 1.0, guess)
+    for start in range(0, len(ratios), 16):
+        batch = ratios[start:start + 16]
+        x = np.stack([np.interp(spare - 0.5 + steps * r, axis, seg) for r in batch]).astype("f4")
+        x -= x.mean(1, keepdims=True)
+        norm = np.linalg.norm(x, axis=1, keepdims=True)
+        if norm.max() < 1e-6:
+            return best
+        corr = fft.irfft(spectrum * fft.rfft(x / (norm + 1e-9), size, axis=1).conj(), size, axis=1)
+        corr = np.abs(corr[:, :len(target) - n + 1]) / energy
+        k = int(corr.argmax())
+        row, col = divmod(k, corr.shape[1])
+        if corr[row, col] > best[0]:
+            best = (float(corr[row, col]), float(batch[row]), lo + col + n / 2)
+    return best
+
+
+def _follow(ref: np.ndarray, other: np.ndarray, start: int, position: float, ratio: float,
+            direction: int) -> list[tuple[float, float, float, float]]:
+    """Step through the show from a lock; one ``(corr, ratio, time, lag)`` per window."""
+    out, lost, step = [], 0, int(STEP_SEC * SR) * direction
+    known_at, known_pos = start, position
+    centre, half = start + step, int(WINDOW_SEC * SR)
+    while half < centre < len(ref) - half:
+        guess = known_pos + (centre - known_at) / ratio
+        reach = RELOCK_REACH_SEC if lost == LOST_AFTER else FOLLOW_REACH_SEC * (1 + min(lost, 3))
+        corr, r, pos = _search(ref, other, centre, guess, reach, ratio + FOLLOW_RATIOS)
+        out.append((corr, r, centre / SR, (pos - centre) / SR))
+        if corr >= FOLLOW_KEEP:
+            known_at, known_pos, lost = centre, pos, 0
+            ratio = r
+        else:
+            lost += 1
+        centre += step
+    return out
+
+
+def drift_match(ref: np.ndarray, other: np.ndarray) -> DriftMatch:
+    """Follow ``ref`` through ``other``; both from :func:`prepare`."""
+    best = (0.0, 1.0, 0.0, 0)
+    for wide in (False, True):
+        for share in LOCK_POSITIONS[:LOCK_WIDE_POSITIONS if wide else None]:
+            centre = int(share * min(len(ref), len(other)))
+            ratios = 1 + (LOCK_WIDE if wide else LOCK_NEAR)
+            corr, ratio, pos = _search(ref, other, centre, centre, LOCK_REACH_SEC, ratios)
+            if corr > best[0]:
+                best = (corr, ratio, pos, centre)
+            if best[0] >= LOCK_GOOD:
+                break
+        if best[0] >= LOCK_GOOD:
+            break
+    corr, ratio, pos, centre = best
+    match = DriftMatch(lock_corr=corr, lock_ratio=ratio)
+    if corr < LOCK_MIN:
+        return match
+    windows = _follow(ref, other, centre, pos, ratio, -1)[::-1]
+    windows += _follow(ref, other, centre, pos, ratio, 1)
+    for c, r, t, lag in windows:
+        match.corrs.append(c)
+        match.ratios.append(r)
+        match.times.append(t)
+        match.lags.append(lag)
+    return match

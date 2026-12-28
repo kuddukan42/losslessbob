@@ -13,6 +13,7 @@ Fixed: backend/db/taper.py: 'MM / Mr M' (1998-2018) was credited as Mike Millard
 Found: LB-12679 is the Milwaukee show and LB-12816 the Thibodaux show, confirmed on the audio: their dates are right, their location and setlist are wrong (TODO-380)
 Data: live taper credits recomputed after a forced lineage parse: 5,711 -> 7,165 (1,459 added, 5 removed, 67 changed taper, 33 of them Mike Millard -> Mr M); before/after in data/exports/taper_recompute_20261228.json
 Data: location and setlist corrections recorded for LB-12679 (Milwaukee) and LB-12816 (Thibodaux)
+Added: tools/tapematch/tapematch/drift.py and drift_eval.py: matches tapes whose speed differs or drifts, with a scorer for labelled pairs; not used by TapeMatch yet (TODO-388)
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 

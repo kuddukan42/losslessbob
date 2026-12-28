@@ -1,0 +1,54 @@
+"""tapematch.drift: following a copy whose speed differs or wanders (TODO-388)."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from tapematch import drift  # noqa: E402
+
+SR = drift.SR
+
+
+def _show(seconds: int, seed: int) -> np.ndarray:
+    """Band-limited noise: survives interpolation the way real audio does."""
+    x = np.random.default_rng(seed).standard_normal(seconds * SR)
+    return np.convolve(x, np.hanning(9), "same").astype("f4")
+
+
+def _resample(x: np.ndarray, speed: np.ndarray) -> np.ndarray:
+    """Play ``x`` at a speed that may change from sample to sample."""
+    where = np.cumsum(speed)
+    return np.interp(where[where < len(x) - 1], np.arange(len(x)), x).astype("f4")
+
+
+def _match(a: np.ndarray, b: np.ndarray) -> drift.DriftMatch:
+    return drift.drift_match(drift.prepare(a), drift.prepare(b))
+
+
+def test_follows_a_copy_with_wandering_speed_and_noise() -> None:
+    show = _show(300, 1)
+    t = np.arange(len(show))
+    speed = 1.012 + 0.004 * np.sin(2 * np.pi * t / (150 * SR))
+    copy = _resample(show, speed) + 0.5 * show.std() * _show(300, 2)[:len(_resample(show, speed))]
+    match = _match(show, copy)
+    assert match.median > 0.5 and match.coverage() > 0.85
+
+
+def test_picks_the_copy_up_again_after_a_cut() -> None:
+    show = _show(300, 3)
+    copy = np.concatenate([show[:120 * SR], show[150 * SR:]])
+    match = _match(show, copy)
+    assert match.lags[0] == 0 and abs(match.lags[-1] + 30) < 0.01
+    assert match.coverage() > 0.6
+
+
+def test_unrelated_recordings_do_not_match() -> None:
+    match = _match(_show(80, 4), _show(80, 5))
+    assert match.median < 0.2 and match.coverage() == 0.0
+
+
+def test_silence_is_no_match() -> None:
+    match = _match(np.zeros(80 * SR, "f4"), _show(80, 6))
+    assert match.median == 0.0
