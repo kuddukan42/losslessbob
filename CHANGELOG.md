@@ -45,6 +45,11 @@ Changed: run_backend.py, backend/routes/admin.py: /api/admin/restart replaces th
 Fixed: backend/admin.html: confirmed actions (Restart Server, Reset Database) did nothing (BUG-411); Restart asks again when jobs are running
 Changed: live DB, with tj's OK: 365,122 repeated 'missing' integrity events deleted (TODO-385), backup data/backups/pre_event_cleanup_20261228_093904.db
 
+[2026-12-28] — Four more wanted LBs completed from WTRF reseeds
+Fixed: live collection (MEDIA8): LB-902, 2245, 3137 and 7422 now hold LB's exact 79 tracks, hardlinked to their seeds; the 68 old tracks moved to the DATA0 backup folder
+Changed: live qBittorrent: the four torrents moved to MEDIA8/WTRF Seeds, category losslessbob, tag wtrf; alternative speed limit turned off
+Changed: wanted_audio.csv: 394 tracks in 49 LBs. copy_state.db: the 68 old tracks no longer current (backup data/backups/copy_state_pre_wtrf4_20261228_121107.db)
+
 [2026-12-27] — LB-10812 uploaded to TUIT, the first upload made with our own tool
 Added: TUIT /recordings/8074 (LB-10812, audience, 42 files), with tj's OK; seeding, TUIT shows it LB verified and 1 seeder. Request /requests/23 filled with it, with a comment that LB lists it as audience, not soundboard. TODO-343 closed
 Added: TUIT /recordings/8075 (LB-15497, audience, very-good as tj rated it, 26 files), with tj's OK; LB verified. Request /requests/25 filled with it
