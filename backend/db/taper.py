@@ -633,9 +633,11 @@ _BUILTIN_TAPER_ALIASES: dict[str, str] = {
     "mikemillard": "mike millard",
     # "Taper: MM / Mr M": a European DPA 4061 taper, active 1998-2018. Not Mike
     # Millard, who died in 1994 and whose tapes are always credited by name (BUG-414).
-    "mm": "mr m",
-    "mr m": "mr m",
-    "mrm": "mr m",
+    # Canonical name "mr mm" is the one tj approved on 2026-07-17.
+    "mm": "mr mm",
+    "mr m": "mr mm",
+    "mrm": "mr mm",
+    "mr mm": "mr mm",
     "billie": "billie",
     "jgb": "jgb",
     "tompaine56": "tom paine",
@@ -751,6 +753,10 @@ _NOT_TAPER: frozenset[str] = frozenset({
     # ltd via LB-4396 vs captain acid via LB-4401), the real taper propagates
     # cleanly with no conflict — no curation required.
     'lk', 'captain acid', 'jtt',
+    # lowgen seeds and remasters others' tapes, and names their tapers ("audience
+    # recording by Bob Evans ... /Lowgen"); elsewhere the word means low generation
+    # ("Lowgen audio recording by NET Taper A") (BUG-416).
+    'lowgen',
     'sbd', 'aud', 'master', 'series', 'incomplete',
     'aud master', 'master aud', 'excellent sound', 'net tapers',
     'km140s', 'km140',

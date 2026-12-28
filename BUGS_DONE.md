@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-416: Lowgen, who seeds other people's tapes, is credited as a taper on 30 recordings
+Status: Fixed
+File(s): backend/db/taper.py
+Reported: 2026-12-28
+Fixed: 2026-12-28
+Root cause: lowgen was in the known-taper list since TODO-173; the entries show a person who transfers and seeds others' tapes, or simply mean low generation
+Fix: lowgen is in _NOT_TAPER, like jtt and lk. Also: 'Mr M' and 'mr mm' are one taper under the approved name 'mr mm' (BUG-414 had split them). On a copy 80 credits change: 50 Mr M -> mr mm, 14 lowgen -> another taper, 16 lowgen removed.
+
 BUG-415: A taper standing near the soundboard makes a recording count as a soundboard tape
 Status: Fixed
 File(s): backend/db/taper.py
