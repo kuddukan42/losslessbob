@@ -16,6 +16,7 @@ Data: location and setlist corrections recorded for LB-12679 (Milwaukee) and LB-
 Added: tools/tapematch/tapematch/drift.py and drift_eval.py: matches tapes whose speed differs or drifts, with a scorer for labelled pairs; not used by TapeMatch yet (TODO-388)
 Fixed: backend/db/taper.py: a taper standing near the soundboard no longer makes the recording a soundboard tape (BUG-415)
 Checked: TUIT's exact dates for 62 circa-dated entries; none is reliable, none applied (TODO-339)
+Data: source type of 24 recordings changed from Soundboard to Audience, with corrections rows (TODO-339)
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 
