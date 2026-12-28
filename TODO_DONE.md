@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-380: Act on setlist-atlas archive leads
+Priority: Medium
+Status: Done
+Added: 2026-12-14
+Closed: 2026-12-28
+Description: Checked 2026-12-28. (1) LB-12679 (4/23/94) and LB-12816 (10/15/95): the DATES are right and the location and setlist are wrong, the opposite of the setlist crunch's lead. LB-12679 shares 15 of 16 track fingerprints with LB-8454 (Milwaukee) and matches it over 100% of the show, and not LB-9160 (Rochester); LB-12816 matches LB-7137 (Thibodaux) over 99%, and not LB-12815 (Austin). Corrections of location and setlist recorded in the live database. (2) The 'mm' alias is fixed (BUG-414) and the live credits are recomputed (5,711 -> 7,165). (3) bobserve setlists reach 2026-12-08: done. (4) Olof does have those tracklists; our parser dropped them (BUG-418). Only Austin 5/12/76 is really short: Olof lists 2 songs and says no recording circulates, while LB-15924 and LB-15926 hold most of the show. Reparsed in the live database 2026-12-28: 11 shows, 96 songs.
+All four leads settled; the missing songs were a parser bug (BUG-418), reparsed live 2026-12-28.
+
 TODO-387: Refresh stored SHN measurements made before BUG-412
 Priority: High
 Status: Done

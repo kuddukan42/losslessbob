@@ -16,12 +16,6 @@ Status: Open
 Added: 2026-12-26
 Description: npm audit still lists 8 (minimatch, semver, tar) under electron-builder 26.18.0, build-time only; npm's only offered fix is a downgrade to 25.1.0. Re-run npm audit when a newer 26.x is out.
 
-TODO-380: Act on setlist-atlas archive leads
-Priority: Medium
-Status: Open
-Added: 2026-12-14
-Description: Checked 2026-12-28. (1) LB-12679 (4/23/94) and LB-12816 (10/15/95): the DATES are right and the location and setlist are wrong, the opposite of the setlist crunch's lead. LB-12679 shares 15 of 16 track fingerprints with LB-8454 (Milwaukee) and matches it over 100% of the show, and not LB-9160 (Rochester); LB-12816 matches LB-7137 (Thibodaux) over 99%, and not LB-12815 (Austin). Corrections of location and setlist recorded in the live database. (2) The 'mm' alias is fixed (BUG-414) and the live credits are recomputed (5,711 -> 7,165). (3) bobserve setlists reach 2026-12-08: done. (4) Olof does have those tracklists; our parser dropped them (BUG-418). Only Austin 5/12/76 is really short: Olof lists 2 songs and says no recording circulates, while LB-15924 and LB-15926 hold most of the show. REMAINING: reparse the live database, needs tj.
-
 TODO-376: Seed overlays follow their LB on a cross-drive move (TUIT + WTRF)
 Priority: Medium
 Status: In Progress — 2026-11-25: steps 1, 2-7, 8, 9 shipped (backend/overlay_rehome.py, tools/overlay_rehome.py, filer manifest hook, check-overlays covers WTRF). 2026-11-25 supervised --apply on LB-16054 PASSED (TUIT+WTRF pair: 430/433 linked, collection snapshot unchanged, qBittorrent stalledUP 100% from /mnt/DYLAN2/*Seeds, old overlays gone, DYLAN1 +8.23 GB). Dry run: 2,570 more overlays (~1.2 TB on 1,827 LBs), 20 skipped. 2026-11-25: dead WTRF seeds handled first — tools/wtrf_retire.py (1,092 old incomplete; 2 retired so far) + tools/wtrf_repost.py (2 test reposts live, awaiting tj's visual check). Remaining: tj's check of the 2 posts; retire the other 1,090; work the repost queue by hand; review 43 suspects; lock the 8 recent incomplete WTRF seeds (overlay_isolate.py --apply --recheck); then the re-home batch with --limit. Design change vs the plan below: the filer only records the manifest; re-homing is always run by the tool, never automatically, and only 100%-verifying multi-file overlays whose folder name equals the torrent root are re-homed (others are listed as SKIP with the reason)
