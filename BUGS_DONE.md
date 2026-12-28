@@ -8,7 +8,7 @@ File(s): concert_ranker/scoring.py
 Reported: 2026-12-28
 Fixed: 2026-12-28
 Root cause: explain_recording ranked every metric, labelled or not, and broke ties by dict order
-Fix: Only metrics with a readable label are named (six labels added), ties break by name. Two reranks of the same data are identical; scores unchanged. Stored texts change at the next rerank.
+Fix: Only metrics with a readable label are named (six labels added), ties break by name. Two reranks of the same data are identical; scores unchanged. Stored texts were refreshed the same day.
 
 BUG-416: Lowgen, who seeds other people's tapes, is credited as a taper on 30 recordings
 Status: Fixed

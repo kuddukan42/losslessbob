@@ -22,6 +22,7 @@ Data: live taper credits recomputed again for BUG-416: 7,165 -> 7,151, 82 change
 Data: treble metrics of 2,415 SHN recordings refreshed in the live database and scan 18 reranked: 282 grades and 10 vetoes change (TODO-387)
 Fixed: concert_ranker/scoring.py: descriptions no longer show raw metric names or change between identical reranks (BUG-417)
 Fixed: tests/test_activity.py: no longer fails while TapeMatch runs on the same machine
+Data: show picks recomputed, best pick changed on 61 shows (data/exports/show_picks_changed_20261228.json); descriptions refreshed (BUG-417); LB-5441's lowgen confirmation withdrawn
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/
 
