@@ -461,7 +461,8 @@ def scrape_entry(
 
     def _save_entry(c) -> None:
         _entry_row["lb_category"] = classify_one_entry(
-            _entry_row["date_str"], _entry_row["description"], _entry_row["location"], c
+            _entry_row["date_str"], _entry_row["description"], _entry_row["location"], c,
+            lb_number=_entry_row["lb_number"],
         )
         # source_type is curator-only and not on the LB page; INSERT OR REPLACE
         # would NULL it, so carry it across the rewrite.

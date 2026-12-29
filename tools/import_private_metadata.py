@@ -159,7 +159,7 @@ def build_candidate(lb: int, html_rec: dict | None, xlsx_rec: dict | None,
     if cand.get("description") or cand.get("date_str"):
         cand["lb_category"] = classify_one_entry(
             cand.get("date_str", ""), cand.get("description", ""),
-            cand.get("location", ""), conn)
+            cand.get("location", ""), conn, lb_number=lb)
     return cand
 
 

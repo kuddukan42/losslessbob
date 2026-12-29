@@ -96,6 +96,7 @@ losslessbob/
 │   │   ├── __init__.py       # Core: connection pool, bloom filter, init_db + migrations, meta, checksum parse/lookup, backup, master export/import
 │   │   ├── schema.py         # SCHEMA_SQL + MASTER/USER table ownership model
 │   │   ├── taper.py          # Taper/source extraction, taper aliases + vocabulary, lineage refs, run records (rebound globals forwarded by __init__.__getattr__)
+│   │   ├── lb_categories.py  # What ~1,080 entries hold, read by hand from LB's text ({lb: lb_category})
 │   │   ├── library.py        # Search, entry lookups, library performances payload + categories
 │   │   ├── collection.py     # My Collection, wishlist, duplicates, personal metadata, integrity events
 │   │   ├── integrity.py      # Collection integrity monitor + file-level integrity inventory
@@ -473,7 +474,7 @@ Unique index on `(checksum, lb_number)`.
 | scraped_at | TIMESTAMP | When row was last scraped |
 | taper_name | TEXT | Parsed taper handle/name (via `extract_taper_and_source`) |
 | source_chain | TEXT | Parsed recording equipment chain (via `extract_taper_and_source`) |
-| lb_category | TEXT | Entry category: `'concert'`, `'interview'`, `'studio'`, `'compilation'`, `'tv'`, `'radio'`, `'rehearsal'`, `'soundcheck'`, `'other'`, `'unknown'`. Populated via `classify_entry_categories()`. |
+| lb_category | TEXT | Entry category: `'concert'`, `'interview'`, `'studio'`, `'compilation'`, `'tv'`, `'radio'`, `'rehearsal'`, `'soundcheck'`, `'other'`, `'unknown'`. LB's text decides: entries read by hand (`backend/db/lb_categories.py`), then a kind stated in the location or at the start of the text, then the date, then keywords (`classify_entry_categories()`). |
 | source_type | TEXT | Curator-edited source type: `'Soundboard'`, `'Audience'`, `'FM/Pre-FM'`, `'Master'`, `'Mixed'` (SBD/AUD/FM/MST/MTX badge in the Library screen). NULL until a curator sets it — never heuristically parsed or backfilled. |
 | metadata_source | TEXT | Provenance of the row's metadata (TODO-245). NULL = scraped from the public site; `'private_import'` = filled from tj's private-entry material via `tools/import_private_metadata.py`. A later successful scrape resets it to NULL (scraper INSERT OR REPLACE) so public data supersedes. `status='private'` marks private LBs at the entries level (mirrors `lb_master.lb_status`). |
 
@@ -2251,7 +2252,7 @@ clock reads `verify` runs only, so a manual index scan cannot defer it.
 ### Entry Listing & Reclassification
 | Method | Route | Description |
 |--------|-------|-------------|
-| POST | `/api/entries/reclassify` | Re-classify all entries' `lb_category` using `bobdylan_shows` + `dylan_performances` + keywords. |
+| POST | `/api/entries/reclassify` | Re-classify all entries' `lb_category`: the reviewed list, LB's text, then `bobdylan_shows` / `dylan_performances` dates and keywords. |
 
 ### Entry Detail
 | Method | Route | Description |

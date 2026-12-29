@@ -392,7 +392,7 @@ def xref_map() -> Response:
 
 @bp.route("/api/entries/reclassify", methods=["POST"])
 def entries_reclassify() -> Response:
-    """Re-classify all entries lb_category using bobdylan_shows + dylan_performances + keywords.
+    """Re-classify all entries' lb_category: reviewed list, LB's text, show dates, keywords.
 
     Curator-only. Returns classification counts.
     """

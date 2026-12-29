@@ -579,10 +579,11 @@ def init_db(db_path=None):
         # One-time backfill: classify entries using bobdylan_shows + dylan_performances + keywords.
         # v2 (2026-06-18, TODO-151): _PERF_CATEGORY_MAP gained GUEST/NET/SIDEMAN mappings that
         # were missing from v1 — bumped to force reclassification on existing installs.
-        if not conn.execute("SELECT 1 FROM meta WHERE key='lb_category_backfill_v2'").fetchone():
+        # v3 (2026-12-29): LB's text decides first; ~1,080 entries read by hand.
+        if not conn.execute("SELECT 1 FROM meta WHERE key='lb_category_backfill_v3'").fetchone():
             _classified = classify_entry_categories(db_path, conn=conn)
             conn.execute(
-                "INSERT OR REPLACE INTO meta(key, value) VALUES('lb_category_backfill_v2', '1')"
+                "INSERT OR REPLACE INTO meta(key, value) VALUES('lb_category_backfill_v3', '1')"
             )
             logger.info(
                 "entries: classified lb_category for %d rows (concert=%d, unknown=%d)",
