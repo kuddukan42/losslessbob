@@ -1,4 +1,8 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
+Data: every taper credit checked against LB's text (16,785 entries), the text counts as fact: 7,511 -> 8,432 credits, about 1,130 added, 550 corrected, 210 wrong ones removed, disputed 345 -> 113; 21 decisions recorded from corrections in the text, 40 old ones withdrawn (TODO-339); backup data/backups/losslessbob_preStatedTapers339_20261229_151205.db
+Changed: taper credits: a taper LB's text states ("Taper: X", "taped by X", "legendary taper X") outranks a tape label ("cb master"); an entry without a name takes the nearest linked statement, only a tie is disputed (TODO-339)
+Fixed: taper credits: about 85 transfers and remasters by LTA, most of them "taper: unknown", were credited to LTA as taper; LTA counts only where the text says LTA taped it (TODO-339)
+Fixed: taper credits: Radio Shack and Core Sound microphones, "Improved Air Remaster" and "Olav ASM" were taken for tapers; Glen Dundas is Legendary Taper F and Bt is Net Taper P, as LB says (TODO-339)
 Added: tools/wtrf_reseed.py: seeds a retired WTRF torrent again when our files now complete it, so its topic needs no repost; dry run by default, a short one stays in the queue (TODO-376)
 Changed: backend/sidecar_rebuild.py: a missing checksum list is rebuilt from our own files' MD5s and FLAC headers, also when it names text files or two discs use the same track names (TODO-376)
 Fixed: backend/wtrf_repost.py: a post whose torrent file was replaced after ours was retired can be seeded again with the file saved now, unless that torrent belongs to another row (TODO-376)
