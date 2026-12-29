@@ -1437,3 +1437,21 @@ Every lost tp is a real family split (the harness verdict is the union-find comp
 Calibration hash now f786bebf58c8. `calibration_eras.py`: 2,455 stale dates are replayable
 (verdict-only differences), **260 change verdict** under the new config; 607 need real re-runs.
 Existing recording_families are unchanged until those dates are re-decided (TODO-333).
+
+---
+
+## 2026-12-29 TODO-388 drift links — `drift_links` ENABLED (tj signed off)
+
+Second look at pairs LB calls the same and the run splits: `tapematch/drift.py` follows one tape
+through the other in 3 s windows (tolerates speed that differs or wanders), then compares the last
+10 s of each track (applause) with the music. **Bars: median >= 0.45, crowd share >= 0.8.**
+
+Frozen set (2,964 pairs; the share measured on 770): known links 96/100 sampled, missed links
+347/831, labelled different 9/1,469 — never joined, because the rule needs `lb_says_same = 1`.
+The median alone is not safe: at 0.5 it passes three pairs whose crowd clearly differs.
+Limits: tapes made right beside each other share the crowd too; sets in another play order get
+no lock; pairs LB says nothing about are untested.
+
+Applied in `backend/tapematch_sync.py` on top of the run's verdicts, never against
+`confirmed_different` or an `lb_says_same = 0` pair, so run verdicts, replay and the calibration
+hash are unchanged. Scores: `drift_scores` in observations.db (`drift_links.py`).

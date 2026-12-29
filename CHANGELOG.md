@@ -1,3 +1,10 @@
+[2026-12-29] — TapeMatch joins tapes whose speed drifts
+Added: tools/tapematch/drift_links.py + drift_scores table in observations.db: drift-matcher and applause scores per pair; new TapeMatch runs score the pairs LB calls the same and the run split (TODO-388)
+Changed: backend/tapematch_sync.py: a sync joins two families when LB calls the pair the same, the music scores 0.45 or more and the applause 80% of that; never against a curator verdict or a pair LB calls different. Bars in config.yaml, drift_links
+Changed: observations.db: indexes on run_id, faster app sync
+Data: rule applied live: 314 family joins on 267 dates, 9,467 -> 9,153 families; best pick changed on 6 shows; 3 taper credits added, 1 new conflict; backups data/backups/losslessbob_preDriftLinks_20261229_081732.db and observations_preDriftLinks_20261229_081732.db
+Data: 27 wrong same-source links removed (BUG-420) and 3 rejected (TODO-234), taper credits recomputed: 24 changed, 12 of them removed, conflicts 360 -> 346; backup data/backups/losslessbob_preLineage420_20261229_080814.db
+
 [2026-12-28] — Backlog: MEDIA8 follow-ups closed, tapematch reads the new drive
 Changed: tools/tapematch/tapematch_session.py: the fallback folder search (SEARCH_ROOTS) looks in /mnt/MEDIA8/LB-Public and LB-Private instead of the DYLAN drives
 Changed: tools/tapematch/validate_polarity.py: --dates runs chosen dates; results keep every polarity rescue that fired (TODO-318)

@@ -1051,6 +1051,8 @@ different recording set. See `instructions/design_handoff_unified_library/07-tap
 | concert_date | TEXT NOT NULL | ISO date |
 | run_id | TEXT | tapematch run that produced this membership |
 | imported_at | TIMESTAMP | |
+The sync also joins two families when LB calls a pair the same and its `drift_scores` row (observations.db, written by
+`tools/tapematch/drift_links.py`) clears the `drift_links` bars in config.yaml (TODO-388).
 
 | Column (`tapematch_family_meta`) | Type | Notes |
 |--------|------|-------|

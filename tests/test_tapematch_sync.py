@@ -779,3 +779,72 @@ def test_split_cannot_links_cuts_chain_and_leaves_other_families():
     out = tapematch_sync._split_cannot_links(conn, "r", members, cannot)
     assert sorted(sorted(v) for v in out.values()) == [[1, 2], [4436, 6465], [5800, 6462]]
     assert out[2] == [1, 2]
+
+
+# ── drift links (TODO-388) ───────────────────────────────────────────────────
+
+
+def _sync_with_drift(scores, pairs, judged=None, enabled=True, monkeypatch=None):
+    """Sync four one-tape families with ``drift_scores`` rows; return (families, same pairs)."""
+    db_path, tmp_dir = _make_app_db()
+    run, date = "20260101_000000", "1991-01-01"
+    try:
+        if not enabled:
+            monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: None)
+        obs_path = _make_family_obs_db(
+            tmp_dir, "observations.db", run=(run, date, 4, None),
+            sources=[(run, date, lb, i) for i, lb in enumerate((10, 20, 30, 40), 1)],
+            pairs=[(run, date, a, b, 0.01, "different_family", 0, 0, says)
+                   for a, b, says in pairs])
+        obs = sqlite3.connect(obs_path)
+        for col in ("emb_score", "fp_score"):
+            obs.execute(f"ALTER TABLE pairs ADD COLUMN {col} REAL")
+        if judged:
+            obs.execute("ALTER TABLE pairs ADD COLUMN human_judgment TEXT")
+            obs.execute("UPDATE pairs SET human_judgment = 'confirmed_different' "
+                        "WHERE lb_a = ? AND lb_b = ?", judged)
+        obs.execute("CREATE TABLE drift_scores (concert_date TEXT, lb_a INTEGER, lb_b INTEGER, "
+                    "median REAL, crowd_share REAL, lock_ratio REAL, measured_at TEXT)")
+        obs.executemany("INSERT INTO drift_scores VALUES (?, ?, ?, ?, ?, 1.0, '')",
+                        [(date, *s) for s in scores])
+        obs.commit()
+        obs.close()
+        assert sync_tapematch_families(db_path, obs_path)["errors"] == []
+        assert sync_tapematch_pairs(db_path, obs_path)["errors"] == []
+        conn = db.get_connection(db_path)
+        fams = {r[0] for r in conn.execute(
+            "SELECT fam_id FROM tapematch_family_meta WHERE member_count > 1")}
+        same = {(r[0], r[1]) for r in conn.execute(
+            "SELECT lb_a, lb_b FROM tapematch_pairs WHERE same_family = 1")}
+        return fams, same
+    finally:
+        db.close_connection(db_path)
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_drift_link_joins_families_and_their_pairs():
+    pairs = [(10, 20, 1), (20, 30, 1), (10, 30, None), (30, 40, 1)]
+    fams, same = _sync_with_drift(
+        [(10, 20, 0.7, 0.95), (20, 30, 0.45, 0.8), (30, 40, 0.9, 0.5)], pairs)
+    assert fams == {"1991-01-01#10-20-30"}          # 30/40: same music, other crowd
+    assert same == {(10, 20), (20, 30), (10, 30)}
+
+
+def test_drift_link_needs_lb_and_both_bars():
+    pairs = [(10, 20, None), (20, 30, 0), (30, 40, 1)]
+    fams, _ = _sync_with_drift(
+        [(10, 20, 0.9, 1.0), (20, 30, 0.9, 1.0), (30, 40, 0.44, 1.0)], pairs)
+    assert fams == set()
+
+
+def test_drift_link_never_joins_tapes_lb_or_the_curator_keeps_apart():
+    pairs = [(10, 20, 1), (20, 30, 1), (10, 30, 0), (30, 40, 1)]
+    scores = [(10, 20, 0.9, 1.0), (20, 30, 0.8, 1.0), (30, 40, 0.7, 1.0)]
+    fams, _ = _sync_with_drift(scores, pairs, judged=(30, 40))
+    assert fams == {"1991-01-01#10-20"}
+
+
+def test_drift_links_can_be_switched_off(monkeypatch):
+    fams, _ = _sync_with_drift([(10, 20, 0.9, 1.0)], [(10, 20, 1)], enabled=False,
+                               monkeypatch=monkeypatch)
+    assert fams == set()

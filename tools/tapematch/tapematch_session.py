@@ -35,6 +35,7 @@ from datetime import datetime
 from itertools import combinations
 from pathlib import Path
 
+import drift_links  # TODO-388: drift-matcher scores for split pairs
 import emb_live  # TODO-200: live emb_score/emb_score_global for addon_links.rule_d
 from tapematch import calibration  # TODO-333: per-run calibration identity
 from tapematch.ingest import extract_own_lb_number
@@ -207,6 +208,10 @@ CREATE TABLE IF NOT EXISTS transcripts (
     no_speech_prob  REAL,
     FOREIGN KEY (run_id) REFERENCES runs(run_id)
 );
+
+-- The app sync reads both tables by run, once per date.
+CREATE INDEX IF NOT EXISTS idx_pairs_run ON pairs(run_id);
+CREATE INDEX IF NOT EXISTS idx_sources_run ON sources(run_id);
 
 CREATE INDEX IF NOT EXISTS idx_transcripts_lb ON transcripts(lb, t_start);
 CREATE INDEX IF NOT EXISTS idx_transcripts_run ON transcripts(run_id);
@@ -1948,6 +1953,16 @@ def _log_to_obs_db(run_id: str, run_at: str, date_iso: str, location: str,
         n_pairs = len(results["correlation_matrix"]["names"])
         n_pairs = n_pairs * (n_pairs - 1) // 2
         print(f"  Logged: 1 run, {len(results['sources'])} sources, {n_pairs} pairs")
+        # TODO-388: score the pairs LB calls the same and this run split. The run is
+        # already committed; a failure here must never cost it.
+        if (run_cfg.get("drift_links") or {}).get("enabled"):
+            try:
+                n_drift = drift_links.measure_run(conn, run_id, date_iso, found_folders)
+                conn.commit()
+                print(f"  Drift matcher: {n_drift} pair(s) scored")
+            except Exception as exc:  # noqa: BLE001
+                conn.rollback()
+                print(f"  Warning: drift matcher failed: {exc!r}")
     finally:
         conn.close()
 

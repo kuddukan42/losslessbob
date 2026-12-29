@@ -562,3 +562,13 @@ asr:
   # [0.25, 0.5] and never reach 1.0. At 4: 2 matches ~ 0.5, 3 ~ 0.75, 4+ -> 1.0.
   # PROVISIONAL — step 1's labeled distribution is what confirms this value.
   score_denominator_cap: 4
+
+# TODO-388: tapes whose speed differs or drifts. A pair LB calls the same and the
+# run splits is scored by tapematch/drift.py; backend/tapematch_sync.py joins the
+# two families when both bars are met. Approved by tj 2026-12-29: 96 of 100 known
+# links, 347 of 831 missed ones, 9 of 1,469 pairs labelled different (which the
+# rule never joins). Applied at sync, so it is not part of a run's calibration.
+drift_links:
+  enabled: true
+  min_median: 0.45        # median correlation of the music over the show
+  min_crowd_share: 0.8    # applause correlation as a share of the music's

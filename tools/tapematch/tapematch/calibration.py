@@ -247,6 +247,10 @@ NON_DECISION_KEYS: frozenset[str] = frozenset({
     "asr.cpu_threads",
     "asr.download_root",
     "asr.local_files_only",
+    # Applied by backend.tapematch_sync on top of a run's verdicts (TODO-388).
+    "drift_links.enabled",
+    "drift_links.min_median",
+    "drift_links.min_crowd_share",
 })
 
 

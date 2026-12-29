@@ -462,6 +462,90 @@ def _split_cannot_links(
     return out
 
 
+def _drift_bars(config_path: Path = _SHIPPED_CONFIG_PATH) -> "tuple[float, float] | None":
+    """``(min_median, min_crowd_share)`` from config.yaml, or None when switched off."""
+    import yaml
+
+    try:
+        with open(config_path, encoding="utf-8") as fh:
+            block = (yaml.safe_load(fh) or {}).get("drift_links") or {}
+    except (OSError, yaml.YAMLError):
+        log.warning("tapematch sync: could not read %s", config_path, exc_info=True)
+        return None
+    if not block.get("enabled"):
+        return None
+    return float(block["min_median"]), float(block["min_crowd_share"])
+
+
+def _has_drift_scores(obs_conn: sqlite3.Connection) -> bool:
+    """Whether tools/tapematch/drift_links.py has stored any scores in this database."""
+    return obs_conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'drift_scores'"
+    ).fetchone() is not None
+
+
+def _join_drift_links(
+    obs_conn: sqlite3.Connection,
+    concert_date: str,
+    run_id: str,
+    members_by_family: "dict[int, list[int]]",
+    cannot: "set[frozenset[int]]",
+) -> "tuple[dict[int, list[int]], list[tuple[int, int, float]]]":
+    """Join families whose pair LB calls the same and the drift matcher confirms (TODO-388).
+
+    The matcher follows a tape whose speed drifts, which the run's own correlation
+    cannot. A link counts when the run holds the pair as ``lb_says_same = 1`` and its
+    ``drift_scores`` row clears both bars. Links are taken best first; one that would
+    put a curator cannot-link pair, or a pair LB calls different, in one family for
+    the first time is skipped.
+
+    Args:
+        obs_conn: Open observations.db connection.
+        concert_date: ``YYYY-MM-DD``.
+        run_id: The date's chosen run.
+        members_by_family: ``{family_id: [lb, ...]}``, after any curator split.
+        cannot: Output of :func:`_human_cannot_links`.
+
+    Returns:
+        The new membership map and the links used, as ``(lb_a, lb_b, median)``.
+    """
+    bars = _drift_bars()
+    if bars is None or not _has_drift_scores(obs_conn):
+        return members_by_family, []
+    links = obs_conn.execute(
+        "SELECT lb_a, lb_b, median FROM drift_scores WHERE concert_date = ? "
+        "AND median >= ? AND crowd_share >= ? ORDER BY median DESC, lb_a, lb_b",
+        (concert_date, *bars),
+    ).fetchall()
+    if not links:
+        return members_by_family, []
+    says = [(frozenset((r["lb_a"], r["lb_b"])), r["lb_says_same"]) for r in obs_conn.execute(
+        "SELECT lb_a, lb_b, lb_says_same FROM pairs "
+        "WHERE run_id = ? AND lb_says_same IS NOT NULL", (run_id,))]
+    claimed = {pair for pair, same in says if same == 1}
+    links = [r for r in links if frozenset((r["lb_a"], r["lb_b"])) in claimed]
+    apart = set(cannot) | {pair for pair, same in says if same == 0}
+    out = {fam: list(lbs) for fam, lbs in members_by_family.items()}
+    family_of = {lb: fam for fam, lbs in out.items() for lb in lbs}
+    used: list[tuple[int, int, float]] = []
+    for row in links:
+        fam_a, fam_b = family_of.get(row["lb_a"]), family_of.get(row["lb_b"])
+        if fam_a is None or fam_b is None:
+            continue
+        if fam_a != fam_b:
+            clash = [(a, b) for a in out[fam_a] for b in out[fam_b]
+                     if frozenset((a, b)) in apart]
+            if clash:
+                log.info("tapematch sync: %s drift link %s/%s skipped, it would join %s",
+                         concert_date, row["lb_a"], row["lb_b"], clash)
+                continue
+            for lb in out[fam_b]:
+                family_of[lb] = fam_a
+            out[fam_a] += out.pop(fam_b)
+        used.append((row["lb_a"], row["lb_b"], row["median"]))
+    return out, used
+
+
 def _sync_one_date(
     obs_conn: sqlite3.Connection,
     conn: sqlite3.Connection,
@@ -498,6 +582,8 @@ def _sync_one_date(
     cannot = _human_cannot_links(obs_conn, concert_date)
     if cannot:
         members_by_family = _split_cannot_links(obs_conn, run_id, members_by_family, cannot)
+    members_by_family, drift_links = _join_drift_links(
+        obs_conn, concert_date, run_id, members_by_family, cannot)
 
     families = {
         fam_id: sorted(set(lbs))
@@ -531,6 +617,12 @@ def _sync_one_date(
             corrs_by_family.setdefault(fam, []).append(row["corr"])
         if row["lb_says_same"] == 1:
             lb_says_same_by_family[fam] = True
+    run_linked = {frozenset((r["lb_a"], r["lb_b"])) for r in pair_rows}
+    for lb_a, lb_b, median in drift_links:
+        fam = family_of_lb[lb_a]
+        lb_says_same_by_family[fam] = True
+        if frozenset((lb_a, lb_b)) not in run_linked:
+            corrs_by_family.setdefault(fam, []).append(median)
 
     # Label order: member_count desc, ties broken by lowest tapematch family_id.
     ordered = sorted(families.items(), key=lambda kv: (-len(kv[1]), kv[0]))
@@ -660,6 +752,7 @@ def _sync_one_date(
             )
 
     stats["families_written"] += len(family_rows)
+    stats["drift_links"] = stats.get("drift_links", 0) + len(drift_links)
     stats["recordings_linked"] += len(member_rows)
 
 
@@ -782,6 +875,24 @@ def _sync_pairs_for_date(
         (run_id,),
     ).fetchall()
 
+    # Families joined on a drift link (TODO-388) hold pairs the run itself split.
+    members: dict[int, list[int]] = {}
+    drift_links: list[tuple[int, int, float]] = []
+    if _has_drift_scores(obs_conn):
+        for src in obs_conn.execute(
+            "SELECT lb_number, family_id FROM sources "
+            "WHERE run_id = ? AND lb_number IS NOT NULL",
+            (run_id,),
+        ):
+            members.setdefault(src["family_id"], []).append(src["lb_number"])
+        cannot = _human_cannot_links(obs_conn, concert_date)
+        if cannot:
+            members = _split_cannot_links(obs_conn, run_id, members, cannot)
+        members, drift_links = _join_drift_links(
+            obs_conn, concert_date, run_id, members, cannot)
+    joined = {lb: fam for fam, lbs in members.items() for lb in lbs} if drift_links else {}
+    drift_corr = {(a, b): m for a, b, m in drift_links}
+
     # Key on the normalised (lb_a, lb_b) pair so a source-data duplicate can
     # never collide with tapematch_pairs' PK during insert.
     pairs_by_key: dict[tuple[int, int], tuple] = {}
@@ -791,8 +902,11 @@ def _sync_pairs_for_date(
             continue
         if lb_a > lb_b:
             lb_a, lb_b = lb_b, lb_a
-        same_family = row["tapematch_verdict"] == "same_family"
-        pct = similarity_pct(row["corr"], row["emb_score"], same_family)
+        same_family = row["tapematch_verdict"] == "same_family" or (
+            lb_a in joined and joined[lb_a] == joined.get(lb_b))
+        pct = similarity_pct(max(row["corr"] or 0.0, drift_corr[(lb_a, lb_b)])
+                             if (lb_a, lb_b) in drift_corr else row["corr"],
+                             row["emb_score"], same_family)
         pairs_by_key[(lb_a, lb_b)] = (
             concert_date, lb_a, lb_b, row["corr"], row["emb_score"], row["fp_score"],
             int(same_family), pct, run_id,
