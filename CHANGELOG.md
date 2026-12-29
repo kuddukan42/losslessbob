@@ -1,4 +1,5 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
+Fixed: backend/taper_attribution.py: taper credits such as 'Recorded and compiled by:, soomlos' or "Recorded by 'JF'" in LB's own text are read (BUG-423); takes effect at the next recompute (281 new, 10 corrected)
 Fixed: tests: the empty-FLAC test needed ffmpeg, which GitHub does not have, so CI failed four times today. The older failures (about half of all runs, 2026-10-22 to 12-27) came from one timing-dependent test, fixed 2026-12-26 (7d287ed63); no run with that fix has hit it since
 Added: tools/ci_local.sh: runs the backend suite as GitHub does, without this machine's audio tools
 Added: tools/tapematch/config.yaml: drift_links.search_gaps lets new runs look for discs and tracks in another order; off until its check is complete (TODO-388)

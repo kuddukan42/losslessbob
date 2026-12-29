@@ -298,11 +298,18 @@ def mention_has_taper_context(description: str, canonical_taper: str) -> bool:
 # "Recorded by: soomlos" is the same credit with a label colon, and
 # "Source: soomlos" names the taper directly (tj, 2026-12-14) -- both only when
 # the handle itself follows.
-_BOUND_CREDIT_PREFIX = r'\brecord(?:ed|ing)\s+by\s*[:\-]?\s*(?:the\s+)?'
-_SOURCE_CREDIT_PREFIX = r'\bsource\s*[:\-]\s*(?:the\s+)?'
+# The credit may name a second job ("Recorded and compiled by", "taped + mastered
+# by"), the page's line break may have left a comma after the label, and the handle
+# may stand in quotes ('Source:, "Hide" recording').
+_LABEL_END = r'\s*,?\s*["\']?(?:the\s+)?'
+_BOUND_CREDIT_PREFIX = (
+    r'\b(?:recording|(?:recorded|taped)(?:\s*(?:,|&|\+|\band\b)\s*[a-z]+){0,2})\s+by\s*[:\-]?'
+    + _LABEL_END)
+_SOURCE_CREDIT_PREFIX = r'\bsource\s*[:\-]' + _LABEL_END
 # A handle glued to a model number is gear, not a taper: "Source: MM-HLSC-2
 # cardioids", "Source: Radio Shack 33-1065 stereo mic".
-_NOT_GEAR = r'(?!\s*-?\s*\d|-\w)'
+# "mis-described as 'Source: BW version'" (LB-01630) talks about another copy.
+_NOT_GEAR = r'(?!\s*-?\s*\d|-\w|\s+version\b)'
 # "most likely a Schubert recording" is a guess, not a credit.
 _HEDGE_RE = re.compile(r'\b(?:likely|probably|possibly|maybe|perhaps|presumably)\s*$',
                        re.IGNORECASE)

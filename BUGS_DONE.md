@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-423: Taper credit in LB's own text missed when it names a second job, uses quotes, or has a line break
+Status: Fixed
+File(s): backend/taper_attribution.py
+Reported: 2026-12-29
+Fixed: 2026-12-29
+Root cause: explicit_credit only knew 'recorded by X' and 'Source: X' with the name directly after the phrase
+Fix: Second jobs, quotes and the comma left by a line break are accepted; 'recording, ASM by X' and 'BW version' are not. Dry run on the live data: 281 new credits, 10 corrected, 0 removed, conflicts 347 -> 343; TUIT names a taper on 157 of the directly read ones and agrees on all
+
 BUG-422: Checksum Disputes screen: columns shifted and slow to load
 Status: Fixed
 File(s): gui_next/src/renderer/src/screens/ScreenChecksumDisputes.tsx,backend/checksum_provenance.py

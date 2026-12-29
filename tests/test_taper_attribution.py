@@ -1127,3 +1127,27 @@ def test_lowgen_is_never_credited_as_a_taper():
 
     row = _get_attr(conn, 2272)
     assert row is None or row["taper_normalised"] != "lowgen"
+
+
+def test_explicit_credit_accepts_second_job_line_break_and_quotes():
+    """The credit forms LB pages use that went unread (TODO-339)."""
+    taper_attribution._rebuild_alias_index()
+    for text, taper in (
+        ("Recorded and compiled by:, Soomlos, Source:, FOB", "soomlos"),
+        ("taped + mastered by: RCM, uploaded by: RCM", "rcm"),
+        ("taped, edited & transferred by hhtfp, seeded by helm", "hhtfp"),
+        ("Recorded by 'JF', Equipment: Sennheiser MKE 2002", "jf"),
+        ('Source:, "Hide" recording, Equipment:, COS-11PTs', "hide"),
+    ):
+        assert taper_attribution.explicit_credit(text, taper), text
+
+
+def test_explicit_credit_ignores_other_jobs_and_other_copies():
+    """Mastering someone else's recording, or naming another copy, is no credit."""
+    taper_attribution._rebuild_alias_index()
+    for text, taper in (
+        ("(CC Recording, ASM by Schubert), with additional SoundMastering", "schubert"),
+        ('mis-described as "Source:, BW version (shure r184b)', "bw"),
+        ("Recorded by JF, Mixed by audiowhore", "audiowhore"),
+    ):
+        assert not taper_attribution.explicit_credit(text, taper), text
