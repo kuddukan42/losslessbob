@@ -1955,11 +1955,13 @@ def _log_to_obs_db(run_id: str, run_at: str, date_iso: str, location: str,
         print(f"  Logged: 1 run, {len(results['sources'])} sources, {n_pairs} pairs")
         # TODO-388: score the pairs LB calls the same and this run split. The run is
         # already committed; a failure here must never cost it.
-        if (run_cfg.get("drift_links") or {}).get("enabled"):
+        drift_cfg = run_cfg.get("drift_links") or {}
+        if drift_cfg.get("enabled"):
             try:
                 n_drift = drift_links.measure_run(
                     conn, run_id, date_iso, found_folders,
-                    gaps=bool(run_cfg["drift_links"].get("search_gaps")))
+                    gaps=bool(drift_cfg.get("search_gaps")),
+                    weak_bars=drift_cfg if drift_cfg.get("split_by_crowd") else None)
                 conn.commit()
                 print(f"  Drift matcher: {n_drift} pair(s) scored")
             except Exception as exc:  # noqa: BLE001
