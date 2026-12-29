@@ -265,6 +265,7 @@ losslessbob/
 │   ├── test_lineage.py       # entry_lineage: extract_lb_references, parse_confidence, taper_normalised
 │   ├── test_taper_aliases.py # user_taper_aliases merge/reload semantics + /api/tapers/aliases routes (TODO-241)
 │   ├── test_taper_attribution.py # backend/taper_attribution.py: Layer 0 seeding, Layer 1 propagation
+│   ├── test_stated_taper.py  # the taper LB's text states is fact; labels give way, nearest statement is copied (TODO-339)
 │   ├── test_taper_curation.py # backend/taper_curation.py: cross-source agreement, filters, isolated-text populations (TODO-327)
 │   ├── test_taper_fingerprints.py # backend/taper_fingerprints.py: Layer 2 vocabulary fingerprints (TODO-214)
 │   ├── test_setlist_fingerprint.py # backend/setlist_fingerprint.py: candidate-entry matching (TODO-225)

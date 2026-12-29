@@ -2165,6 +2165,7 @@ from backend.db.taper import (  # re-export (TODO-369 S2)
     _SRC_FM_RE,
     _SRC_MIXED_RE,
     _SRC_SBD_RE,
+    _STATED_TAPERS,
     _classify_source_text,
     _compute_parse_confidence,
     _looks_like_chain,

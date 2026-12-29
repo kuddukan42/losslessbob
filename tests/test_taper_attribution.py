@@ -177,7 +177,7 @@ def test_layer0_gear_name_not_seeded():
 def test_layer0_context_mention_propagated():
     db_path, _ = _make_db()
     conn = db.get_connection(db_path)
-    _seed_entry(conn, 106, "Audience recording, master by spot on a Sony D5.",
+    _seed_entry(conn, 106, "Audience tape. A master by spot on a Sony D5.",
                 taper_name="spot", taper_normalised="spot")
 
     taper_attribution.recompute(db_path=db_path)
@@ -1110,9 +1110,9 @@ def test_mm_is_mr_mm_and_never_mike_millard():
     for credit in ("MM", "Mr M", "Mr. M", "Mr.MM"):
         assert db._normalise_taper(credit) == "mr mm", credit
     assert db._normalise_taper("Mike Millard") == "mike millard"
-    ec = taper_attribution.explicit_credit
-    assert ec("mm, Taper: MM / Mr M, Equipment: DPA 4061's > Sony PCM-M10", "mr mm")
-    assert ec("DPA 4061's > Edirol R-05, Recorded by: Mr M / MM", "mr mm")
+    stated = taper_attribution.stated_taper
+    assert stated("mm, Taper: MM / Mr M, Equipment: DPA 4061's > Sony PCM-M10")[0] == "mr mm"
+    assert stated("DPA 4061's > Edirol R-05, Recorded by: Mr M / MM")[0] == "mr mm"
 
 
 def test_lowgen_is_never_credited_as_a_taper():

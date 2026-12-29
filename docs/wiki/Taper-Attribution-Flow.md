@@ -4,7 +4,7 @@
 > `backend/taper_attribution.py` · `backend/taper_fingerprints.py` · `backend/taper_curation.py` ·
 > `backend/taper_review.html` · `backend/taper_curation.html` ·
 > `backend/db.py` (`_KNOWN_TAPER_ALIASES`, `_NOT_TAPER`, `_TAPER_UNIVERSE`) ·
-> Status: fresh 2026-10-25
+> Status: fresh 2026-12-29
 
 Turns raw entry text into a per-LB taper credit with an auditable confidence tier.
 Entry point `taper_attribution.recompute()` (CLI: `tools/attribute_tapers.py`).
@@ -15,8 +15,8 @@ tables: PROJECT.md `taper_confirmations` (~1270).
 
 | Tier | Source | UI |
 |---|---|---|
-| confirmed | curator `taper_confirmations` row, explicit `Taper:` label, or series code (`lta`–`ltz`, `net taper a`–`z`) | only tier that renders a pill |
-| propagated | inherited across a same-source edge, or a bare handle *mention* (weakest signal) | no pill |
+| confirmed | curator `taper_confirmations` row, a taper LB's text states (`stated_taper`), or series code (`lta`–`ltz`, `net taper a`–`z`) | only tier that renders a pill |
+| propagated | inherited across a same-source edge, a doubted statement ("X (?)"), or a bare handle *mention* (weakest signal) | no pill |
 | inferred | Layer 2 vocabulary fingerprints | **disabled** |
 
 Layer 2 is built but `taper_fingerprints.LAYER2_ENABLED = False` (closed won't-ship
@@ -25,8 +25,10 @@ era/format vocabulary). `recompute()` skips it while the flag is off.
 
 ## Layers
 
-- **Layer 0** — direct extraction from `entry_lineage.taper_normalised`, gated by
-  `_TAPER_UNIVERSE`.
+- **Layer 0** — `stated_taper(description)` first: "Taper: X", "taped/recorded by X",
+  "legendary/net taper X" anywhere in LB's text is fact (tj 2026-12-29); LB's own series
+  code in front ("LTF; source corrected …") beats the text behind it. Else
+  `entry_lineage.taper_normalised`, gated by `_TAPER_UNIVERSE`.
 - **Layer 1** — `_propagate_strong`: union-find over non-flagged `recording_families`
   cliques + `same_as_lb` + `derived_from_lb`, then BFS flood of the one confirmed taper
   to unattributed members (evidence `kind` family/same_as/derived_from, plus `via_lb`).
@@ -39,8 +41,11 @@ era/format vocabulary). `recompute()` skips it while the flag is off.
 
 ## Rules worth remembering
 
-- **Mention-downgrade**: with exactly one confirmed taper in a component, disagreeing
-  bare mentions are dropped; only 2+ *confirmed* tapers set `conflict=1`.
+- **A statement beats a label**: on one recording a tape label ("cb master", "Holy Grail
+  recording") gives way to a stated taper; cb, jf, pl, mk, gs, sm are mostly whose tapes.
+- **Two statements both stand**: each entry keeps its own text's name; an entry naming
+  nobody takes the nearest (`_fill_from_nearest`); only a tie sets `conflict=1`.
+- **LTA** tapes *and* transfers others' tapes: "lta 48k", "LTA remaster" is no credit.
 - **Sticky decisions**: `taper_confirmations` (MASTER) is read first; `confirm` wins,
   `reject` suppresses one (lb, taper) pair, `unresolved` suppresses any taper for that lb.
 - **Conflict split**: `list_attributions(conflict_kind=...)` separates `mention`
@@ -52,7 +57,8 @@ era/format vocabulary). `recompute()` skips it while the flag is off.
 
 ## Wordlists (`backend/db.py`)
 
-- `_KNOWN_TAPER_ALIASES` — alias → canonical map. `_NOT_TAPER` — never seeds an
+- `_KNOWN_TAPER_ALIASES` — alias → canonical map; `_STATED_TAPERS` — some 310 names
+  trusted only right after "taper:"/"taped by". `_NOT_TAPER` — never seeds an
   attribution: source-type noise (`sbd`, `aud`, `master`…), `dolphinsmile` (curator, not
   taper), `lk`, `captain acid`, `jtt` (TODO-213).
 - `user_taper_flags` (TODO-313, USER-tier) overrides `_NOT_TAPER` at runtime, applied after

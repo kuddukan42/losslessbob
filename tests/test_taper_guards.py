@@ -205,14 +205,14 @@ def test_e5_unbound_recorded_by_does_not_confirm():
 def test_e6_stated_taper_renders_when_unattributed():
     db_path = _make_db()
     conn = db.get_connection(db_path)
-    _seed_entry(conn, 16026, "badpainter 24, Sony PCM M10 recorder, Recorded by badpainter, "
-                             "edited and mastered by subtr83", "badpainter")
-    _seed_entry(conn, 2, "badpainter 24, a fine night", "badpainter")
+    _seed_entry(conn, 16026, "zz painter 24, Sony PCM M10 recorder, Recorded by zz painter, "
+                             "edited and mastered by subtr83", "zz painter")
+    _seed_entry(conn, 2, "zz painter 24, a fine night", "zz painter")
 
     taper_attribution.recompute(db_path=db_path)
 
     tr = dossier_fields.taper_render(conn, 16026, reload_aliases=False)
-    assert tr["name"] == "badpainter" and tr["confidence"] == "stated"
+    assert tr["name"] == "zz painter" and tr["confidence"] == "stated"
     assert dossier_fields.taper_render(conn, 2, reload_aliases=False)["name"] is None
 
 

@@ -39,17 +39,18 @@ Entry point is :func:`recompute`.
 """
 from __future__ import annotations
 
+import heapq
 import json
 import logging
 import re
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from backend import db as _db
 from backend.db import (
-    _EXPLICIT_TAPER_LABEL_RE,
     _KNOWN_TAPER_ALIASES,
+    _normalise_alias_key,
     _normalise_taper,
     get_connection,
     get_write_queue,
@@ -96,6 +97,20 @@ _TAPER_CONTEXT_PREFIX = (
     r'(?:\b(?:taped|recorded|recording|master)\s+by|\btaper\s*[:\-]?)'
     r'\s*(?:the\s+)?(?:["\']?legendary["\']?\s+)?'
 )
+
+# Ordinary first names in the vocabulary: with a surname behind them they are someone else.
+_FIRST_NAMES = frozenset({"steve", "jonathan", "elliot", "sebastian", "alejandro", "oscar",
+                          "armin", "ronny", "billie", "theodore", "duckman", "remnant"})
+
+# Whose tapes these are, not who recorded them: LB's text puts "cb", "jf", "pl", "mk",
+# "gs" or "sm" in front of the series taper ("cb, legendary taper D"), and cb's 1987 tapes
+# are LTB's, his 1986 ones LTD's. Such a credit yields to a series taper on the same
+# recording unless the text states it (TODO-339).
+SOURCE_HANDLES = frozenset({"cb", "jf", "pl", "mk", "gs", "sm"})
+
+# "lta 48k", "LTA remaster" and "transfer by lta" name the person who made that transfer
+# (some 85 entries, most of them "taper: unknown"). LTA the taper counts only when stated.
+_TRANSFER_HANDLES = frozenset({"lta"})
 
 # Layer 1 floods a taper only through a family TapeMatch merged at this
 # confidence or better, and never through a review-flagged one (QC rule R-T2,
@@ -336,9 +351,6 @@ def explicit_credit(description: str, canonical_taper: str) -> bool:
         True for an explicit credit.
     """
     window = (description or "")[:600]
-    for m in _EXPLICIT_TAPER_LABEL_RE.finditer(window):
-        if not m.group(0).lower().startswith("record"):
-            return True
     for key in _ALIAS_KEYS_BY_CANONICAL.get(canonical_taper, ()):
         alias = r'\b' + re.escape(key) + r'\b'
         if (re.search(_BOUND_CREDIT_PREFIX + alias, window, re.IGNORECASE)
@@ -349,7 +361,9 @@ def explicit_credit(description: str, canonical_taper: str) -> bool:
                 return True
         # Golden review 3 (LB-03808): an entry that opens "M&A Recording, MBHO 603a
         # > ..." credits its own taper as plainly as "an M&A recording" would.
-        if (re.match(r'\s*' + alias + r'\s+recording\b', window, re.IGNORECASE)
+        # "Cedar version 2", "JT series" and "MJS Master" are LB's label for a tape too.
+        if (re.match(r'\s*["\']?' + alias + r'["\']?\s+(?:recording|version|series|master)\b',
+                     window, re.IGNORECASE)
                 and not _DISOWNED_RE.search(window)):
             return True
     return False
@@ -475,6 +489,135 @@ def _build_adjacency(rows: list[sqlite3.Row]) -> tuple[dict[int, list[int]], dic
 
 # ── Layer 0 — direct extraction ────────────────────────────────────────────────
 
+# ── What LB's text states (tj, 2026-12-29: that is fact) ──────────────────────
+
+# A job list between the verb and "by": "Recorded, mastered and posted by".
+_JOBS = r'(?:\s*(?:,|&|\+|/|\band\b)\s*(?!asm\b)[a-z]+){0,3}(?:\s+on\s+(?:a\s+)?(?:dat|cassette)(?:\s+and\s+[a-z]+(?:\s+to\s+cd)?)?)?'
+_STATEMENT_RE = re.compile(
+    r'\b(?P<by>(?:taped|recorded|captured|recording)' + _JOBS + r'\s+by\b\s*[:\-]?)'
+    r"|\b(?P<label>taper(?:'s name|\s+name)?(?:\s*(?:/|&|and)\s*[a-z]+)?\s*[:=])"
+    r"|(?:^|[,:;]\s*|\n)(?P<bare>taper\s+(?=[\"']?\w[\w&.' -]{0,24}[\"']?\s*(?:,|\n|$)))"
+    r'|\b(?P<series>(?:le?gendary|net)\s+taper\b(?![\'\u2019]s)\s*[:\-]?\s*(?=["\'(]?[a-z]\b))',
+    re.IGNORECASE)
+_SERIES_LETTER_RE = re.compile(r'["\'(]?([a-z])\b', re.IGNORECASE)
+# The words before a statement that take it back or make it about someone else.
+_STATEMENT_VOID_RE = re.compile(
+    r"(?:\b(?:not|also|never|n't|than|unlike|as|vs\.?|versus|matrix|mix|original|soundboard|"
+    r"from the|different|other|better|compared (?:to|with)|comparison (?:to|with)(?: ssrc)?)"
+    r"\s*(?:been\s+|the\s+|a\s+|recording\s+(?:than|then|from)\s+)*)$", re.IGNORECASE)
+# "net taper A LB-2911 ..." names the taper of that other LB, not of this one.
+_OTHER_LB_RE = re.compile(r'[\s"\')(,]*(?:recording\s+|version\s+)?\(?LB-?\s*\d', re.IGNORECASE)
+_DOUBT_BEFORE_RE = re.compile(
+    r'\b(?:likely|probably|possibly|maybe|perhaps|presumably|could be|might be)\W*$', re.IGNORECASE)
+_DOUBT_AFTER_RE = re.compile(
+    r'["\')\]]*\s*(?:\(?\s*\?|and there is some possib|did tape this|,?\s*\(?or\b)', re.IGNORECASE)
+_NOBODY_RE = re.compile(
+    r"^(?:(?:is|was|an?|the|some|still|currently)\s+)*(?:unid|unk|no\b|not\b|none|n a\b|anon|"
+    r"uncredited|undisclosed|withheld|identi|does not|who\b|friend|buddy|person|member|audience|"
+    r"same\b|different|another|this\b|me\b|my\b|myself|i\b|him\b|lineage|source|equipment|"
+    r"location|transfer|taper\b|various|uncertain|at time|free trade|cassette|dat\b|low gen|"
+    r"probably|identified|my source|upload|supposedly|front of|mics\b|ballpark|sony|cdr\b|hi\b|"
+    r"in 20|d7|die wal|lt de|some(?:one|body)|hce|hec|local|dolphin)", re.IGNORECASE)
+_STATED_WORDS = 5
+_LT_CODE_RE = re.compile(r'^lt[a-z]$')
+# LB's own label in front of the entry. It corrects what the uploader wrote: "LTF; ...
+# original incorrect torrent description: legendary taper D".
+_HEAD_CODE_RE = re.compile(
+    r'^\W*(?!lta\b)(lt|nt)([a-z])\b(?!\s*(?:\(?\?|remaster|collection))', re.IGNORECASE)
+# "described as 'All recorded by CB' with filenames like ...": an uploader's word about a
+# whole set of discs, not LB's about this recording.
+_QUOTED_SET_RE = re.compile(r'\ball recorded by\W*$|\ball\W*$', re.IGNORECASE)
+# "Taper: unknown": LB knows of no taper, so a name used as a label is not one either.
+_TAPER_UNKNOWN_RE = re.compile(
+    r"\btape[rd](?:\s*:|\s+by\s*:?)?\s*(?:is\s+)?"
+    r"(?:unk\w*|unidentified|not identified|no info|\?)", re.IGNORECASE)
+_LOCAL_TAPER_RE = re.compile(r'\blocal taper\b', re.IGNORECASE)
+
+
+def _named_taper(text: str) -> tuple[str | None, str]:
+    """The taper whose alias *text* starts with, and the text behind that alias.
+
+    Args:
+        text: What follows "taped by", "Taper:" and the like.
+
+    Returns:
+        ``(taper, rest)``; ``(None, text)`` when no alias we know starts it.
+    """
+    words = _normalise_alias_key(text[:80]).split()[:_STATED_WORDS]
+    for skip in ((), ("the",), ("legendary", "taper"), ("taper",)):
+        if tuple(words[:len(skip)]) != skip:
+            continue
+        for n in range(len(words), len(skip), -1):
+            key = " ".join(words[len(skip):n])
+            name = (_KNOWN_TAPER_ALIASES.get(key) or _db._STATED_TAPERS.get(key)
+                    or (key if _LT_CODE_RE.match(key) else None))
+            if not name:
+                continue
+            m = re.match(r"[^a-z0-9]*" + r"[^a-z0-9]+".join(words[:n]), text, re.IGNORECASE)
+            rest = text[m.end():] if m else ""
+            if key in _FIRST_NAMES and re.match(r'\s+["\'(]?[A-Z]', rest):
+                return None, text                    # "Steve Brothers" is not "Steve"
+            return name, rest
+    return None, text
+
+
+def stated_taper(description: str) -> tuple[str | None, bool, str] | None:
+    """The taper LB's own text states for this recording, read over the whole text.
+
+    A statement is "Taper: X", "taped / recorded / captured by X" or "legendary /
+    net taper X". One about another LB ("different than net taper A LB-2911"), a
+    denied one ("not taped by m&a") and one that names nobody ("Taper: unknown",
+    "taped by a friend") are passed over. The first that is left counts.
+
+    Args:
+        description: Entry description text.
+
+    Returns:
+        ``(taper, doubted, snippet)``: *taper* is None when a name is stated that we
+        do not know, *doubted* is True for "probably X" and "X (?)". None when the
+        text states no taper.
+    """
+    text = description or ""
+    for m in _STATEMENT_RE.finditer(text):
+        before, after = text[max(0, m.start() - 50):m.start()], text[m.end():]
+        if _STATEMENT_VOID_RE.search(before) or _QUOTED_SET_RE.search(before):
+            continue
+        letter = _SERIES_LETTER_RE.match(after) if m.group("series") else None
+        if letter:
+            code = letter.group(1).lower()
+            name: str | None = (f"lt{code}" if m.group(0).lower().startswith("l")
+                                else f"net taper {code}")
+            rest = after[letter.end():]
+        else:
+            after = after.lstrip(" \t,\"'*[(\u201c\u2018")
+            by = re.match(r'(?:taped|recorded)\s+by\s+', after, re.IGNORECASE)
+            after = after[by.end():] if by else after
+            words = _normalise_alias_key(after[:60]).split()
+            if not words or _NOBODY_RE.match(" ".join(words)):
+                continue
+            name, rest = _named_taper(after)
+            if name is None and (m.group("by") or m.group("bare") or len(words[0]) == 1):
+                # "recorded by Solomon Burke" is a song; "taped by C with ..." a private code.
+                continue
+            if name in _db._NOT_TAPER:
+                continue
+            # Dolphinsmile hides his tapers behind private codes (BP, MPH, AG, JV).
+            if (name and len(name) <= 3 and name not in _KNOWN_TAPER_ALIASES.values()
+                    and "dolphinsmile" in text.lower()):
+                continue
+        if _OTHER_LB_RE.match(rest):
+            continue
+        head = _HEAD_CODE_RE.match(text)
+        if head:
+            code = head.group(2).lower()
+            name = f"lt{code}" if head.group(1).lower() == "lt" else f"net taper {code}"
+            return name, False, re.sub(r"\s+", " ", text[:60]).strip()
+        doubted = bool(_DOUBT_BEFORE_RE.search(before) or _DOUBT_AFTER_RE.match(rest))
+        snippet = re.sub(r"\s+", " ", m.group(0) + after[:60]).strip()
+        return name, doubted, snippet
+    return None
+
+
 def _layer0_seed(rows: list[sqlite3.Row], universe: frozenset[str]) -> dict[int, dict]:
     """Seed attributions from entry_lineage.taper_normalised (spec §4.0).
 
@@ -493,13 +636,26 @@ def _layer0_seed(rows: list[sqlite3.Row], universe: frozenset[str]) -> dict[int,
     """
     attrs: dict[int, dict] = {}
     for row in rows:
-        taper_norm = row["taper_normalised"]
-        if not taper_norm or taper_norm not in universe:
-            continue
         lb = row["lb_number"]
         description = row["description"] or ""
+        stated = stated_taper(description)
+        if stated:
+            name, doubted, snippet = stated
+            if name in universe:
+                attrs[lb] = _row(name, "propagated" if doubted else "confirmed", [_evidence(
+                    "series_code_hedged" if doubted else "explicit",
+                    f"LB's text states it: \u2026{snippet}\u2026")])
+                # Dolphinsmile's "HCE CB" and "JF" are his private codes, no more than a label.
+                attrs[lb]["stated"] = not (
+                    name in SOURCE_HANDLES and "dolphinsmile" in description.lower())
+            continue
+        taper_norm = row["taper_normalised"]
+        if not taper_norm or taper_norm not in universe or taper_norm in _TRANSFER_HANDLES:
+            continue
 
         if _SERIES_CODE_RE.match(taper_norm):
+            if _LOCAL_TAPER_RE.search(description[:200]):
+                continue                             # "local taper Ca B" is not LTB
             if series_code_hedged(description, taper_norm):
                 detail = f"series code '{taper_norm}' written with a '?' in the entry"
                 attrs[lb] = _row(taper_norm, "propagated",
@@ -507,6 +663,9 @@ def _layer0_seed(rows: list[sqlite3.Row], universe: frozenset[str]) -> dict[int,
             else:
                 attrs[lb] = _row(taper_norm, "confirmed",
                                   [_evidence("series_code", f"series code '{taper_norm}'")])
+            continue
+
+        if _TAPER_UNKNOWN_RE.search(re.split(r"cribed as", description)[0][:400]):
             continue
 
         if explicit_credit(description, taper_norm):
@@ -634,6 +793,78 @@ def _mark_conflicts(attrs: dict[int, dict], members, candidates: list[tuple[int,
                       "evidence": list(evidence), "confirmed_at": None}
 
 
+def _fill_from_nearest(
+    attrs: dict[int, dict],
+    members: set[int],
+    anchors: dict[int, str],
+    same_as_adj: dict[int, list[int]],
+    derived_from_adj: dict[int, list[int]],
+    fam_members: dict[str, list[int]],
+    lb_fam_strong: dict[int, str],
+    blocked: frozenset[int] | set[int],
+    private: frozenset[int],
+) -> None:
+    """Credit the uncredited members of a contested component from their nearest statement.
+
+    Two texts can name different tapers for what LB calls one recording. Each keeps its own
+    name. An entry that names nobody takes the name of the statement it is linked to most
+    closely: LB's own "same recording as" counts as nearer than a TapeMatch family. Between
+    equally near names the one more entries state wins; a tie stays open for
+    :func:`_mark_conflicts`.
+
+    Args:
+        attrs: Attributions, extended in place.
+        members: The component.
+        anchors: LB number to taper, for its confirmed members.
+        same_as_adj: LB's "same as" links.
+        derived_from_adj: LB's "derived from" links.
+        fam_members: Recording families.
+        lb_fam_strong: The strong family of each LB.
+        blocked: Entries that never take a copied credit.
+        private: Private entries.
+    """
+    def links(lb: int) -> list[tuple[int, int, str]]:
+        out = [(v, 2, "same_as") for v in same_as_adj.get(lb, ())]
+        out += [(v, 2, "derived_from") for v in derived_from_adj.get(lb, ())]
+        out += [(v, 3, "family") for v in fam_members.get(lb_fam_strong.get(lb, ""), ())
+                if v != lb]
+        return [x for x in out if x[0] in members]
+
+    for lb in sorted(members):
+        if lb in attrs or lb in blocked:
+            continue
+        # Dijkstra over a handful of nodes; *via* is the first step's kind and neighbour.
+        best: dict[int, int] = {lb: 0}
+        heap: list[tuple[int, int, bool]] = [(0, lb, False)]
+        found: dict[str, tuple[int, bool]] = {}
+        votes: Counter[str] = Counter()
+        limit = None
+        while heap:
+            cost, node, hidden = heapq.heappop(heap)
+            if limit is not None and cost > limit:
+                break
+            if node in anchors:
+                limit = cost
+                votes[anchors[node]] += 1
+                if anchors[node] not in found or (found[anchors[node]][1] and not hidden):
+                    found[anchors[node]] = (node, hidden or node in private)
+                continue
+            for nxt, weight, _kind in links(node):
+                if nxt not in best or cost + weight <= best[nxt]:
+                    if nxt in best and cost + weight == best[nxt] and nxt not in anchors:
+                        continue
+                    best[nxt] = cost + weight
+                    heapq.heappush(heap, (cost + weight, nxt, hidden or nxt in private))
+        top = votes.most_common(2)
+        if not top or (len(top) == 2 and top[0][1] == top[1][1]):
+            continue
+        taper = top[0][0]
+        anchor, hidden = found[taper]
+        attrs[lb] = _row(taper, "propagated", [_evidence(
+            "nearest", f"nearest entry that names a taper: LB-{anchor}", via_lb=anchor,
+            via_private=(hidden or None))])
+
+
 def _propagate_strong(
     attrs: dict[int, dict],
     fam_members: dict[str, list[int]],
@@ -668,10 +899,9 @@ def _propagate_strong(
     Per component: exactly one confirmed taper -> flood-fill it (BFS) to every
     unattributed member, tier='propagated' (already-propagated nodes push too,
     per spec §4.2 — the BFS frontier includes them). Zero confirmed tapers ->
-    no anchor, skip. Two+ confirmed tapers, or a confirmed taper contradicted
-    by an existing (non-confirmed) attribution in the same component -> do not
-    propagate into the contested region; mark unattributed members conflict=1
-    and leave existing rows untouched (spec §4.2 Conflicts).
+    no anchor, skip. Two+ confirmed tapers -> each entry keeps its own, an
+    uncredited one takes the nearest (:func:`_fill_from_nearest`), and only a
+    tie is marked conflict=1.
     """
     dsu = _DSU()
     lb_fam_strong: dict[int, str] = {}
@@ -699,9 +929,22 @@ def _propagate_strong(
     for members in groups.values():
         confirmed = [(lb, attrs[lb]["taper"]) for lb in members
                      if lb in attrs and attrs[lb]["tier"] == "confirmed"]
+        # What the text states ("Taper: X", a series code) or a curator decided outranks a
+        # name that only labels a tape ("cb master", "Holy Grail recording", "JT series").
+        # On the same recording the label gives way.
+        strong = [(lb, t) for lb, t in confirmed if attrs[lb].get("stated")
+                  or attrs[lb]["confirmed_at"] or _SERIES_CODE_RE.match(t)]
+        if strong and len(strong) < len(confirmed) and len({t for _, t in confirmed}) > 1:
+            keep = {t for _, t in strong}
+            for lb, taper in confirmed:
+                if (lb, taper) not in strong and taper not in keep:
+                    del attrs[lb]
+            confirmed = [(lb, t) for lb, t in confirmed if lb in attrs]
         confirmed_tapers = {t for _, t in confirmed}
 
         if len(confirmed_tapers) >= 2:
+            _fill_from_nearest(attrs, members, dict(confirmed), same_as_adj, derived_from_adj,
+                               fam_members, lb_fam_strong, blocked, private)
             _mark_conflicts(attrs, members, confirmed, blocked)
             continue
         if not confirmed_tapers:
