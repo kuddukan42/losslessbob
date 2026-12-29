@@ -253,6 +253,7 @@ NON_DECISION_KEYS: frozenset[str] = frozenset({
     "drift_links.min_crowd_share",
     "drift_links.search_gaps",
     "drift_links.join_silent",
+    "drift_links.silent_min_median",
 })
 
 

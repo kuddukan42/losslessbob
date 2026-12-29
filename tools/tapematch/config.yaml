@@ -574,3 +574,4 @@ drift_links:
   min_crowd_share: 0.8    # applause correlation as a share of the music's
   search_gaps: true       # also find discs or tracks in another order, ~1 min a pair; 2026-12-29: +60 of 444 same, +0 of 300 different
   join_silent: false      # also join pairs LB says nothing about; off until tj has seen the list
+  silent_min_median: 0.65 # min_median for those: at 0.45 5 of 78 pairs by different confirmed tapers pass, at 0.65 1 (2026-12-29)

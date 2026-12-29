@@ -462,8 +462,11 @@ def _split_cannot_links(
     return out
 
 
-def _drift_bars(config_path: Path = _SHIPPED_CONFIG_PATH) -> "tuple[float, float, bool] | None":
-    """``(min_median, min_crowd_share, join_silent)`` from config.yaml, None when off."""
+def _drift_bars(config_path: Path = _SHIPPED_CONFIG_PATH) -> "tuple[float, float, float | None] | None":
+    """``(min_median, min_crowd_share, silent_min_median)`` from config.yaml, None when off.
+
+    The last is None unless ``join_silent`` is on.
+    """
     import yaml
 
     try:
@@ -475,7 +478,18 @@ def _drift_bars(config_path: Path = _SHIPPED_CONFIG_PATH) -> "tuple[float, float
     if not block.get("enabled"):
         return None
     return (float(block["min_median"]), float(block["min_crowd_share"]),
-            bool(block.get("join_silent")))
+            float(block["silent_min_median"]) if block.get("join_silent") else None)
+
+
+def _confirmed_tapers(
+    conn: sqlite3.Connection, members_by_family: "dict[int, list[int]]",
+) -> "dict[int, str]":
+    """``{lb_number: taper}`` of these recordings, confirmed and undisputed credits only."""
+    lbs = [lb for members in members_by_family.values() for lb in members]
+    return {r[0]: r[1] for r in conn.execute(
+        "SELECT lb_number, taper_normalised FROM taper_attributions "
+        "WHERE confidence = 'confirmed' AND conflict = 0 "
+        f"AND lb_number IN ({','.join('?' * len(lbs))})", lbs)}  # noqa: S608 — placeholders
 
 
 def _has_drift_scores(obs_conn: sqlite3.Connection) -> bool:
@@ -491,16 +505,19 @@ def _join_drift_links(
     run_id: str,
     members_by_family: "dict[int, list[int]]",
     cannot: "set[frozenset[int]]",
+    tapers: "dict[int, str]",
 ) -> "tuple[dict[int, list[int]], list[tuple[int, int, float]]]":
     """Join families whose pair LB calls the same and the drift matcher confirms (TODO-388).
 
     The matcher follows a tape whose speed drifts, which the run's own correlation
     cannot. A link counts when the run holds the pair as ``lb_says_same = 1`` and its
     ``drift_scores`` row clears both bars; with ``drift_links.join_silent`` a pair LB
-    says nothing about counts too. Links are taken best first, LB's own ones before the
-    silent ones; one that would
+    says nothing about counts too, from ``silent_min_median`` on: with no word from LB
+    most pairs are different tapes, so a middling score is more often wrong than right.
+    Links are taken best first, LB's own ones before the silent ones; one that would
     put a curator cannot-link pair, or a pair LB calls different, in one family for
-    the first time is skipped.
+    the first time is skipped, and a silent one also when it would join two
+    confirmed tapers.
 
     Args:
         obs_conn: Open observations.db connection.
@@ -508,6 +525,7 @@ def _join_drift_links(
         run_id: The date's chosen run.
         members_by_family: ``{family_id: [lb, ...]}``, after any curator split.
         cannot: Output of :func:`_human_cannot_links`.
+        tapers: Output of :func:`_confirmed_tapers`.
 
     Returns:
         The new membership map and the links used, as ``(lb_a, lb_b, median)``.
@@ -525,9 +543,10 @@ def _join_drift_links(
     says = [(frozenset((r["lb_a"], r["lb_b"])), r["lb_says_same"]) for r in obs_conn.execute(
         "SELECT lb_a, lb_b, lb_says_same FROM pairs WHERE run_id = ?", (run_id,))]
     claimed = {pair for pair, same in says if same == 1}
-    silent = {pair for pair, same in says if same is None} - claimed if settings[2] else set()
+    silent = {pair for pair, same in says if same is None} - claimed if settings[2] is not None else set()
     links = ([r for r in links if frozenset((r["lb_a"], r["lb_b"])) in claimed]
-             + [r for r in links if frozenset((r["lb_a"], r["lb_b"])) in silent])
+             + [r for r in links if frozenset((r["lb_a"], r["lb_b"])) in silent
+                and r["median"] >= settings[2]])
     apart = set(cannot) | {pair for pair, same in says if same == 0}
     out = {fam: list(lbs) for fam, lbs in members_by_family.items()}
     family_of = {lb: fam for fam, lbs in out.items() for lb in lbs}
@@ -538,7 +557,10 @@ def _join_drift_links(
             continue
         if fam_a != fam_b:
             clash = [(a, b) for a in out[fam_a] for b in out[fam_b]
-                     if frozenset((a, b)) in apart]
+                     if frozenset((a, b)) in apart
+                     or (frozenset((row["lb_a"], row["lb_b"])) in silent
+                         and tapers.get(a, "") != tapers.get(b, "")
+                         and a in tapers and b in tapers)]
             if clash:
                 log.info("tapematch sync: %s drift link %s/%s skipped, it would join %s",
                          concert_date, row["lb_a"], row["lb_b"], clash)
@@ -587,7 +609,8 @@ def _sync_one_date(
     if cannot:
         members_by_family = _split_cannot_links(obs_conn, run_id, members_by_family, cannot)
     members_by_family, drift_links = _join_drift_links(
-        obs_conn, concert_date, run_id, members_by_family, cannot)
+        obs_conn, concert_date, run_id, members_by_family, cannot,
+        _confirmed_tapers(conn, members_by_family))
 
     families = {
         fam_id: sorted(set(lbs))
@@ -893,7 +916,8 @@ def _sync_pairs_for_date(
         if cannot:
             members = _split_cannot_links(obs_conn, run_id, members, cannot)
         members, drift_links = _join_drift_links(
-            obs_conn, concert_date, run_id, members, cannot)
+            obs_conn, concert_date, run_id, members, cannot,
+            _confirmed_tapers(conn, members))
     joined = {lb: fam for fam, lbs in members.items() for lb in lbs} if drift_links else {}
     drift_corr = {(a, b): m for a, b, m in drift_links}
 

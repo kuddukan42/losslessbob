@@ -784,7 +784,8 @@ def test_split_cannot_links_cuts_chain_and_leaves_other_families():
 # ── drift links (TODO-388) ───────────────────────────────────────────────────
 
 
-def _sync_with_drift(scores, pairs, judged=None, enabled=True, monkeypatch=None):
+def _sync_with_drift(scores, pairs, judged=None, enabled=True, monkeypatch=None,
+                     tapers=None):
     """Sync four one-tape families with ``drift_scores`` rows; return (families, same pairs)."""
     db_path, tmp_dir = _make_app_db()
     run, date = "20260101_000000", "1991-01-01"
@@ -809,9 +810,14 @@ def _sync_with_drift(scores, pairs, judged=None, enabled=True, monkeypatch=None)
                         [(date, *s) for s in scores])
         obs.commit()
         obs.close()
+        conn = db.get_connection(db_path)
+        conn.executemany(
+            "INSERT INTO taper_attributions(lb_number, taper_normalised, confidence, "
+            "evidence_json) VALUES(?, ?, ?, '[]')",
+            [(lb, *credit) for lb, credit in (tapers or {}).items()])
+        conn.commit()
         assert sync_tapematch_families(db_path, obs_path)["errors"] == []
         assert sync_tapematch_pairs(db_path, obs_path)["errors"] == []
-        conn = db.get_connection(db_path)
         fams = {r[0] for r in conn.execute(
             "SELECT fam_id FROM tapematch_family_meta WHERE member_count > 1")}
         same = {(r[0], r[1]) for r in conn.execute(
@@ -847,17 +853,37 @@ def test_drift_link_never_joins_tapes_lb_or_the_curator_keeps_apart():
 def test_silent_pairs_join_only_when_switched_on(monkeypatch):
     pairs = [(10, 20, None), (20, 30, 0), (30, 40, None)]
     scores = [(10, 20, 0.9, 1.0), (20, 30, 0.9, 1.0), (30, 40, 0.9, 0.5)]
-    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, False))
+    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, None))
     assert _sync_with_drift(scores, pairs)[0] == set()
-    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, True))
+    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, 0.65))
     assert _sync_with_drift(scores, pairs)[0] == {"1991-01-01#10-20"}
 
 
 def test_a_silent_link_yields_to_one_lb_names(monkeypatch):
     """20 fits 10 (LB says same) and 30 (silent, better score); 10 and 30 are different."""
-    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, True))
+    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, 0.65))
     pairs = [(10, 20, 1), (20, 30, None), (10, 30, 0)]
     fams, _ = _sync_with_drift([(10, 20, 0.5, 1.0), (20, 30, 0.9, 1.0)], pairs)
+    assert fams == {"1991-01-01#10-20"}
+
+
+def test_silent_pairs_need_a_higher_score(monkeypatch):
+    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, 0.65))
+    scores = [(10, 20, 0.6, 1.0), (30, 40, 0.6, 1.0)]
+    fams, _ = _sync_with_drift(scores, [(10, 20, None), (30, 40, 1)])
+    assert fams == {"1991-01-01#30-40"}
+
+
+def test_silent_pairs_never_join_two_confirmed_tapers(monkeypatch):
+    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, 0.65))
+    scores = [(10, 20, 0.9, 1.0), (30, 40, 0.9, 1.0)]
+    two = {10: ("bach", "confirmed"), 20: ("hhtfp", "confirmed")}
+    guess = {30: ("bach", "confirmed"), 40: ("hhtfp", "inferred")}
+    fams, same = _sync_with_drift(scores, [(10, 20, None), (30, 40, None)],
+                                  tapers={**two, **guess})
+    assert fams == {"1991-01-01#30-40"} and same == {(30, 40)}
+    # LB's own word outranks a taper credit.
+    fams, _ = _sync_with_drift(scores, [(10, 20, 1)], tapers=two)
     assert fams == {"1991-01-01#10-20"}
 
 
