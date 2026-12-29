@@ -1,4 +1,5 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
+Added: tools/wtrf_reseed.py: seeds a retired WTRF torrent again when our files now complete it, so its topic needs no repost; dry run by default, a short one stays in the queue (TODO-376)
 Added: backend/sidecar_rebuild.py: small text files a torrent lacks (.md5, .ffp, other line endings) are rebuilt when seeding and used only if the torrent's piece hashes accept them; completes about 1 in 5 torrents short of nothing but small files (TODO-376)
 Added: tapematch sync: drift_links.join_silent also joins pairs LB says nothing about when the drift matcher confirms them, LB's own links first; off until the list is reviewed (TODO-388)
 Data: seed records match qBittorrent again: 149 TUIT and 1 WTRF record retired (replaced or deleted on the tracker), 2 WTRF torrents seed from MEDIA8 again (TODO-376); TODO-299 closed

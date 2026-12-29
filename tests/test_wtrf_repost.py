@@ -94,6 +94,78 @@ class TestFind:
         assert wr.match_kind("definitive", 0.0, "no audio found locally") == "definitive"
 
 
+def _benc(v) -> bytes:
+    if isinstance(v, int):
+        return b"i%de" % v
+    if isinstance(v, bytes):
+        return b"%d:%s" % (len(v), v)
+    if isinstance(v, list):
+        return b"l" + b"".join(map(_benc, v)) + b"e"
+    return b"d" + b"".join(_benc(k) + _benc(v[k]) for k in sorted(v)) + b"e"
+
+
+class TestReseed:
+    @pytest.fixture(autouse=True)
+    def _seeds_beside_the_collection(self, rig, monkeypatch):
+        """The rig is no real mount; put the overlays where the drive has them."""
+        monkeypatch.setattr(tracker_seed, "overlay_root_for", lambda f, o: rig["overlay"].parent)
+
+    def _retired(self, rig, second: bytes) -> tuple[dict, Path]:
+        """Retire the rig's torrent; its file wants t01 of ours and ``second``."""
+        import hashlib
+        data = b"\x01" * 3000 + second
+        pieces = b"".join(hashlib.sha1(data[i:i + 16384]).digest()
+                          for i in range(0, len(data), 16384))
+        path = rig["tmp"] / "old.torrent"
+        path.write_bytes(_benc({b"info": {
+            b"name": b"Somewhere 1990", b"piece length": 16384, b"pieces": pieces,
+            b"files": [{b"length": 3000, b"path": [b"t01.flac"]},
+                       {b"length": len(second), b"path": [b"sub", b"t02.flac"]}]}}))
+        rig["torrents"][0]["hash"] = qbittorrent.torrent_file_infohash(path)
+        conn = rig["db"].get_connection()
+        conn.execute("UPDATE wtrf_downloads SET torrent_path=?", (str(path),))
+        conn.commit()
+        [r] = wr.find_retirees()
+        assert wr.retire(r, load_protected())["ok"]
+        rig["torrents"].clear()
+        return wr.repost_rows()[0], rig["overlay"]
+
+    def _status(self, rig):
+        conn = rig["db"].get_connection()
+        return (conn.execute("SELECT status FROM wtrf_reposts").fetchone()[0],
+                conn.execute("SELECT status FROM wtrf_downloads").fetchone()[0])
+
+    def test_whole_torrent_seeds_again_from_hardlinks(self, rig):
+        row, overlay = self._retired(rig, b"\x02" * 2000)
+        before = _digest(rig["coll"])
+        res = wr.reseed(row, [], load_protected())
+        assert res["ok"] and res["folder"] == str(overlay)
+        assert ("seed", str(overlay)) in rig["calls"]
+        assert (overlay / "t01.flac").samefile(rig["coll"] / "t01.flac")
+        assert self._status(rig) == ("reseeded", "qbt_added")
+        assert _digest(rig["coll"]) == before
+
+    @pytest.mark.parametrize("second", [b"\x07" * 2000, b"\x07" * 1999],
+                             ids=["other bytes", "missing"])
+    def test_short_torrent_stays_queued_and_leaves_nothing(self, rig, second):
+        """Same size but other bytes, and no file of that size at all."""
+        row, overlay = self._retired(rig, second)
+        before = _digest(rig["coll"])
+        assert not wr.reseed(row, [], load_protected())["ok"]
+        assert not overlay.exists()
+        assert not [c for c in rig["calls"] if c[0] == "seed"]
+        assert self._status(rig) == ("queued", "retired")
+        assert _digest(rig["coll"]) == before
+
+    def test_folder_or_torrent_in_use_is_left_alone(self, rig):
+        row, overlay = self._retired(rig, b"\x02" * 2000)
+        twin = {"hash": "bb" * 20, "content_path": str(overlay)}
+        assert "in use" in wr.reseed(row, [twin], load_protected())["reason"]
+        same = {"hash": row["old_infohash"], "content_path": "/elsewhere"}
+        assert "already" in wr.reseed(row, [same], load_protected())["reason"]
+        assert self._status(rig) == ("queued", "retired")
+
+
 class TestRetire:
     def test_removes_torrent_and_overlay_and_queues(self, rig):
         before = _digest(rig["coll"])

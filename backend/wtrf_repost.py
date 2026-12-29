@@ -272,6 +272,81 @@ def retire(r: Retiree, protected: Protected) -> dict:
     return out
 
 
+# ── Seeding the old torrent again ────────────────────────────────────────────
+
+def reseed(row: dict, torrents: list[dict], protected: Protected, db_path=None) -> dict:
+    """Seed a retired topic's own torrent again, if our files now complete it.
+
+    Only a torrent that is whole counts: a short one completes nobody's
+    download, which is why it was retired. An overlay that turns out short is
+    removed again and the row stays in the repost queue.
+
+    Args:
+        row: A ``wtrf_reposts`` row in status ``queued`` or ``review``.
+        torrents: ``/api/v2/torrents/info`` rows, to keep off folders in use.
+        protected: Collection folders and mount roots (see overlay_rehome).
+        db_path: Optional DB path override.
+
+    Returns:
+        Dict with ``ok``, ``folder`` and ``reason``.
+    """
+    from backend import db
+
+    out = {"ok": False, "folder": "", "reason": ""}
+    want = (row["old_infohash"] or "").lower()
+    if any(t.get("hash", "").lower() == want for t in torrents):
+        out["reason"] = "already in qBittorrent"
+        return out
+    with db.get_connection(db_path) as conn:
+        paths = [r[0] for r in conn.execute(
+            "SELECT torrent_path FROM wtrf_downloads WHERE topic_url=? "
+            "AND torrent_path IS NOT NULL ORDER BY id DESC", (row["topic_url"],))]
+    path = next((p for p in dict.fromkeys(paths) if os.path.isfile(p)
+                 and (qbittorrent.torrent_file_infohash(p) or "").lower() == want), None)
+    if not want or path is None:
+        out["reason"] = "the retired torrent's file is gone"
+        return out
+
+    lb = int(row["lb_number"])
+    folder, _status = _collection(lb, db_path)
+    if folder is None:
+        out["reason"] = f"LB-{lb:05d} has no collection folder"
+        return out
+    opts = tracker_seed.SeedOptions(tracker=WTRF_TAG, overlay=True, refetch_sidecars=True,
+                                    max_fetch_mb=0, allow_partial_overlay=False,
+                                    allow_private=True)
+    root = tracker_seed.overlay_root_for(folder, opts)
+    name = read_torrent(path).name
+    targets = [root / name, root / f"{name} (LB-{lb:05d})"]
+    for target in targets:
+        if target.exists() or shared_with(target, want, torrents):
+            out["reason"] = f"seed folder already in use: {target}"
+            return out
+
+    res = tracker_seed.seed_torrent(lb, path, opts)
+    out.update(folder=res["folder"], reason=res["error"] or res["reason"])
+    if not res["ok"]:
+        if res["folder"]:
+            return out  # handed to qBittorrent: leave its files alone
+        for target in targets:
+            if target.is_dir() and is_overlay_dir(target):
+                try:
+                    guard_path(target, protected)
+                    _remove_tree(target, protected, allow_shared=True)
+                except GuardError as exc:
+                    out["reason"] += f"; left in place: {exc}"
+        return out
+
+    def run(c):
+        c.execute("UPDATE wtrf_reposts SET status='reseeded', error=NULL WHERE id=?", (row["id"],))
+        c.execute("UPDATE wtrf_downloads SET status='qbt_added', error=NULL, seed_folder=?, "
+                  "qbt_added_at=CURRENT_TIMESTAMP WHERE topic_url=? AND torrent_path=?",
+                  (res["folder"], row["topic_url"], path))
+    _write(run)
+    out["ok"] = True
+    return out
+
+
 # ── Reposting ────────────────────────────────────────────────────────────────
 
 def repost_rows(status: str = "queued", lb_number: int | None = None,

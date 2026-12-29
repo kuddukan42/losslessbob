@@ -349,6 +349,7 @@ losslessbob/
 │   ├── tuit_sync.py          # CLI: sync TUIT recordings into tuit_recordings; --fetch-torrents / --seed adds to qBittorrent pointed at the existing collection (TODO-314); --sync-tours / --sync-venues fill tuit_shows + tuit_venues; --sync-songs fills tuit_songs + tuit_song_performances
 │   ├── overlay_rehome.py     # CLI: move seed overlays to the drive their LB now lives on. Dry run by default (every link/copy/delete with full paths); --apply one overlay at a time, stops at the first error; --lb N, --brief, --limit. Log: data/logs/overlay_rehome.log (TODO-376)
 │   ├── wtrf_retire.py        # CLI: retire incomplete WTRF torrents older than --min-age-days (30); dry run lists them + writes data/logs/wtrf_retire_<ts>.csv; --apply [--limit N] (TODO-376)
+│   ├── wtrf_reseed.py        # CLI: seeds retired WTRF torrents again when our files complete them 100% (backend/wtrf_repost.py reseed); IDS.txt [--limit N]; dry run by default, --apply backs up the DB first; row becomes 'reseeded' (TODO-376)
 │   ├── wtrf_repost.py        # CLI: work the wtrf_reposts queue by hand — list [--status], approve/skip LB|URL, post --next N|--lb N|--topic URL [--apply] prints each reply's URL (TODO-376)
 │   ├── tuit_reconcile.py     # CLI: read-only TUIT vs entries report -> docs/tuit_reconcile.md (TODO-332/339); --fill stages additive values in corrections (decided_by='tuit_reconcile'), dry run unless --apply (backup + audit JSONL); --revert
 │   ├── tuit_upload.py        # CLI: post one recording to TUIT and seed it. Dry run by default (fields, .torrent, clip, spectrogram, warnings, blockers); --apply is the only flag that sends. --no-torrent, --no-media, --set FIELD=VALUE, --allow CODE to overrule category/duplicate_lb/lb_mismatch, --no-seed, --paused (TODO-343)
@@ -657,7 +658,7 @@ Written by `tools/wtrf_retire.py` (one row per retired topic) and `tools/wtrf_re
 | progress | REAL | How far it got (0–1) |
 | shortfall | TEXT | Why it was short |
 | match | TEXT | `'definitive'`, `'content'` (≥90% of bytes matched ours) or `'suspect'` |
-| status | TEXT NOT NULL | `'queued'`, `'review'`, `'held_private'`, `'posted'`, `'unverified'`, `'failed'`, `'skipped'` |
+| status | TEXT NOT NULL | `'queued'`, `'review'`, `'held_private'`, `'posted'`, `'reseeded'`, `'unverified'`, `'failed'`, `'skipped'` |
 | torrent_path / new_infohash | TEXT | Replacement torrent |
 | post_url | TEXT | The reply on WTRF |
 | error | TEXT | |
