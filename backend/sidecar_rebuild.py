@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import itertools
 import logging
-import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -27,31 +26,37 @@ AUDIO_EXTS = (".flac", ".shn", ".wav", ".ape")
 TEXT_EXTS = (".txt", ".md5", ".ffp", ".st5", ".nfo", ".log")
 MAX_TEXT = 256 * 1024
 MAX_COMBOS = 4000
-_HASH_LINE = re.compile(r"^([0-9a-fA-F]{32})\s+\*?(.+?)\s*$")
-_FFP_LINE = re.compile(r"^(.+?):([0-9a-fA-F]{32})\s*$")
+#: Files besides the audio a checksum list may name; all their subsets are tried.
+MAX_OTHERS = 14
+MAX_SUBSETS = 20
 
 
-def read_checksums(texts: Iterable[bytes]) -> tuple[dict[str, str], dict[str, str]]:
-    """Collect ``{file name: md5}`` and ``{file name: ffp}`` from checksum texts.
+class Digests:
+    """MD5s and FLAC fingerprints of the files we hold, each worked out when asked for."""
 
-    Args:
-        texts: Contents of ``.md5`` / ``.ffp`` / lbdir files.
+    def __init__(self, sources: Mapping[int, Path]) -> None:
+        self._sources = sources
+        self._cache: dict[tuple[str, int], str | None] = {}
 
-    Returns:
-        The two mappings, keyed by lower-case base name. A name listed with two
-        values is left out: there is no telling which one is meant.
-    """
-    md5: dict[str, set[str]] = {}
-    ffp: dict[str, set[str]] = {}
-    for blob in texts:
-        for line in blob.decode("cp1252", "replace").splitlines():
-            for rx, store, key, val in ((_HASH_LINE, md5, 2, 1), (_FFP_LINE, ffp, 1, 2)):
-                if m := rx.match(line):
-                    name = re.split(r"[\\/]", m[key])[-1].lower()
-                    store.setdefault(name, set()).add(m[val].lower())
-                    break
-    return ({k: next(iter(v)) for k, v in md5.items() if len(v) == 1},
-            {k: next(iter(v)) for k, v in ffp.items() if len(v) == 1})
+    def get(self, kind: str, index: int) -> str | None:
+        """Return the ``"md5"`` or ``"ffp"`` of one torrent file, None if we cannot."""
+        if (kind, index) not in self._cache:
+            self._cache[kind, index] = self._read(kind, index)
+        return self._cache[kind, index]
+
+    def _read(self, kind: str, index: int) -> str | None:
+        path = self._sources.get(index)
+        if path is None:
+            return None
+        try:
+            with path.open("rb") as fh:
+                if kind == "md5":
+                    return hashlib.file_digest(fh, "md5").hexdigest()
+                head = fh.read(42)
+        except OSError:
+            return None
+        # "fLaC", a 4-byte block header, then STREAMINFO: its last 16 bytes are the MD5.
+        return head[26:42].hex() if head[:4] == b"fLaC" and len(head) == 42 else None
 
 
 def text_variants(data: bytes) -> set[bytes]:
@@ -65,49 +70,60 @@ def text_variants(data: bytes) -> set[bytes]:
     return out
 
 
-def checksum_lists(names: list[str], values: Mapping[str, str], size: int,
-                   fingerprint: bool, extras: list[str] | None = None) -> list[bytes]:
+def _subsets(lengths: list[int], total: int) -> list[tuple[int, ...]]:
+    """Index sets of ``lengths`` that add up to ``total``, the smallest sets first."""
+    if total < 0:
+        return []
+    return [c for k in range(len(lengths) + 1)
+            for c in itertools.combinations(range(len(lengths)), k)
+            if sum(lengths[i] for i in c) == total][:MAX_SUBSETS]
+
+
+def checksum_lists(audio: list[tuple[int, str]], others: list[tuple[int, str]], size: int,
+                   kind: str, digests: Digests) -> list[bytes]:
     """Write a checksum list in the usual layouts, keeping those of ``size`` bytes.
 
+    A list covers every audio file and possibly some of the other files. Its length
+    follows from the names alone, so a checksum is only worked out for a layout
+    that fits.
+
     Args:
-        names: Audio file paths in torrent order, relative to the list's folder.
-        values: ``{lower-case base name: checksum}``.
+        audio: ``(torrent file index, path in the list)`` in torrent order.
+        others: The same for files that may be listed too.
         size: Exact size wanted.
-        fingerprint: ``name:value`` lines instead of ``value  name``.
-        extras: Other files that may be listed too (at most two are tried).
+        kind: ``"md5"`` (``value  name``) or ``"ffp"`` (``name:value``).
+        digests: Where the checksums come from.
 
     Returns:
         Candidate contents, possibly none.
     """
-    def key(name: str) -> str:
-        return re.split(r"[\\/]", name)[-1].lower()
-
-    if not names or any(key(n) not in values for n in names):
+    if not audio:
         return []
-    extras = [e for e in (extras or []) if key(e) in values][:12]
-    rank = {name: n for n, name in enumerate(values)}
+    others = others[:MAX_OTHERS] if kind == "md5" else []
     out: list[bytes] = []
-    groups = [()] + [c for k in (1, 2) for c in itertools.combinations(extras, k)]
-    for group, sep, nl, closed in itertools.product(
-            groups, (":",) if fingerprint else ("  ", " *", " ", "\t"),
-            ("\n", "\r\n"), (True, False)):
-        every = [*names, *group]
-        # One byte a character in cp1252, so the length is known before writing.
-        length = sum(len(n) + 32 + len(sep) for n in every)
-        if length + len(nl) * (len(every) - (not closed)) != size:
-            continue
-        orders = (every, [*group, *names], sorted(every, key=str.lower),
-                  sorted(every, key=lambda n: rank[key(n)]))
-        for order, slash in itertools.product(orders, ("/", "\\")):
-            shown = [(n.replace("/", slash), values[key(n)]) for n in order]
-            lines = [f"{n}{sep}{v}" if fingerprint else f"{v}{sep}{n}" for n, v in shown]
-            body = nl.join(lines) + (nl if closed else "")
-            out.append(body.encode("cp1252", "replace"))
+    for sep, nl, closed in itertools.product(
+            (":",) if kind == "ffp" else ("  ", " *", " ", "\t"), ("\n", "\r\n"), (True, False)):
+        # One byte a character in cp1252, so names give the length.
+        line = 32 + len(sep) + len(nl)
+        rest = size + (0 if closed else len(nl)) - sum(len(n) + line for _i, n in audio)
+        for chosen in _subsets([len(n) + line for _i, n in others], rest):
+            group = [others[c] for c in chosen]
+            every = [*audio, *group]
+            values = {i: digests.get(kind, i) for i, _n in every}
+            if None in values.values():
+                continue
+            orders = (every, [*group, *audio], sorted(every, key=lambda e: e[1].lower()),
+                      sorted(every, key=lambda e: e[1]), sorted(every))
+            for order, slash in itertools.product(orders, ("/", "\\")):
+                lines = [f"{n}{sep}{values[i]}" if kind == "ffp" else f"{values[i]}{sep}{n}"
+                         for i, n in ((i, n.replace("/", slash)) for i, n in order)]
+                body = nl.join(lines) + (nl if closed else "")
+                out.append(body.encode("cp1252", "replace"))
     return list(dict.fromkeys(out))
 
 
 def guesses(info: TorrentInfo, index: int, texts: Mapping[Path, bytes],
-            md5: Mapping[str, str], ffp: Mapping[str, str]) -> list[bytes]:
+            digests: Digests) -> list[bytes]:
     """Every content we can offer for one missing file, each of the exact size."""
     rel, size = info.files[index]
     if size > MAX_TEXT:
@@ -117,15 +133,19 @@ def guesses(info: TorrentInfo, index: int, texts: Mapping[Path, bytes],
     for data in texts.values():
         if abs(len(data) - size) <= max(400, size // 4):
             out += [v for v in text_variants(data) if len(v) == size]
-    if ext in (".md5", ".ffp", ".txt", ".st5"):
-        for base in {here, Path(Path(rel).parts[0])}:
-            inside = [Path(p).relative_to(base).as_posix() for p, _s in info.files
-                      if Path(p).is_relative_to(base)]
-            audio = [p for p in inside if p.lower().endswith(AUDIO_EXTS)]
-            other = [p for p in inside if not p.lower().endswith(AUDIO_EXTS)]
-            for names in (audio, [Path(p).name for p in audio]):
-                out += checksum_lists(names, md5, size, False, other)
-                out += checksum_lists(names, ffp, size, True)
+    if ext not in (".md5", ".ffp", ".txt", ".st5"):
+        return list(dict.fromkeys(out))
+    for base in dict.fromkeys((here, Path(Path(rel).parts[0]))):
+        inside = [(i, Path(p).relative_to(base).as_posix())
+                  for i, (p, _s) in enumerate(info.files)
+                  if i != index and Path(p).is_relative_to(base)]
+        audio = [e for e in inside if e[1].lower().endswith(AUDIO_EXTS)]
+        other = [e for e in inside if not e[1].lower().endswith(AUDIO_EXTS)]
+        for short in (False, True):
+            def named(entries: list[tuple[int, str]], short: bool = short) -> list[tuple[int, str]]:
+                return [(i, Path(n).name) for i, n in entries] if short else entries
+            for kind in ("md5", "ffp"):
+                out += checksum_lists(named(audio), named(other), size, kind, digests)
     return list(dict.fromkeys(out))
 
 
@@ -150,7 +170,7 @@ def rebuild(info: TorrentInfo, sources: Mapping[int, Path],
     missing = [i for i in range(len(info.files)) if i not in sources and info.files[i][1]]
     if not missing:
         return {}
-    md5, ffp = read_checksums(texts.values())
+    digests = Digests(sources)
     runs: list[list[int]] = []
     for i in missing:
         if runs and ranges[i][0] <= ranges[runs[-1][-1]][1]:
@@ -178,7 +198,7 @@ def rebuild(info: TorrentInfo, sources: Mapping[int, Path],
 
     found: dict[int, bytes] = {}
     for run in runs:
-        options = [guesses(info, i, texts, md5, ffp) for i in run]
+        options = [guesses(info, i, texts, digests) for i in run]
         total = 1
         for o in options:
             total *= len(o)

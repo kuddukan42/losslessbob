@@ -1,5 +1,9 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
 Added: tools/wtrf_reseed.py: seeds a retired WTRF torrent again when our files now complete it, so its topic needs no repost; dry run by default, a short one stays in the queue (TODO-376)
+Changed: backend/sidecar_rebuild.py: a missing checksum list is rebuilt from our own files' MD5s and FLAC headers, also when it names text files or two discs use the same track names (TODO-376)
+Fixed: backend/wtrf_repost.py: a post whose torrent file was replaced after ours was retired can be seeded again with the file saved now, unless that torrent belongs to another row (TODO-376)
+Fixed: tools/wtrf_reseed.py: only real errors count towards its early stop, not torrents refused for their content
+Fixed: backend/qbittorrent.py: a torrent file with a misspelt tracker address had no infohash, so it could not be seeded or found; the hash is now taken over the file's own bytes (TODO-376)
 Fixed: seeding: a small file of the right size but other content is found before the seed folder is built (one read of its pieces, not of the whole recording) and rebuilt if possible (TODO-376)
 Fixed: backend/seed_overlay.py: the 100,000 saved LB site files are indexed once, not for every torrent; planning a seed folder is about ten times faster
 Added: backend/sidecar_rebuild.py: small text files a torrent lacks (.md5, .ffp, other line endings) are rebuilt when seeding and used only if the torrent's piece hashes accept them; completes about 1 in 5 torrents short of nothing but small files (TODO-376)

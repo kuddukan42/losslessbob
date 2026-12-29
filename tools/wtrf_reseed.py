@@ -73,13 +73,15 @@ def main() -> int:
             res = wr.reseed(r, wr.qbt_torrents(), protected)
         except Exception as exc:  # noqa: BLE001 - one bad torrent must not end the run
             log.exception("LB-%05d", r["lb_number"])
-            res = {"ok": False, "reason": repr(exc)}
+            res = {"ok": False, "reason": repr(exc), "broken": True}
         done += res["ok"]
-        failures = 0 if res["ok"] else failures + 1
+        # Refused for its content is an answer; an exception or a qBittorrent error is not.
+        broken = res.get("broken") or (not res["ok"] and res["folder"])
+        failures = failures + 1 if broken else 0
         log.info("[%d/%d] LB-%05d %s: %s", n, len(rows), r["lb_number"],
                  "SEEDING" if res["ok"] else "skipped", res["reason"])
-        if failures >= 15:
-            log.error("15 failures in a row, stopping")
+        if failures >= 5:
+            log.error("5 errors in a row, stopping")
             return 1
     log.info("%d of %d seeding again", done, len(rows))
     return 0

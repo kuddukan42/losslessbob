@@ -65,9 +65,31 @@ def test_neighbours_are_only_accepted_together(show, tmp_path):
     assert _run(info, folder, scratch, tmp_path)[0] == 0
 
 
-def test_a_name_with_two_checksums_is_left_out():
-    md5, _ = sr.read_checksums([b"0" * 32 + b"  a.flac\n", b"1" * 32 + b" *disc2/a.flac\n"])
-    assert md5 == {}
+def test_list_with_text_files_and_track_names_used_twice(tmp_path):
+    """Two discs both have a t01.flac, and the list names the info file as well."""
+    folder, scratch = tmp_path / "LB", tmp_path / "scratch"
+    scratch.mkdir()
+    files = {"d1/t01.flac": b"a" * 3000, "d2/t01.flac": b"b" * 2500, "info.txt": b"Toronto\r\n"}
+    for name, data in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(data)
+    wanted = "".join(f"{hashlib.md5(d).hexdigest()} *{n}\r\n".replace("/", "\\")
+                     for n, d in files.items()).encode()
+    info = _torrent([*files.items(), ("all.md5", wanted)])
+    n, plan = _run(info, folder, scratch, tmp_path)
+    assert n == 1 and plan.fetch_bytes == 0
+
+
+def test_fingerprint_list_is_read_from_the_flac_headers(tmp_path):
+    folder, scratch = tmp_path / "LB", tmp_path / "scratch"
+    folder.mkdir()
+    scratch.mkdir()
+    audio = {f"t0{k}.flac": b"fLaC" + bytes(22) + bytes([k]) * 16 + b"x" * 2000 for k in (1, 2)}
+    for name, data in audio.items():
+        (folder / name).write_bytes(data)
+    wanted = "\n".join(f"{n}:{bytes([int(n[2])]).hex() * 16}" for n in audio).encode()
+    n, plan = _run(_torrent([*audio.items(), ("show.ffp", wanted)]), folder, scratch, tmp_path)
+    assert n == 1 and plan.fetch_bytes == 0
 
 
 def test_right_size_but_wrong_content_is_replaced_or_named(show, tmp_path):

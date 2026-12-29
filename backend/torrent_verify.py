@@ -167,6 +167,36 @@ def _check_segments(parts: list[str], name: str) -> None:
             raise BencodeError(f"unsafe path in torrent {name!r}: {part!r}")
 
 
+def read_infohash(torrent_path: str | Path) -> str:
+    """Return a .torrent's infohash, taken over the info dict's own bytes.
+
+    Nothing else in the file matters, so a torrent with, say, a misspelt tracker
+    address still has one.
+
+    Args:
+        torrent_path: Path to the .torrent.
+
+    Returns:
+        40-char lowercase hex infohash.
+
+    Raises:
+        BencodeError: If the file is not a readable torrent.
+    """
+    try:
+        raw = Path(torrent_path).read_bytes()
+    except OSError as exc:
+        raise BencodeError(f"cannot read {torrent_path}: {exc}") from exc
+    if raw[:1] != b"d":
+        raise BencodeError("a torrent is a dict")
+    pos = 1
+    while raw[pos:pos + 1] not in (b"e", b""):
+        key, start = _decode(raw, pos)
+        _value, pos = _decode(raw, start)
+        if key == b"info":
+            return hashlib.sha1(raw[start:pos]).hexdigest()
+    raise BencodeError("no info dict in torrent")
+
+
 def read_torrent(torrent_path: str | Path) -> TorrentInfo:
     """Parse a .torrent file.
 

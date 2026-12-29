@@ -293,18 +293,26 @@ def reseed(row: dict, torrents: list[dict], protected: Protected, db_path=None) 
     from backend import db
 
     out = {"ok": False, "folder": "", "reason": ""}
-    want = (row["old_infohash"] or "").lower()
-    if any(t.get("hash", "").lower() == want for t in torrents):
-        out["reason"] = "already in qBittorrent"
-        return out
     with db.get_connection(db_path) as conn:
         paths = [r[0] for r in conn.execute(
             "SELECT torrent_path FROM wtrf_downloads WHERE topic_url=? "
             "AND torrent_path IS NOT NULL ORDER BY id DESC", (row["topic_url"],))]
-    path = next((p for p in dict.fromkeys(paths) if os.path.isfile(p)
-                 and (qbittorrent.torrent_file_infohash(p) or "").lower() == want), None)
-    if not want or path is None:
-        out["reason"] = "the retired torrent's file is gone"
+        others = {(r[0] or "").lower() for r in conn.execute(
+            "SELECT old_infohash FROM wtrf_reposts WHERE id<>?", (row["id"],))}
+    # Newest first: a file saved after the retired one is what the post offers now.
+    hashes = {p: h for p in dict.fromkeys(paths)
+              if os.path.isfile(p) and (h := qbittorrent.torrent_file_infohash(p))}
+    if not hashes:
+        out["reason"] = "the topic's torrent file is gone"
+        return out
+    old = (row["old_infohash"] or "").lower()
+    path = next((p for p, h in hashes.items() if h == old), next(iter(hashes)))
+    want = hashes[path]
+    if want != old and want in others:
+        out["reason"] = "the topic's torrent belongs to another row"
+        return out
+    if any(t.get("hash", "").lower() == want for t in torrents):
+        out["reason"] = "already in qBittorrent"
         return out
 
     lb = int(row["lb_number"])
@@ -338,7 +346,8 @@ def reseed(row: dict, torrents: list[dict], protected: Protected, db_path=None) 
         return out
 
     def run(c):
-        c.execute("UPDATE wtrf_reposts SET status='reseeded', error=NULL WHERE id=?", (row["id"],))
+        c.execute("UPDATE wtrf_reposts SET status='reseeded', error=NULL, new_infohash=? "
+                  "WHERE id=?", (want, row["id"]))
         c.execute("UPDATE wtrf_downloads SET status='qbt_added', error=NULL, seed_folder=?, "
                   "qbt_added_at=CURRENT_TIMESTAMP WHERE topic_url=? AND torrent_path=?",
                   (res["folder"], row["topic_url"], path))

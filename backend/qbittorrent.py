@@ -16,6 +16,7 @@ from pathlib import Path
 import requests
 
 from backend import db
+from backend.torrent_verify import read_infohash
 
 logger = logging.getLogger(__name__)
 
@@ -1072,8 +1073,7 @@ def torrent_file_infohash(torrent_path: str | Path) -> str | None:
         40-char lowercase hex infohash, or None.
     """
     try:
-        from torf import Torrent
-        return str(Torrent.read(str(torrent_path)).infohash).lower()
+        return read_infohash(torrent_path)
     except Exception as exc:
         logger.warning("Cannot read infohash from %s: %s", torrent_path, exc)
         return None

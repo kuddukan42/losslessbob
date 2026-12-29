@@ -159,6 +159,29 @@ class TestReseed:
         assert self._status(rig) == ("queued", "retired")
         assert _digest(rig["coll"]) == before
 
+    def test_a_topic_whose_torrent_was_replaced_seeds_the_new_one(self, rig):
+        row, _overlay = self._retired(rig, b"\x02" * 2000)
+        row["old_infohash"] = "cc" * 20
+        assert wr.reseed(row, [], load_protected())["ok"]
+        assert self._status(rig) == ("reseeded", "qbt_added")
+
+    def test_a_replaced_torrent_of_another_row_is_left_to_that_row(self, rig, monkeypatch):
+        row, _overlay = self._retired(rig, b"\x02" * 2000)
+        row["id"], row["old_infohash"] = row["id"] + 1000, "cc" * 20
+        res = wr.reseed(row, [], load_protected())
+        assert not res["ok"] and "another row" in res["reason"]
+
+    def test_infohash_survives_a_misspelt_tracker(self, tmp_path):
+        info = {b"name": b"x", b"piece length": 16384, b"pieces": b"", b"length": 0, b"zz": 1}
+        a, b = tmp_path / "a.torrent", tmp_path / "b.torrent"
+        a.write_bytes(_benc({b"announce": b"http://t/announce", b"info": info}))
+        b.write_bytes(_benc({b"announce": b".udp://t:1/announce", b"info": info}))
+        import hashlib
+        assert (qbittorrent.torrent_file_infohash(a) == qbittorrent.torrent_file_infohash(b)
+                == hashlib.sha1(_benc(info)).hexdigest())
+        b.write_bytes(b"not a torrent")
+        assert qbittorrent.torrent_file_infohash(b) is None
+
     def test_folder_or_torrent_in_use_is_left_alone(self, rig):
         row, overlay = self._retired(rig, b"\x02" * 2000)
         twin = {"hash": "bb" * 20, "content_path": str(overlay)}
