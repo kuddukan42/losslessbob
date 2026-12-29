@@ -216,3 +216,24 @@ def test_soundboard_as_a_position_is_an_audience_tape(text: str, expected: str |
     from backend.db import classify_source_type
     assert classify_source_type(text, None) == expected
     assert classify_source_type(None, text) == expected
+
+
+def test_denied_ref_is_not_same_as_whatever_the_uploader_guessed():
+    """BUG-420 (LB-7541): LB's "different recording than LB-7126" is final."""
+    from backend.db import extract_lb_references
+    refs = extract_lb_references(
+        'version "b"; Most likely same source as LB-1297, but not the flaws described there, '
+        "neither drop t13 mentioned on LB-7126; drop t08.\n\n"
+        "bittorrent download 05/09; different recording than LB-7126 based on different crowd"
+    )
+    assert refs["same_as_lb"] == [1297]
+
+
+def test_same_recording_verdict_survives_a_denial_of_some_tracks():
+    """BUG-420 (LB-9062): a tape that shares only some tracks keeps its link."""
+    from backend.db import extract_lb_references
+    refs = extract_lb_references(
+        "same recording as LB-3589 based on same clapping wavs at end of d1t1; "
+        "different recording than LB-3589 based on different crowd at end of d1t3"
+    )
+    assert refs["same_as_lb"] == [3589]

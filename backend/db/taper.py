@@ -527,6 +527,11 @@ _SAME_REF_LEAD_RE = re.compile(
     r'corrected\s+version\s+of)\s*(?:LosslessBob\s*-?\s*)?$',
     re.IGNORECASE,
 )
+# LB's own verdict form ("same recording as cc LB-3511 and LB-5067"), checked on
+# the text right before a ref: it survives a denial about part of the same tape.
+_SAME_RECORDING_LEAD_RE = re.compile(
+    r'\bsame\s+recording\s+as\b[^;.\n]{0,60}$', re.IGNORECASE,
+)
 # "recorded by" / "recording by" are explicit credits too (plan E5), but only
 # when bound to the parsed handle -- taper_attribution._layer0_seed checks that
 # binding for these two forms (and for "a <handle> recording", which no static
@@ -1497,11 +1502,18 @@ def extract_lb_references(description: str) -> dict:
     as this" links LB-14078, not LB-1116), and a "different recording than" phrase
     earlier in a ref's sentence, with no "same" phrase in between, refuses it
     ("different recording than LB-837, LB-972 (which are all the same recording)").
+
+    Such a refusal holds for the whole text (BUG-420): "Most likely same source as
+    LB-1297 ... mentioned on LB-7126" from the uploader does not link LB-7126 when
+    LB goes on to say "different recording than LB-7126". Only a direct "same
+    recording as LB-n" elsewhere keeps the link (tapes that share some tracks).
     """
     mentions: list[list] = []
     same_as: list[int] = []
     derived_from: list[int] = []
     better_than: list[int] = []
+    denied: set[int] = set()     # refs LB calls a different recording outright
+    led_same: set[int] = set()   # refs directly led by a "same recording as" phrase
 
     refs = list(_LB_REF_RE.finditer(description))
     bounds = [0] + [b.end() for b in _REF_SENTENCE_SPLIT_RE.finditer(description)]
@@ -1537,8 +1549,11 @@ def extract_lb_references(description: str) -> dict:
         before = description[own_lo:m.start()]
         last_diff = max((d.end() for d in _DIFF_RE.finditer(before)), default=-1)
         diff_led = last_diff >= 0 and not _SAME_RE.search(before, last_diff)
+        if diff_led:
+            denied.add(lb_num)
         if _SAME_REF_LEAD_RE.search(description[max(0, m.start() - 60):m.start()]):
             same_count += 1
+            led_same.add(lb_num)
 
         # Negation guard: the clause leading up to this reference (back to the
         # nearest bracket / comma / sentence / line break, at most 120 chars;
@@ -1558,6 +1573,8 @@ def extract_lb_references(description: str) -> dict:
             clause, re.IGNORECASE,
         ))
         negated = negated or alternate
+        if not negated and _SAME_RECORDING_LEAD_RE.search(before):
+            led_same.add(lb_num)
 
         if same_count > 0 and same_count >= diff_count and not negated and not diff_led:
             if lb_num not in same_as:
@@ -1567,6 +1584,7 @@ def extract_lb_references(description: str) -> dict:
         if _BETTER_RE.search(ctx) and lb_num not in better_than:
             better_than.append(lb_num)
 
+    same_as = [n for n in same_as if n not in denied or n in led_same]
     return {
         "mentions_lb": mentions,
         "same_as_lb": same_as,

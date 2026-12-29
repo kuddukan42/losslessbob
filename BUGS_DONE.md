@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-420: Lineage parser links a recording to one LB calls a different recording
+Status: Fixed
+File(s): backend/db/taper.py
+Reported: 2026-12-28
+Fixed: 2026-12-28
+Root cause: The same/different test ran per mention, so a later explicit denial of the same LB number could not undo an earlier link.
+Fix: A ref LB denies outright is dropped from same_as_lb unless LB also says 'same recording as' it directly; two tests in tests/test_lineage.py. The live lineage still has to be reparsed.
+
 BUG-419: TUIT fills put junk in venue and bare names in lineage
 Status: Fixed
 File(s): tools/tuit_reconcile.py
