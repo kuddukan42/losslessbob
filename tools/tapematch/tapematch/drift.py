@@ -31,6 +31,10 @@ FOLLOW_KEEP = 0.25  # a window this good updates speed and lag
 BLOCK = 1 << 16
 LOST_AFTER = 4
 RELOCK_REACH_SEC = 60.0
+CROWD_OFFSETS = (-10.0, -8.0, -6.0, -4.0, -2.0)     # seconds from a track's end
+MUSIC_OFFSETS = (-100.0, -85.0, -70.0, 70.0, 85.0, 100.0)
+CROWD_REACH_SEC = 0.6
+CROWD_NEAR_SEC = 40.0   # a followed window must be this close to place a crowd window
 
 
 @dataclass
@@ -148,3 +152,52 @@ def drift_match(ref: np.ndarray, other: np.ndarray) -> DriftMatch:
         match.times.append(t)
         match.lags.append(lag)
     return match
+
+
+@dataclass
+class CrowdMatch:
+    """How well a match holds between songs, against how well it holds in the music."""
+
+    crowd: list[float] = field(default_factory=list)   # one per track end
+    music: list[float] = field(default_factory=list)
+
+    @property
+    def share(self) -> float:
+        """Crowd correlation as a share of the music's; 0 when either is unmeasured."""
+        if not self.crowd or not self.music:
+            return 0.0
+        return float(np.median(self.crowd) / max(np.median(self.music), 1e-6))
+
+
+def crowd_match(ref: np.ndarray, other: np.ndarray, match: DriftMatch,
+                track_ends: list[float]) -> CrowdMatch:
+    """Compare the applause of two recordings that :func:`drift_match` lined up.
+
+    Two tapes made side by side hear the same PA, so their music correlates; the
+    clapping around each microphone differs. Copies of one tape agree in both.
+
+    Args:
+        ref: First recording, from :func:`prepare`.
+        other: Second recording, from :func:`prepare`.
+        match: Result of ``drift_match(ref, other)``.
+        track_ends: Seconds into ``ref`` at which its tracks end (not the last).
+    """
+    out = CrowdMatch()
+    placed = [(t, lag, ratio) for c, t, lag, ratio in
+              zip(match.corrs, match.times, match.lags, match.ratios, strict=True)
+              if c >= FOLLOW_KEEP]
+
+    def level(sec: float) -> float | None:
+        near = sorted(placed, key=lambda w: abs(w[0] - sec))[:2]
+        if not near or abs(near[0][0] - sec) > CROWD_NEAR_SEC:
+            return None
+        return max(_search(ref, other, int(sec * SR), (sec + lag) * SR, CROWD_REACH_SEC,
+                           ratio + FOLLOW_RATIOS)[0] for _, lag, ratio in near)
+
+    for end in track_ends:
+        for offsets, levels in ((CROWD_OFFSETS, out.crowd), (MUSIC_OFFSETS, out.music)):
+            found = [x for d in offsets if end + d > WINDOW_SEC
+                     and (x := level(end + d)) is not None]
+            if found:
+                levels.append(float(np.median(found)))
+    return out

@@ -3,7 +3,7 @@
 
 Usage:
   .venv/bin/python3 tools/tapematch/drift_eval.py --out F [--dates N] [--seed S]
-      [--pairs-file JSON] [--paths-db DB]
+      [--paths-db DB] [--pairs-from F [--min-median M] [--known N]]
 """
 from __future__ import annotations
 
@@ -30,15 +30,16 @@ from backend.paths import DB_PATH  # noqa: E402
 AUDIO_EXTS = {".flac", ".shn", ".wav", ".ape", ".wv", ".m4a", ".mp3", ".aif", ".aiff"}
 
 
-def decode(folder: str) -> np.ndarray:
-    """Decode a folder's tracks, in ingest order, to one prepared signal."""
+def decode(folder: str) -> tuple[np.ndarray, list[float]]:
+    """Decode a folder's tracks, in ingest order: prepared signal and track ends (s)."""
     parts = []
     for track in ingest.list_tracks(Path(folder), AUDIO_EXTS):
         raw = subprocess.run(
             ["ffmpeg", "-nostdin", "-v", "error", "-i", str(track), "-map", "0:a:0", "-ac", "1",
              "-ar", str(drift.SR), "-f", "f32le", "-"], capture_output=True, timeout=600).stdout
         parts.append(np.frombuffer(raw[:len(raw) // 4 * 4], "f4"))
-    return drift.prepare(np.concatenate(parts))
+    ends = np.cumsum([len(p) for p in parts])[:-1] / drift.SR
+    return drift.prepare(np.concatenate(parts)), ends.tolist()
 
 
 def run_date(date: str, pairs: list[dict], paths: dict[int, str]) -> list[dict]:
@@ -55,15 +56,18 @@ def run_date(date: str, pairs: list[dict], paths: dict[int, str]) -> list[dict]:
     loaded = time.time() - started
     for pair in pairs:
         a, b = audio[pair["a"]], audio[pair["b"]]
-        if a is None or b is None or min(len(a), len(b)) < 60 * drift.SR:
+        if a is None or b is None or min(len(a[0]), len(b[0])) < 60 * drift.SR:
             pair.setdefault("error", "too short")
             continue
         t = time.time()
-        m = drift.drift_match(a, b)
+        m = drift.drift_match(a[0], b[0])
+        crowd = drift.crowd_match(a[0], b[0], m, a[1])
         pair.update(lock=round(m.lock_corr, 3), ratio=round(m.lock_ratio, 5),
                     median=round(m.median, 3), corrs=[round(c, 2) for c in m.corrs],
                     lags=[round(x, 2) for x in m.lags], sec=round(time.time() - t, 1),
-                    load=round(loaded, 1), date=date)
+                    load=round(loaded, 1), date=date, share=round(crowd.share, 3),
+                    crowd=[round(c, 2) for c in crowd.crowd],
+                    music=[round(c, 2) for c in crowd.music])
     return pairs
 
 
@@ -76,6 +80,9 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--labels", type=Path, default=HERE / "regression_set_v3.json")
     ap.add_argument("--paths-db", type=Path, default=DB_PATH)
+    ap.add_argument("--pairs-from", type=Path, help="only pairs of this earlier output")
+    ap.add_argument("--min-median", type=float, default=0.3)
+    ap.add_argument("--known", type=int, default=100, help="links already found to include")
     args = ap.parse_args()
     frozen = json.loads(args.labels.read_text())
     obs = sqlite3.connect(f"file:{HERE / 'observations.db'}?mode=ro", uri=True)
@@ -88,6 +95,15 @@ def main() -> int:
             if a != b:
                 by_date.setdefault(date, []).append(
                     {"a": a, "b": b, "label": label, "corr": c, "verdict": verdict})
+    if args.pairs_from:
+        rows = [r for r in map(json.loads, args.pairs_from.open())
+                if r.get("median", 0) >= args.min_median]
+        known = [r for r in rows if (r["label"], r["verdict"]) == ("same", "same_family")]
+        rows = [r for r in rows if r not in known] + random.Random(args.seed).sample(
+            known, min(args.known, len(known)))
+        keep = {(r["date"], r["a"], r["b"]) for r in rows}
+        by_date = {d: k for d, v in by_date.items()
+                   if (k := [p for p in v if (d, p["a"], p["b"]) in keep])}
     dates = sorted(by_date)
     if args.dates:
         dates = random.Random(args.seed).sample(dates, args.dates)

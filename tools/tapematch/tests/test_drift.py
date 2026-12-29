@@ -52,3 +52,28 @@ def test_unrelated_recordings_do_not_match() -> None:
 def test_silence_is_no_match() -> None:
     match = _match(np.zeros(80 * SR, "f4"), _show(80, 6))
     assert match.median == 0.0
+
+
+def test_crowd_tells_a_copy_from_a_tape_made_beside_it():
+    """Same PA, own applause: the music matches in both, the applause only in a copy."""
+    rng = np.random.default_rng(3)
+    sr, song, gap = drift.SR, 200, 15
+    pa = rng.normal(size=4 * (song + gap) * sr).astype("f4")
+    quiet = np.arange(len(pa)) // sr % (song + gap) >= song
+    pa[quiet] = 0
+
+    def tape(seed):
+        own = np.random.default_rng(seed).normal(size=len(pa)).astype("f4")
+        return np.cumsum(pa + own * np.where(quiet, 0.8, 0.3)).astype("f4")
+
+    first, beside = tape(1), tape(2)
+    copy = first + np.cumsum(rng.normal(size=len(pa)) * 0.2).astype("f4")
+    ends = [float((i + 1) * (song + gap)) for i in range(3)]
+    ref = drift.prepare(first)
+    shares = []
+    for other in (copy, beside):
+        prepared = drift.prepare(other)
+        match = drift.drift_match(ref, prepared)
+        assert match.median > 0.5
+        shares.append(drift.crowd_match(ref, prepared, match, ends).share)
+    assert shares[0] > 0.85 and shares[1] < 0.5
