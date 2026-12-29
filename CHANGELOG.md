@@ -1,4 +1,9 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
+Data: entry categories read from LB's text: 603 changed, soundchecks 0 -> 76, interviews 28 -> 72, rehearsals 41 -> 76, studio 72 -> 257, unknown 119 -> 35; backup data/backups/losslessbob_preCategories_20261229_160041.db
+Changed: entry category: LB's text decides, the date only fills gaps; about 1,085 entries read by hand are kept in backend/db/lb_categories.py, new entries follow the same rule
+Fixed: Library: shows named after an interview, home tape or soundcheck of the same date get their venue back; club tapes with an incomplete date (Gaslight 10/62, Gerde's 4/62) are listed as shows
+Data: 74 families split where two tapers were joined: 36 by their applause, 38 whose music does not match and whose stated tapers differ (BUG-424); disputed taper credits 113 -> 101; backups data/backups/losslessbob_preSplit424_20261229_154544.db and losslessbob_preSplit424b_20261229_155401.db
+Changed: tapematch sync: split_by_crowd is on, and a pair without matching music by two different stated tapers is split too (BUG-424)
 Data: every taper credit checked against LB's text (16,785 entries), the text counts as fact: 7,511 -> 8,432 credits, about 1,130 added, 550 corrected, 210 wrong ones removed, disputed 345 -> 113; 21 decisions recorded from corrections in the text, 40 old ones withdrawn (TODO-339); backup data/backups/losslessbob_preStatedTapers339_20261229_151205.db
 Changed: taper credits: a taper LB's text states ("Taper: X", "taped by X", "legendary taper X") outranks a tape label ("cb master"); an entry without a name takes the nearest linked statement, only a tie is disputed (TODO-339)
 Fixed: taper credits: about 85 transfers and remasters by LTA, most of them "taper: unknown", were credited to LTA as taper; LTA counts only where the text says LTA taped it (TODO-339)
@@ -12,7 +17,7 @@ Fixed: seeding: a small file of the right size but other content is found before
 Fixed: backend/seed_overlay.py: the 100,000 saved LB site files are indexed once, not for every torrent; planning a seed folder is about ten times faster
 Added: backend/sidecar_rebuild.py: small text files a torrent lacks (.md5, .ffp, other line endings) are rebuilt when seeding and used only if the torrent's piece hashes accept them; completes about 1 in 5 torrents short of nothing but small files (TODO-376)
 Data: six tapers stored under two names merged (bobby bouron, tarantulla, mr schubert, micha k, travitz, jt): 45 credits renamed, none lost, 7,511 as before (TODO-339); backup data/backups/losslessbob_preTaperMerge339_20261229_132001.db
-Added: tapematch sync: drift_links.split_by_crowd splits families whose music matches but whose applause does not, two tapers in one hall; off until the list is reviewed (BUG-424)
+Added: tapematch sync: drift_links.split_by_crowd splits families whose music matches but whose applause does not, two tapers in one hall (BUG-424)
 Fixed: tapematch sync: a pair a curator called different was still stored as the same recording in tapematch_pairs after its family was split
 Changed: tapematch sync: pairs LB says nothing about need a score of 0.65, not 0.45, and never join two different confirmed tapers; at 0.45 5 of 78 pairs by different tapers passed, 1 at 0.65 (TODO-388)
 Added: tapematch sync: drift_links.join_silent also joins pairs LB says nothing about when the drift matcher confirms them, LB's own links first; off until the list is reviewed (TODO-388)
