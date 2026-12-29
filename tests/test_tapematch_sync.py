@@ -781,6 +781,74 @@ def test_split_cannot_links_cuts_chain_and_leaves_other_families():
     assert out[2] == [1, 2]
 
 
+def _crowd_conn(says=None, corr=0.05, human=None, median=0.6, share=0.3):
+    conn = _judgment_obs_conn()
+    conn.execute("ALTER TABLE pairs ADD COLUMN lb_says_same INTEGER")
+    conn.executemany(
+        "INSERT INTO pairs VALUES ('r', '2013-10-25', ?, ?, ?, 'same_family', ?, ?)",
+        [(1, 2, corr, human, says), (2, 3, 0.4, None, None)])
+    conn.execute("CREATE TABLE drift_scores (concert_date TEXT, lb_a INTEGER, lb_b INTEGER, "
+                 "median REAL, crowd_share REAL)")
+    conn.execute("INSERT INTO drift_scores VALUES ('2013-10-25', 1, 2, ?, ?)", (median, share))
+    return conn
+
+
+def test_applause_that_differs_splits_a_family(monkeypatch):
+    """BUG-424: two tapers in one hall share the music, not the clapping around them."""
+    monkeypatch.setattr(tapematch_sync, "_split_crowd_share", lambda: 0.5)
+    conn = _crowd_conn()
+    cannot = tapematch_sync._crowd_cannot_links(conn, "2013-10-25", "r")
+    assert cannot == {frozenset((1, 2))}
+    out = tapematch_sync._split_cannot_links(conn, "r", {1: [1, 2, 3]}, cannot)
+    assert sorted(sorted(v) for v in out.values()) == [[1], [2, 3]]
+
+
+@pytest.mark.parametrize("why", [
+    {"says": 1}, {"corr": 0.9}, {"human": "confirmed_same"},   # stronger evidence
+    {"median": 0.3}, {"share": 0.7}, {"share": None},          # not enough to judge by
+])
+def test_applause_does_not_split_against_better_evidence(monkeypatch, why):
+    monkeypatch.setattr(tapematch_sync, "_split_crowd_share", lambda: 0.5)
+    assert tapematch_sync._crowd_cannot_links(_crowd_conn(**why), "2013-10-25", "r") == set()
+
+
+def test_a_split_pair_is_not_stored_as_the_same_recording(monkeypatch):
+    """The family was split, but tapematch_pairs still said same_family = 1."""
+    monkeypatch.setattr(tapematch_sync, "_split_crowd_share", lambda: 0.5)
+    db_path, tmp_dir = _make_app_db()
+    run, date = "20260101_000000", "1991-01-01"
+    try:
+        obs_path = _make_family_obs_db(
+            tmp_dir, "observations.db", run=(run, date, 3, None),
+            sources=[(run, date, lb, 1) for lb in (10, 20, 30)],
+            pairs=[(run, date, 10, 20, 0.05, "same_family", 1, 1, None),
+                   (run, date, 20, 30, 0.9, "same_family", 1, 1, None),
+                   (run, date, 10, 30, 0.04, "same_family", 1, 1, None)])
+        obs = sqlite3.connect(obs_path)
+        for col in ("emb_score", "fp_score"):
+            obs.execute(f"ALTER TABLE pairs ADD COLUMN {col} REAL")
+        obs.execute("CREATE TABLE drift_scores (concert_date TEXT, lb_a INTEGER, lb_b INTEGER, "
+                    "median REAL, crowd_share REAL, lock_ratio REAL, measured_at TEXT)")
+        obs.execute("INSERT INTO drift_scores VALUES (?, 10, 20, 0.6, 0.3, 1.0, '')", (date,))
+        obs.commit()
+        obs.close()
+        assert sync_tapematch_families(db_path, obs_path)["errors"] == []
+        assert sync_tapematch_pairs(db_path, obs_path)["errors"] == []
+        conn = db.get_connection(db_path)
+        fam = dict(conn.execute("SELECT lb_number, fam_id FROM recording_families").fetchall())
+        same = {(r[0], r[1]) for r in conn.execute(
+            "SELECT lb_a, lb_b FROM tapematch_pairs WHERE same_family = 1")}
+        assert fam[20] == fam[30] != fam.get(10)
+        assert same == {(20, 30)}
+    finally:
+        db.close_connection(db_path)
+
+
+def test_applause_split_is_off_by_default():
+    assert tapematch_sync._split_crowd_share() is None
+    assert tapematch_sync._crowd_cannot_links(_crowd_conn(), "2013-10-25", "r") == set()
+
+
 # ── drift links (TODO-388) ───────────────────────────────────────────────────
 
 

@@ -2,6 +2,8 @@
 Added: tools/wtrf_reseed.py: seeds a retired WTRF torrent again when our files now complete it, so its topic needs no repost; dry run by default, a short one stays in the queue (TODO-376)
 Added: backend/sidecar_rebuild.py: small text files a torrent lacks (.md5, .ffp, other line endings) are rebuilt when seeding and used only if the torrent's piece hashes accept them; completes about 1 in 5 torrents short of nothing but small files (TODO-376)
 Data: six tapers stored under two names merged (bobby bouron, tarantulla, mr schubert, micha k, travitz, jt): 45 credits renamed, none lost, 7,511 as before (TODO-339); backup data/backups/losslessbob_preTaperMerge339_20261229_132001.db
+Added: tapematch sync: drift_links.split_by_crowd splits families whose music matches but whose applause does not, two tapers in one hall; off until the list is reviewed (BUG-424)
+Fixed: tapematch sync: a pair a curator called different was still stored as the same recording in tapematch_pairs after its family was split
 Changed: tapematch sync: pairs LB says nothing about need a score of 0.65, not 0.45, and never join two different confirmed tapers; at 0.45 5 of 78 pairs by different tapers passed, 1 at 0.65 (TODO-388)
 Added: tapematch sync: drift_links.join_silent also joins pairs LB says nothing about when the drift matcher confirms them, LB's own links first; off until the list is reviewed (TODO-388)
 Data: seed records match qBittorrent again: 149 TUIT and 1 WTRF record retired (replaced or deleted on the tracker), 2 WTRF torrents seed from MEDIA8 again (TODO-376); TODO-299 closed
