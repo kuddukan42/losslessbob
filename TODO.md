@@ -1,6 +1,6 @@
 TODO-390: LB-12265 (1991-06-26 Stockholm): collection folder has no audio
 Priority: Medium
-Status: Open
+Status: Open — 2026-12-29: no other copy on DYLAN1-3 or in the MEDIA8 inventory (folder names searched). DYLAN3 'No LB/G Files/x1991-06-26 Stockholm (my cassette)very close to LB' is another transfer (2 untracked WAVs, 117 min against 18 tracks, 92 min). The set came from Dime, 05/2016; LB calls LB-8873 and LB-13624 the same recording, both owned. Waits for a copy from tj's contacts
 Added: 2026-12-29
 Description: Folder holds 3 text files; the inventory of 2026-08-01 on DYLAN1 already showed no audio, so the MEDIA8 move did not lose it. Not on TUIT, no torrent record. All 13,361 inventoried and 3,336 other owned folders checked 2026-12-29: the only others without audio are LB-1430 and 1588 (Local Problems notes exist) and 5123 (LB Problems note). Local Problems note written 2026-12-29. Needs: a copy of the set (18 FFPs in the note)
 
