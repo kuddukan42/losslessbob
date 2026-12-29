@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-422: Checksum Disputes screen: columns shifted and slow to load
+Status: Fixed
+File(s): gui_next/src/renderer/src/screens/ScreenChecksumDisputes.tsx,backend/checksum_provenance.py
+Reported: 2026-12-29
+Fixed: 2026-12-29
+Root cause: TableRow's colour edge is a cell of its own and this table had no column for it; load_lbdir_reference checked and sorted all 102,000 mirrored files on each request.
+Fix: Edge column added; file names are filtered by LB before the disk is touched (0.16 s, same result).
+
 BUG-421: One empty FLAC stops TapeMatch for the whole date
 Status: Fixed
 File(s): tools/tapematch/tapematch/audio.py,backend/tuit_media.py

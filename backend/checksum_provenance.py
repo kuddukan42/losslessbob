@@ -44,12 +44,13 @@ Within either reference, two shapes have to be told apart:
 
 Findings are persisted to ``checksum_disputes`` so lookups can annotate a
 NOT FOUND that is explained by a known-bad DB value, and so a human verdict
-(``confirmed`` / ``dismissed``) survives re-running the audit.
+(``confirmed`` / ``dismissed`` / ``reference_ok``) survives re-running the audit.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import re
 import sqlite3
 from collections import defaultdict
@@ -80,7 +81,7 @@ CREATE TABLE IF NOT EXISTS checksum_disputes (
     confidence         TEXT NOT NULL,   -- high | medium | low
     rows_agree         INTEGER NOT NULL,
     rows_disagree      INTEGER NOT NULL,
-    status             TEXT NOT NULL DEFAULT 'open',  -- open | confirmed | dismissed
+    status             TEXT NOT NULL DEFAULT 'open',  -- open | confirmed | dismissed | reference_ok
     note               TEXT,
     detected_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(lb_number, filename, chk_type, source_checksum, source_file, reference_kind)
@@ -276,17 +277,23 @@ def load_lbdir_reference(
     if not files_dir.exists():
         return ref
     wanted = set(lb_numbers) if lb_numbers is not None else None
-    for entry in sorted(files_dir.iterdir()):
-        if not entry.is_file():
-            continue
-        info = classify_source(entry.name)
+    # The mirror holds 100,000+ files and this runs per LB opened in the GUI, so
+    # names are filtered as plain strings before anything touches the disk.
+    names = []
+    for name in os.listdir(files_dir):
+        if wanted is not None:
+            m = _ATTACHMENT_RE.match(name)
+            if not m or int(m.group(1)) not in wanted:
+                continue
+        info = classify_source(name)
         # Only an LB's own lbdir speaks for it; an xref manifest describes a
         # different entry's fileset and would poison the reference.
-        if info is None or info["kind"] != "lbdir" or info["scope"] != "self":
+        if info is not None and info["kind"] == "lbdir" and info["scope"] == "self":
+            names.append((name, info["lb_number"]))
+    for name, lb in sorted(names):
+        entry = files_dir / name
+        if not entry.is_file():
             continue
-        if wanted is not None and info["lb_number"] not in wanted:
-            continue
-        lb = info["lb_number"]
         try:
             rows = list(iter_source_rows(entry))
         except Exception:
@@ -829,17 +836,19 @@ def set_dispute_status(
     Args:
         conn: Open database connection, with the schema in place.
         dispute_id: ``checksum_disputes.id``.
-        status: ``open``, ``confirmed`` (the reference value is at fault) or
-            ``dismissed``.
+        status: ``open``, ``confirmed`` (the reference value is at fault),
+            ``dismissed`` (no real dispute; lookups stop mentioning it) or
+            ``reference_ok`` (LB's value is right and the uploader's file is another
+            version; settled, but lookups still explain it to whoever holds that file).
         note: Optional free-text rationale.
 
     Returns:
         True when a row was updated.
 
     Raises:
-        ValueError: If ``status`` is not one of the three allowed values.
+        ValueError: If ``status`` is not one of the allowed values.
     """
-    if status not in ("open", "confirmed", "dismissed"):
+    if status not in ("open", "confirmed", "dismissed", "reference_ok"):
         raise ValueError(f"invalid dispute status: {status!r}")
     cur = conn.execute(
         "UPDATE checksum_disputes SET status=?, note=COALESCE(?, note) WHERE id=?",

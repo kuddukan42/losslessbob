@@ -2835,7 +2835,7 @@
   },
   "checksumDisputes": {
     "title": "Streitigkeiten bezüglich Prüfsummen",
-    "subtitle": "Kurator-Triage – 312 Befunde in 93 LBs, gruppiert nach Befund (TODO-299)",
+    "subtitle": "Befunde für den Kurator, gruppiert nach Urteil",
     "empty": "Für diesen Filter liegen keine offenen Streitfälle vor.",
     "count_one": "{{count}} Suchergebnis",
     "count_other": "Ergebnisse zu {{count}}",
@@ -2862,13 +2862,16 @@
       "low": "Niedrig"
     },
     "status": {
-      "open": "Öffnen",
+      "open": "Offen",
       "confirmed": "Bestätigt",
-      "dismissed": "Abgelehnt"
+      "dismissed": "Verworfen",
+      "reference_ok": "LB hat recht"
     },
     "action": {
       "confirm": "Bestätigen",
-      "dismiss": "Schließen"
+      "dismiss": "Verwerfen",
+      "referenceOk": "LB hat recht",
+      "referenceOkTitle": "Unsere Datei hat genau den LB-Wert; die Datei des Uploaders ist eine andere Version"
     },
     "table": {
       "lb": "LB#",
@@ -2894,7 +2897,7 @@
       "summary_one": "{{count}} NOT FOUND – Erklärung aufgrund eines Prüfsummenkonflikts",
       "summary_other": "{{count}} NOT FOUND – Erklärung aufgrund von Prüfsummenkonflikten",
       "pill": "Umstritten",
-      "pillTitle": "Die Datei des Uploaders stimmt mit einem als fehlerhaft bekannten Datenbankwert für LB-{{lb}} überein (Konfidenz: {{confidence}}, Status: {{status}})"
+      "pillTitle": "Der Uploader hat diese Datei für LB-{{lb}} veröffentlicht, die LB-Datenbank enthält aber einen anderen Wert (Konfidenz: {{confidence}}, Status: {{status}})"
     },
     "entryBadge": {
       "label_one": "{{count}} Streitfall offen",

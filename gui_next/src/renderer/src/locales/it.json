@@ -2835,7 +2835,7 @@
   },
   "checksumDisputes": {
     "title": "Controversie relative ai checksum",
-    "subtitle": "Selezione dei curatori — 312 risultati in 93 librerie, raggruppati per verdetto (TODO-299)",
+    "subtitle": "Risultati per il curatore, raggruppati per verdetto",
     "empty": "Nessuna controversia in corso per questo filtro.",
     "count_one": "Risultato {{count}}",
     "count_other": "Risultati {{count}}",
@@ -2862,13 +2862,16 @@
       "low": "Basso"
     },
     "status": {
-      "open": "Apri",
+      "open": "Aperto",
       "confirmed": "Confermato",
-      "dismissed": "Rifiutato"
+      "dismissed": "Scartato",
+      "reference_ok": "LB ha ragione"
     },
     "action": {
       "confirm": "Conferma",
-      "dismiss": "Chiudi"
+      "dismiss": "Scarta",
+      "referenceOk": "LB ha ragione",
+      "referenceOkTitle": "Il nostro file ha esattamente il valore di LB; quello dell'uploader è un'altra versione"
     },
     "table": {
       "lb": "LB#",
@@ -2894,7 +2897,7 @@
       "summary_one": "{{count}} NOT FOUND: spiegazione dovuta a una discrepanza nel checksum",
       "summary_other": "{{count}} NON TROVATO: spiegazione relativa alle discrepanze nel checksum",
       "pill": "Contestato",
-      "pillTitle": "Il file caricato corrisponde a un valore del database noto come errato per LB-{{lb}} (affidabilità: {{confidence}}, stato: {{status}})"
+      "pillTitle": "L'uploader ha pubblicato questo file per LB-{{lb}}, ma il database LB contiene un altro valore (affidabilità: {{confidence}}, stato: {{status}})"
     },
     "entryBadge": {
       "label_one": "{{count}} controversia aperta",

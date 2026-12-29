@@ -2835,7 +2835,7 @@
   },
   "checksumDisputes": {
     "title": "Controversias sobre sumas de comprobación",
-    "subtitle": "Clasificación de Curator: 312 hallazgos repartidos en 93 LB, agrupados por veredicto (TODO-299)",
+    "subtitle": "Hallazgos para el curador, agrupados por veredicto",
     "empty": "No hay disputas pendientes para este filtro.",
     "count_one": "{{count}} hallazgo",
     "count_other": "Conclusiones de {{count}}",
@@ -2862,13 +2862,16 @@
       "low": "Bajo"
     },
     "status": {
-      "open": "Abrir",
+      "open": "Abierto",
       "confirmed": "Confirmado",
-      "dismissed": "Rechazado"
+      "dismissed": "Descartado",
+      "reference_ok": "LB tiene razón"
     },
     "action": {
       "confirm": "Confirmar",
-      "dismiss": "Cerrar"
+      "dismiss": "Descartar",
+      "referenceOk": "LB tiene razón",
+      "referenceOkTitle": "Nuestro archivo tiene exactamente el valor de LB; el del autor de la subida es otra versión"
     },
     "table": {
       "lb": "LB#",
@@ -2894,7 +2897,7 @@
       "summary_one": "{{count}} NOT FOUND: explicación debida a un conflicto de suma de comprobación",
       "summary_other": "{{count}} NOT FOUND: explicación debido a discrepancias en la suma de comprobación",
       "pill": "En disputa",
-      "pillTitle": "El archivo subido coincide con un valor de la base de datos que se sabe que es erróneo para LB-{{lb}} (confianza: {{confidence}}, estado: {{status}})"
+      "pillTitle": "El autor de la subida publicó este archivo para LB-{{lb}}, pero la base de datos de LB contiene otro valor (confianza: {{confidence}}, estado: {{status}})"
     },
     "entryBadge": {
       "label_one": "{{count}} disputa abierta",

@@ -1,6 +1,10 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
 Fixed: tools/tapematch/tapematch/audio.py: a FLAC with no length in its header crashed the run for the whole date; five dates were never analysed (BUG-421). SHN tracks load with one decode less
 Fixed: backend/tuit_media.py: such a track is no longer taken for the longest one (BUG-421)
+Added: tools/tapematch/build_retry_queue.py --incomplete: dates whose latest run missed recordings we hold (TODO-334)
+Added: Checksum Disputes: a third outcome, "LB is right", settles a finding while lookups still explain the mismatch (TODO-299); the lookup tooltip no longer calls LB's value bad
+Fixed: Checksum Disputes: columns stood under the wrong headings, and the list took 5-9 s to load, now 0.2 s; the same for the dispute badge in the Library (BUG-422)
+Fixed: German, French, Spanish, Italian and Dutch texts of that screen (Open and Dismiss were translated as commands to open and close)
 Added: tools/tapematch/build_retry_queue.py: lists dates that can run now but have no TapeMatch result, 184 dates with 852 recordings (TODO-389)
 
 [2026-12-29] — TapeMatch joins tapes whose speed drifts

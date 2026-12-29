@@ -2835,7 +2835,7 @@
   },
   "checksumDisputes": {
     "title": "Litiges relatifs aux sommes de contrôle",
-    "subtitle": "Triage des résultats de Curator — 312 résultats répartis sur 93 bibliothèques, regroupés par verdict (TODO-299)",
+    "subtitle": "Résultats pour le curateur, regroupés par verdict",
     "empty": "Aucun litige en cours concernant ce filtre.",
     "count_one": "{{count}} recherche",
     "count_other": "Conclusions {{count}}",
@@ -2862,13 +2862,16 @@
       "low": "Faible"
     },
     "status": {
-      "open": "Ouvrir",
+      "open": "Ouvert",
       "confirmed": "Confirmé",
-      "dismissed": "Rejeté"
+      "dismissed": "Rejeté",
+      "reference_ok": "LB a raison"
     },
     "action": {
       "confirm": "Confirmer",
-      "dismiss": "Fermer"
+      "dismiss": "Rejeter",
+      "referenceOk": "LB a raison",
+      "referenceOkTitle": "Notre fichier a exactement la valeur de LB ; celui de l'uploadeur est une autre version"
     },
     "table": {
       "lb": "LB#",
@@ -2894,7 +2897,7 @@
       "summary_one": "{{count}} NOT FOUND : explication liée à un conflit de somme de contrôle",
       "summary_other": "{{count}} NOT FOUND : explication liée à des conflits de somme de contrôle",
       "pill": "Contesté",
-      "pillTitle": "Le fichier envoyé par l'utilisateur correspond à une valeur de base de données connue pour être erronée pour LB-{{lb}} (confiance : {{confidence}}, statut : {{status}})"
+      "pillTitle": "L'uploadeur a publié ce fichier pour LB-{{lb}}, mais la base LB contient une autre valeur (confiance : {{confidence}}, statut : {{status}})"
     },
     "entryBadge": {
       "label_one": "{{count}} litige en cours",

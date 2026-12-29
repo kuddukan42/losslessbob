@@ -517,6 +517,12 @@ def test_lookup_rescue_ignores_dismissed_and_divergent(tmp_path):
     prov.run_audit(conn, tmp_path)
 
     assert prov.lookup_disputed_checksums(conn, [_hash(3001)]) == {}  # set_divergence
+    # Settled in LB's favour: off the triage list, still explained to a lookup.
+    dispute_id = prov.get_disputes(conn)[0]["id"]
+    prov.set_dispute_status(conn, dispute_id, "reference_ok")
+    assert prov.get_disputes(conn) == []
+    assert prov.lookup_disputed_checksums(conn, [_hash(666)])[_hash(666)]["lb_number"] == 607
+    prov.set_dispute_status(conn, dispute_id, "open")
     prov.set_dispute_status(conn, prov.get_disputes(conn)[0]["id"], "dismissed")
     assert prov.lookup_disputed_checksums(conn, [_hash(666)]) == {}
 

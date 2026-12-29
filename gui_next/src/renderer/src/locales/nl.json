@@ -2835,7 +2835,7 @@
   },
   "checksumDisputes": {
     "title": "Geschillen over checksums",
-    "subtitle": "Triage door de curator — 312 bevindingen verspreid over 93 LB's, gegroepeerd op oordeel (TODO-299)",
+    "subtitle": "Bevindingen voor de curator, gegroepeerd op oordeel",
     "empty": "Er zijn geen openstaande geschillen voor dit filter.",
     "count_one": "{{count}} bevinding",
     "count_other": "Bevindingen {{count}}",
@@ -2862,13 +2862,16 @@
       "low": "Laag"
     },
     "status": {
-      "open": "Openen",
+      "open": "Open",
       "confirmed": "Bevestigd",
-      "dismissed": "Afgewezen"
+      "dismissed": "Verworpen",
+      "reference_ok": "LB heeft gelijk"
     },
     "action": {
       "confirm": "Bevestigen",
-      "dismiss": "Sluiten"
+      "dismiss": "Verwerpen",
+      "referenceOk": "LB heeft gelijk",
+      "referenceOkTitle": "Ons bestand heeft precies de waarde van LB; dat van de uploader is een andere versie"
     },
     "table": {
       "lb": "LB#",
@@ -2894,7 +2897,7 @@
       "summary_one": "{{count}} NOT FOUND verklaard door een conflict met de checksum",
       "summary_other": "{{count}} NIET GEVONDEN: verklaring door geschillen over checksums",
       "pill": "Betwist",
-      "pillTitle": "Het bestand van de uploader komt overeen met een bekende foutieve DB-waarde voor LB-{{lb}} (betrouwbaarheid: {{confidence}}, status: {{status}})"
+      "pillTitle": "De uploader publiceerde dit bestand voor LB-{{lb}}, maar de LB-database bevat een andere waarde (betrouwbaarheid: {{confidence}}, status: {{status}})"
     },
     "entryBadge": {
       "label_one": "{{count}} geschil open",

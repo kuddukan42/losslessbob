@@ -336,8 +336,8 @@ export function ScreenQuickLookup(): React.JSX.Element {
                           {r.dispute && (
                             <Pill tone="warn" soft title={t('checksumDisputes.lookupAnnotation.pillTitle', {
                               lb: String(r.dispute.lb_number).padStart(5, '0'),
-                              confidence: r.dispute.confidence,
-                              status: r.dispute.status,
+                              confidence: t(`checksumDisputes.confidence.${r.dispute.confidence}` as any),
+                              status: t(`checksumDisputes.status.${r.dispute.status}` as any),
                             })}>
                               {t('checksumDisputes.lookupAnnotation.pill')}
                             </Pill>

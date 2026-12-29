@@ -1405,7 +1405,7 @@
   },
   "checksumDisputes": {
     "title": "Checksum Disputes",
-    "subtitle": "Curator triage — 312 findings across 93 LBs, grouped by verdict (TODO-299)",
+    "subtitle": "Findings for the curator, grouped by verdict",
     "empty": "No open disputes for this filter.",
     "count_one": "{{count}} finding",
     "count_other": "{{count}} findings",
@@ -1434,11 +1434,14 @@
     "status": {
       "open": "Open",
       "confirmed": "Confirmed",
-      "dismissed": "Dismissed"
+      "dismissed": "Dismissed",
+      "reference_ok": "LB is right"
     },
     "action": {
       "confirm": "Confirm",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "referenceOk": "LB is right",
+      "referenceOkTitle": "The file we hold has exactly LB's value; the uploader's file is another version"
     },
     "table": {
       "lb": "LB#",
@@ -1464,7 +1467,7 @@
       "summary_one": "{{count}} NOT FOUND explained by a checksum dispute",
       "summary_other": "{{count}} NOT FOUND explained by checksum disputes",
       "pill": "Disputed",
-      "pillTitle": "The uploader's file matches a known-bad DB value for LB-{{lb}} (confidence: {{confidence}}, status: {{status}})"
+      "pillTitle": "The uploader published this file for LB-{{lb}}, but the LB database holds another value (confidence: {{confidence}}, status: {{status}})"
     },
     "entryBadge": {
       "label_one": "{{count}} open dispute",

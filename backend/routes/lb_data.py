@@ -130,7 +130,7 @@ def checksum_disputes_list() -> Response:
 def checksum_disputes_update(dispute_id: int) -> Response:
     """Curator-only. Record a verdict on a checksum dispute.
 
-    Body: {status: open|confirmed|dismissed, note?: str}
+    Body: {status: open|confirmed|dismissed|reference_ok, note?: str}
 
     Returns:
         JSON {ok, id, status}.

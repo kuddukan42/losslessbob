@@ -20,7 +20,7 @@ import { BASE, getJson } from '../lib/api'
 type Verdict = 'db_error' | 'audio_differs' | 'retag' | 'receipt_unknown' | 'unverified' | 'displaced' | 'lbdir_only'
 type VerdictFilter = Verdict | 'all'
 type ReferenceFilter = 'db' | 'lbdir' | 'all'
-type DisputeStatus = 'open' | 'confirmed' | 'dismissed'
+type DisputeStatus = 'open' | 'confirmed' | 'dismissed' | 'reference_ok'
 
 interface DisputeRef {
   reference_checksum: string
@@ -131,6 +131,11 @@ function FindingRow({
           <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => onVerdict(f, 'confirmed')}>
               {t('checksumDisputes.action.confirm')}
+            </Button>
+            <Button variant="ghost" size="sm" disabled={busy}
+              title={t('checksumDisputes.action.referenceOkTitle')}
+              onClick={() => onVerdict(f, 'reference_ok')}>
+              {t('checksumDisputes.action.referenceOk')}
             </Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => onVerdict(f, 'dismissed')}>
               {t('checksumDisputes.action.dismiss')}
@@ -254,16 +259,18 @@ export function ScreenChecksumDisputes(): React.JSX.Element {
         ) : (
           <TableShell stickyHeader={false}>
             <colgroup>
+              <col style={{ width: 3 }} />
               <col style={{ width: 100 }} />
               <col />
               <col style={{ width: 56 }} />
               <col style={{ width: 140 }} />
               <col style={{ width: 90 }} />
               <col style={{ width: 180 }} />
-              <col style={{ width: 160 }} />
+              <col style={{ width: 250 }} />
             </colgroup>
             <thead>
               <tr>
+                <th style={{ width: 3, padding: 0, background: 'var(--lbb-surface2)' }} />
                 <TH>{t('checksumDisputes.table.lb')}</TH>
                 <TH>{t('checksumDisputes.table.filename')}</TH>
                 <TH align="center">{t('checksumDisputes.table.type')}</TH>
