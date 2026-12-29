@@ -1,4 +1,7 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
+Data: 31 taper names from LB's text added and credits recomputed: 7,141 -> 7,511 credits, 11 corrected, none lost (TODO-339); backup data/backups/losslessbob_preTapers339_20261229_111114.db
+Data: gap-search scores imported and synced: 60 more links, 9,149 -> 9,099 families (TODO-388); backup data/backups/observations_preGaps388_20261229_111114.db
+Data: LB-12265: 'Local Problems' note added, the folder has no audio (TODO-390); TODO-201 closed, no more labels changed
 Data: bobtalk: the last 60 unsearched shows are done, 47 more quotes located (TODO-303 closed)
 Fixed: backend/taper_attribution.py: taper credits such as 'Recorded and compiled by:, soomlos' or "Recorded by 'JF'" in LB's own text are read (BUG-423); takes effect at the next recompute (281 new, 10 corrected)
 Fixed: tests: the empty-FLAC test needed ffmpeg, which GitHub does not have, so CI failed four times today. The older failures (about half of all runs, 2026-10-22 to 12-27) came from one timing-dependent test, fixed 2026-12-26 (7d287ed63); no run with that fix has hit it since

@@ -2,6 +2,19 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-201: Curator review of census-flagged frozen-set labels (265 pairs)
+Priority: Medium
+Status: Done
+Added: 2026-07-04
+Closed: 2026-12-29
+Description: fn_label_census.py flags 265/855 (31.0%) of the remaining corr<0.05 frozen FN
+with objective label-noise markers (128 explicit "different recording" curator text, 162
+speed-corrected duration ratio >15% off unity). These require curator domain judgment (only
+the 3 machine-provable negative flips went into regression_set_v2.json). Reviewing them
+would re-base the honest recall denominator (~52% at current tp if all confirmed). Use
+calibration_audit.html for browsing; census output lists the pairs + evidence snippets.
+No label flipped beyond the 83 of July (tj's OK 2026-12-29): the audio confirms 75 'same' labels, a duration difference alone or a text about another LB is no evidence of a wrong label; 1432/2939 and 2468/12372 stay unsure
+
 TODO-303: Locate Olof's bobtalk quotes in our audio and add a play button
 Priority: Medium
 Status: Done
