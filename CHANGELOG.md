@@ -30,6 +30,8 @@ Closed: TODO-335: 12 one-of-a-kind tapes have an audio problem, all already on t
 Data: 397 junk TUIT fills (29 venues, 368 lineages) removed from the live corrections, 5,549 -> 5,152; backup data/backups/losslessbob_preJunkFills_20261228_174734.db; closes TODO-332
 Fixed: backend/db/taper.py: a recording LB calls different is no longer linked as the same source because of an uploader's guess nearby (BUG-420); 27 links go once the lineage is reparsed live
 Checked: the four open same-source links of TODO-234 against the drift matcher
+Checked: applause check on 770 pairs; proposed rule for the drift matcher recorded in TODO-388, not in use
+Closed: TODO-204, its 11 pairs were tested with the drift matcher
 Added: tools/tapematch/tapematch/drift.py crowd_match(), drift_eval.py --pairs-from: compares applause between songs to tell copies from tapes made side by side (TODO-388; not used in verdicts yet)
 Closed: TODO-264, 317, 318, 355, 378 and 382, each checked against the live files, database or qBittorrent (read-only)
 Moved: instructions/UNROUTED_COLLECTION_BACKLOG.md to archive/specs/

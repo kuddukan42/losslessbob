@@ -2,6 +2,55 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-204: emb-gated MrMsDTW confirmation probe (near-miss band rescue)
+Priority: Low
+Status: Done
+Added: 2026-07-04
+Deferred (2026-07-09): calibration frozen for the 7/09–7/12 window
+  (WORK_PACKAGE_2026-07-09 decision 1) — this is the parked breakthrough probe;
+  12× embed-cache artifacts retained for it.
+Closed: 2026-12-28
+Description: The emb near-miss band (both-conventions in [0.55, 0.75)) holds 34 low-corr FN
++ 39 frozen negatives (~73 pairs total) — too mixed to threshold, small enough for expensive
+per-pair alignment. Probe: synctoolbox MrMsDTW alignment on band pairs only, then confirm
+via residual corr (the trusted zero-FP-risk signal); true same-tape pairs flip, negatives
+fail to confirm. Ceiling ≈ +34 TP (+1.6 recall pts). Also targets staircase/heavy-drift
+pairs where the anchor/lag aligner fails. Rejected alternatives from the same review
+(measured grounds): spectral-ratio stationarity = shipped spec_stationarity, rejected, 4.6%
+FN coverage (alignment-gated); Panako-style speed-invariant hashing = wrong failure mode
+(fp_triplet fails on same-show COLLISION Δ≈0, not speed; many sources cap at 3-4kHz HF);
+htdemucs stem geometry = EQ shifts stems differentially (invariance claim fails) + massive
+compute. UNBLOCKED 2026-07-05: TODO-202 densification done (12× REJECTED, 5×/0.75 kept —
+net +1 flip only at the plateau edge; see TIER_B_FULLSET_REPORT.md); the near-miss band
+stands, and embed_cache_12x/ + fullset_pairs_12x_scores.json are retained as a second
+measurement the probe can cross-check band pairs against.
+REMEASURED 2026-07-27 (while closing TODO-184; fullset_pairs_scores.json, both conventions
+in [0.55, 0.75)):
+  - CEILING HAS DROPPED. The band is now 50 pairs, not ~73: 39 frozen negatives (UNCHANGED,
+    exactly as described) + **11 low-corr FN, down from 34**. The negatives held still while
+    two thirds of the FN side was already rescued by other means -- presumably the 07-20
+    corpus rescore (TODO-254/235) and/or TODO-255 frozen-set gating. So the realistic ceiling
+    is ~+11 TP / ~+0.5 recall pts, not +34 / +1.6. The 12x scoring is smaller still (42 pairs:
+    36 neg + 6 fn_lowcorr), so the probe's own cross-check measurement is thinner too.
+  - THE BAND SEPARATES PERFECTLY BY CURATOR TESTIMONY. All 11 fn_lowcorr pairs are
+    curator-contradicted same-source claims (lb_says_same=1, verdict=different_family); all 39
+    negatives are not. Zero crossover. That makes the band an unusually clean 11-pair labeled
+    test set -- a true same-tape pair should flip under MrMsDTW confirmation and a negative
+    should not, with curator testimony as an independent label. 11 pairs is a cheap probe, and
+    that cheapness (not the recall number) is now the argument for running it.
+  - NOT A SUBSTITUTE FOR TODO-273. The band covers 11 of the 1,822 curator-contradicted pairs
+    (0.6%); against the 826 of those that are scored in the fullset at all, still only 1.3%.
+    Widening to EITHER convention in band gives 343 pairs / 117 contradicted, but that band is
+    not the calibrated one. Segment-level overlap (TODO-273) remains the corpus-scale lever;
+    this probe is a narrow, well-labeled experiment alongside it.
+  - The "calibration frozen for the 7/09-7/12 window" deferral above is expired, and TODO-202
+    already discharged the other blocker -- this is parked on inertia, not on a live constraint.
+  - The 11 pairs: (1988-09-03, 2588/14344) (1989-07-19, 2216/2448) (1989-08-05, 7993/12848)
+    (1991-06-06, 4089/12326) (1992-05-11, 5938/12553) (1992-06-30, 763/764) (1996-06-19,
+    1919/5498) (1996-11-23, 4155/7134) (1997-02-10, 3279/12897) (1998-01-20, 10583/11496)
+    (2001-03-13, 471/5370).
+Answered with the drift matcher of TODO-388 instead of MrMsDTW (median / crowd share). Match: 5938/12553 0.62/0.99, 7993/12848 0.51/0.84. Just under the proposed cutoff: 2588/14344 0.43/1.01. Different crowd: 471/5370 0.42/0.59, 4155/7134 0.33/0.40. No match: 2216/2448 0.13, 4089/12326 0.14, 763/764 0.25 (LB says different), 10583/11496 0.20, 1919/5498 and 3279/12897 no lock. No separate alignment probe is needed.
+
 TODO-332: Reconcile TUIT recording metadata against our entries — venue, lineage, setlist, source type, dates
 Priority: Medium
 Status: Done
