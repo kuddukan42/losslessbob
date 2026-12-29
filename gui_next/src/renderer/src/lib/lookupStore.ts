@@ -35,6 +35,8 @@ export interface LookupDetail {
   lbdir_verified: boolean
   is_alias_lb:    boolean
   canonical_lb:   number | null
+  /** Matched by an uploader MD5 accepted next to LB's own (TODO-299). */
+  alternate?:     boolean
   dispute?:       LookupDispute | null
 }
 

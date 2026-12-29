@@ -200,6 +200,11 @@ export function LookupChecksumTable({ summaryRows, detailRows }: LookupChecksumT
                       <TD>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                           <Pill tone={rowTone.tone} soft>{t(rowTone.labelKey as any)}</Pill>
+                          {r.alternate && (
+                            <Pill tone="info" soft title={t('checksumDisputes.lookupAnnotation.alternateTitle')}>
+                              {t('checksumDisputes.lookupAnnotation.alternate')}
+                            </Pill>
+                          )}
                           {r.dispute && (
                             <Pill tone="warn" soft title={t('checksumDisputes.lookupAnnotation.pillTitle', {
                               lb: String(r.dispute.lb_number).padStart(5, '0'),

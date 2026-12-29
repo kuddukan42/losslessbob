@@ -44,7 +44,8 @@ Within either reference, two shapes have to be told apart:
 
 Findings are persisted to ``checksum_disputes`` so lookups can annotate a
 NOT FOUND that is explained by a known-bad DB value, and so a human verdict
-(``confirmed`` / ``dismissed`` / ``reference_ok``) survives re-running the audit.
+(``confirmed`` / ``dismissed`` / ``reference_ok`` /
+``alternate``) survives re-running the audit.
 """
 
 from __future__ import annotations
@@ -81,7 +82,7 @@ CREATE TABLE IF NOT EXISTS checksum_disputes (
     confidence         TEXT NOT NULL,   -- high | medium | low
     rows_agree         INTEGER NOT NULL,
     rows_disagree      INTEGER NOT NULL,
-    status             TEXT NOT NULL DEFAULT 'open',  -- open | confirmed | dismissed | reference_ok
+    status             TEXT NOT NULL DEFAULT 'open',  -- open | confirmed | dismissed | reference_ok | alternate
     note               TEXT,
     detected_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(lb_number, filename, chk_type, source_checksum, source_file, reference_kind)
@@ -839,22 +840,51 @@ def set_dispute_status(
         status: ``open``, ``confirmed`` (the reference value is at fault),
             ``dismissed`` (no real dispute; lookups stop mentioning it) or
             ``reference_ok`` (LB's value is right and the uploader's file is another
-            version; settled, but lookups still explain it to whoever holds that file).
+            version; settled, but lookups still explain it to whoever holds that file)
+            or ``alternate`` (same audio, other container: lookups accept the
+            uploader's MD5 as LB's track, see :func:`accepted_alternates`).
         note: Optional free-text rationale.
 
     Returns:
         True when a row was updated.
 
     Raises:
-        ValueError: If ``status`` is not one of the allowed values.
+        ValueError: If ``status`` is not one of the allowed values, or is
+            ``alternate`` for anything but an MD5: an FFP that differs is other audio.
     """
-    if status not in ("open", "confirmed", "dismissed", "reference_ok"):
+    if status not in ("open", "confirmed", "dismissed", "reference_ok", "alternate"):
         raise ValueError(f"invalid dispute status: {status!r}")
+    if status == "alternate":
+        row = conn.execute("SELECT chk_type FROM checksum_disputes WHERE id=?",
+                           (dispute_id,)).fetchone()
+        if row and row[0] != "m":
+            raise ValueError("only an MD5 can be accepted as an alternate")
     cur = conn.execute(
         "UPDATE checksum_disputes SET status=?, note=COALESCE(?, note) WHERE id=?",
         (status, note, dispute_id),
     )
     return cur.rowcount > 0
+
+
+def accepted_alternates(conn: sqlite3.Connection) -> dict[str, list[tuple[int, str]]]:
+    """Return the uploader MD5s a curator accepted next to LB's own value.
+
+    The ``checksums`` table keeps LB's values only; this is what lets a lookup
+    find the same audio in the uploader's original container.
+
+    Args:
+        conn: Open database connection.
+
+    Returns:
+        Uploader MD5 -> ``(lb_number, LB's MD5 for that track)`` pairs.
+    """
+    out: dict[str, list[tuple[int, str]]] = {}
+    for src, lb, ref in conn.execute(
+            "SELECT DISTINCT source_checksum, lb_number, reference_checksum "
+            "FROM checksum_disputes WHERE status = 'alternate' "
+            "AND reference_kind = 'db' AND chk_type = 'm'"):
+        out.setdefault(src.lower(), []).append((int(lb), ref))
+    return out
 
 
 def lookup_disputed_checksums(

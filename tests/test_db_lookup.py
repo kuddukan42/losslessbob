@@ -282,3 +282,54 @@ class TestXrefGroupsAndMatchedXref:
             assert self.XREF_ID not in groups
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_accepted_alternate_md5_counts_as_the_lb_track():
+    """TODO-299: the uploader's MD5 of the same audio completes the set, once accepted."""
+    import sqlite3
+
+    from backend import checksum_provenance as prov
+    from backend import db
+
+    ours = "a" * 32
+    tracks = [{"name": f"track0{i}", "shn_chk": f"{i}" * 32, "wav_chk": f"{i}f" * 16}
+              for i in (1, 2)]
+    db_path, tmp_dir = _make_db_with_shn_set(tracks)
+    try:
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+        prov.ensure_schema(conn)
+        for typ, ref in (("m", "2" * 32), ("f", "2f" * 16)):
+            conn.execute(
+                "INSERT INTO checksum_disputes (lb_number, filename, chk_type, reference_kind,"
+                " reference_checksum, source_checksum, source_file, source_kind, source_scope,"
+                " kind, confidence, rows_agree, rows_disagree)"
+                " VALUES (1,'track02.shn',?,'db',?,?,'up.md5','uploader','self',"
+                " 'isolated_mismatch','high',1,1)", (typ, ref, ours))
+        conn.commit()
+        given = [("1" * 32, "track01.shn", "m"), (ours, "track02.shn", "m")]
+
+        def look():
+            summary, detail = db.lookup_checksums(given, db_path)
+            return {d["checksum"]: d for d in detail}, summary
+
+        before, _ = look()
+        assert before[ours]["status"] == "NOT FOUND"
+
+        prov.set_dispute_status(conn, 1, "alternate")
+        conn.commit()
+        for _ in range(2):  # without and with the bloom filter
+            after, _ = look()
+            assert after[ours]["status"] == "MATCHED"
+            assert after[ours]["lb_number"] == 1
+            assert after[ours]["alternate"] is True
+            assert after["1" * 32]["status"] == "MATCHED"  # set is complete
+            assert after["1" * 32]["alternate"] is False
+            db.rebuild_bloom(db_path)
+
+        import pytest
+        with pytest.raises(ValueError):
+            prov.set_dispute_status(conn, 2, "alternate")  # an FFP is other audio
+        conn.close()
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)

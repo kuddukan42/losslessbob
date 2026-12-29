@@ -1435,13 +1435,16 @@
       "open": "Open",
       "confirmed": "Confirmed",
       "dismissed": "Dismissed",
-      "reference_ok": "LB is right"
+      "reference_ok": "LB is right",
+      "alternate": "Both accepted"
     },
     "action": {
       "confirm": "Confirm",
       "dismiss": "Dismiss",
       "referenceOk": "LB is right",
-      "referenceOkTitle": "The file we hold has exactly LB's value; the uploader's file is another version"
+      "referenceOkTitle": "The file we hold has exactly LB's value; the uploader's file is another version",
+      "alternate": "Accept both",
+      "alternateTitle": "Same audio: lookups accept the uploader's MD5 as well"
     },
     "table": {
       "lb": "LB#",
@@ -1467,7 +1470,9 @@
       "summary_one": "{{count}} NOT FOUND explained by a checksum dispute",
       "summary_other": "{{count}} NOT FOUND explained by checksum disputes",
       "pill": "Disputed",
-      "pillTitle": "The uploader published this file for LB-{{lb}}, but the LB database holds another value (confidence: {{confidence}}, status: {{status}})"
+      "pillTitle": "The uploader published this file for LB-{{lb}}, but the LB database holds another value (confidence: {{confidence}}, status: {{status}})",
+      "alternate": "uploader's MD5",
+      "alternateTitle": "Accepted next to LB's own MD5: same audio, different file"
     },
     "entryBadge": {
       "label_one": "{{count}} open dispute",

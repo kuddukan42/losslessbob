@@ -33,6 +33,7 @@ interface DetailRow {
   status: string
   type?: string
   xref?: number
+  alternate?: boolean
   dispute?: LookupDispute | null
 }
 
@@ -331,6 +332,11 @@ export function ScreenQuickLookup(): React.JSX.Element {
                           {matchedXref !== undefined && (
                             <Pill tone={XREF_TONE.tone} soft title={t('quickLookup.xrefPill', { id: formatXrefTag(matchedXref) })}>
                               {formatXrefTag(matchedXref)}
+                            </Pill>
+                          )}
+                          {r.alternate && (
+                            <Pill tone="info" soft title={t('checksumDisputes.lookupAnnotation.alternateTitle')}>
+                              {t('checksumDisputes.lookupAnnotation.alternate')}
                             </Pill>
                           )}
                           {r.dispute && (

@@ -1356,7 +1356,7 @@ Each source is judged against **two** references, recorded as separate rows keye
 | kind | TEXT NOT NULL | `isolated_mismatch` (agrees on ≥3 rows, disagrees on ≤25% → a per-file fault) \| `set_divergence` (whole set differs → different version, informational) |
 | confidence | TEXT NOT NULL | `high` (self, non-suspect source) \| `medium` (xref/suspect source) \| `low` (set divergence) |
 | rows_agree / rows_disagree | INTEGER NOT NULL | Agreement counts for the source file that produced the row |
-| status | TEXT NOT NULL | `open` \| `confirmed` \| `dismissed` \| `reference_ok` (LB is right; lookups still explain it) — survives re-running the audit |
+| status | TEXT NOT NULL | `open` \| `confirmed` \| `dismissed` \| `reference_ok` (LB is right; lookups still explain it) \| `alternate` (same audio: lookups accept the uploader's MD5 as LB's track) — survives re-running the audit |
 | note | TEXT | Curator rationale |
 | detected_at | TIMESTAMP | First detection |
 
@@ -2218,7 +2218,7 @@ clock reads `verify` runs only, so a manual index scan cannot defer it.
 | Method | Route | Description |
 |--------|-------|-------------|
 | GET | `/api/checksum-disputes` | List `checksum_disputes` rows. Query params: `lb=<int>`, `status=<str>` (default `open`, empty for any), `all=1` to include low-confidence set divergences. Returns the full rows. |
-| PUT | `/api/checksum-disputes/<id>` | **Curator-only.** Record a verdict. Body: `{status: open\|confirmed\|dismissed\|reference_ok, note?}`. Returns `{ok, id, status}`. |
+| PUT | `/api/checksum-disputes/<id>` | **Curator-only.** Record a verdict. Body: `{status: open\|confirmed\|dismissed\|reference_ok\|alternate, note?}`. Returns `{ok, id, status}`. |
 | GET | `/api/lb_problems` | List all lb_problems rows. Optional query param `lb=<int>` to filter to one LB. Returns `[{id, lb_number, notes, added}]`. |
 | POST | `/api/lb_problems` | **Curator-only.** Add a problem note. Body: `{lb_number, notes, added?}`. Returns `{ok, id, lb_number}`. |
 | PUT | `/api/lb_problems/<id>` | **Curator-only.** Update notes on a row. Body: `{notes}`. Returns `{ok, id}`. |

@@ -919,6 +919,16 @@ def lookup_checksums(parsed_entries, db_path=None):
     else:
         candidates = list(parsed_entries)
         definite_misses = []
+    # Uploader MD5s accepted next to LB's own (same audio, other container). They are
+    # not in the checksums table, so the bloom filter reports them as misses.
+    from backend import checksum_provenance
+    try:
+        alternates = checksum_provenance.accepted_alternates(conn)
+    except sqlite3.Error:  # table not created yet
+        alternates = {}
+    if alternates:
+        candidates += [e for e in definite_misses if e[0] in alternates]
+        definite_misses = [e for e in definite_misses if e[0] not in alternates]
     checksums = [e[0] for e in candidates]
 
     # Temp-table bulk lookup — avoids dynamic IN clause and the 999-param limit (DB-04)
@@ -942,6 +952,14 @@ def lookup_checksums(parsed_entries, db_path=None):
         if chk not in matched_chks:
             matched_chks[chk] = []
         matched_chks[chk].append(dict(row))
+    for chk in {c for c in checksums if c in alternates}:
+        owners = {m["lb_number"] for m in matched_chks.get(chk, [])}
+        for lb, ref in alternates[chk]:
+            row = conn.execute(
+                "SELECT checksum, filename, chk_type, lb_number, xref FROM checksums "
+                "WHERE checksum=? AND lb_number=?", (ref, lb)).fetchone()
+            if row and lb not in owners:
+                matched_chks.setdefault(chk, []).append({**dict(row), "alternate": True})
 
     detail = []
     lb_xref_to_matched: dict = {}  # (lb_number, xref_val) -> set of matched checksums
@@ -952,7 +970,8 @@ def lookup_checksums(parsed_entries, db_path=None):
             is_duplicate = len(matches) > 1
             for m in matches:
                 lb = m["lb_number"]
-                lb_xref_to_matched.setdefault((lb, m["xref"]), set()).add(chk)
+                # An alternate stands in for LB's own value in the completeness check.
+                lb_xref_to_matched.setdefault((lb, m["xref"]), set()).add(m["checksum"])
                 status = "DUPLICATE" if is_duplicate else "MATCHED"
                 detail.append({
                     "checksum": chk,
@@ -963,6 +982,7 @@ def lookup_checksums(parsed_entries, db_path=None):
                     "xref": m["xref"],
                     "status": status,
                     "is_duplicate": is_duplicate,
+                    "alternate": m.get("alternate", False),
                     "detail_url": detail_url(lb),
                 })
         else:
@@ -1087,7 +1107,6 @@ def lookup_checksums(parsed_entries, db_path=None):
         if d["status"] == "NOT FOUND" and not d.get("ignored")
     ]
     if _not_found:
-        from backend import checksum_provenance
         try:
             _disputes = checksum_provenance.lookup_disputed_checksums(
                 conn, [d["checksum"] for d in _not_found]

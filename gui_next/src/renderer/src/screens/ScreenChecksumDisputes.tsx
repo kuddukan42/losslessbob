@@ -20,7 +20,7 @@ import { BASE, getJson } from '../lib/api'
 type Verdict = 'db_error' | 'audio_differs' | 'retag' | 'receipt_unknown' | 'unverified' | 'displaced' | 'lbdir_only'
 type VerdictFilter = Verdict | 'all'
 type ReferenceFilter = 'db' | 'lbdir' | 'all'
-type DisputeStatus = 'open' | 'confirmed' | 'dismissed' | 'reference_ok'
+type DisputeStatus = 'open' | 'confirmed' | 'dismissed' | 'reference_ok' | 'alternate'
 
 interface DisputeRef {
   reference_checksum: string
@@ -137,6 +137,13 @@ function FindingRow({
               onClick={() => onVerdict(f, 'reference_ok')}>
               {t('checksumDisputes.action.referenceOk')}
             </Button>
+            {f.verdict === 'retag' && f.chk_type === 'm' && f.refs.db && (
+              <Button variant="ghost" size="sm" disabled={busy}
+                title={t('checksumDisputes.action.alternateTitle')}
+                onClick={() => onVerdict(f, 'alternate')}>
+                {t('checksumDisputes.action.alternate')}
+              </Button>
+            )}
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => onVerdict(f, 'dismissed')}>
               {t('checksumDisputes.action.dismiss')}
             </Button>
@@ -266,7 +273,7 @@ export function ScreenChecksumDisputes(): React.JSX.Element {
               <col style={{ width: 140 }} />
               <col style={{ width: 90 }} />
               <col style={{ width: 180 }} />
-              <col style={{ width: 250 }} />
+              <col style={{ width: 340 }} />
             </colgroup>
             <thead>
               <tr>

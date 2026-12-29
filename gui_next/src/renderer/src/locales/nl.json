@@ -2865,13 +2865,16 @@
       "open": "Open",
       "confirmed": "Bevestigd",
       "dismissed": "Verworpen",
-      "reference_ok": "LB heeft gelijk"
+      "reference_ok": "LB heeft gelijk",
+      "alternate": "Beide geaccepteerd"
     },
     "action": {
       "confirm": "Bevestigen",
       "dismiss": "Verwerpen",
       "referenceOk": "LB heeft gelijk",
-      "referenceOkTitle": "Ons bestand heeft precies de waarde van LB; dat van de uploader is een andere versie"
+      "referenceOkTitle": "Ons bestand heeft precies de waarde van LB; dat van de uploader is een andere versie",
+      "alternate": "Beide accepteren",
+      "alternateTitle": "Zelfde audio: zoekopdrachten accepteren ook de MD5 van de uploader"
     },
     "table": {
       "lb": "LB#",
@@ -2897,7 +2900,9 @@
       "summary_one": "{{count}} NOT FOUND verklaard door een conflict met de checksum",
       "summary_other": "{{count}} NIET GEVONDEN: verklaring door geschillen over checksums",
       "pill": "Betwist",
-      "pillTitle": "De uploader publiceerde dit bestand voor LB-{{lb}}, maar de LB-database bevat een andere waarde (betrouwbaarheid: {{confidence}}, status: {{status}})"
+      "pillTitle": "De uploader publiceerde dit bestand voor LB-{{lb}}, maar de LB-database bevat een andere waarde (betrouwbaarheid: {{confidence}}, status: {{status}})",
+      "alternate": "MD5 van uploader",
+      "alternateTitle": "Geaccepteerd naast de MD5 van LB: zelfde audio, ander bestand"
     },
     "entryBadge": {
       "label_one": "{{count}} geschil open",

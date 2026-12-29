@@ -2865,13 +2865,16 @@
       "open": "Abierto",
       "confirmed": "Confirmado",
       "dismissed": "Descartado",
-      "reference_ok": "LB tiene razón"
+      "reference_ok": "LB tiene razón",
+      "alternate": "Ambos aceptados"
     },
     "action": {
       "confirm": "Confirmar",
       "dismiss": "Descartar",
       "referenceOk": "LB tiene razón",
-      "referenceOkTitle": "Nuestro archivo tiene exactamente el valor de LB; el del autor de la subida es otra versión"
+      "referenceOkTitle": "Nuestro archivo tiene exactamente el valor de LB; el del autor de la subida es otra versión",
+      "alternate": "Aceptar ambos",
+      "alternateTitle": "Mismo audio: las búsquedas aceptan también el MD5 del autor de la subida"
     },
     "table": {
       "lb": "LB#",
@@ -2897,7 +2900,9 @@
       "summary_one": "{{count}} NOT FOUND: explicación debida a un conflicto de suma de comprobación",
       "summary_other": "{{count}} NOT FOUND: explicación debido a discrepancias en la suma de comprobación",
       "pill": "En disputa",
-      "pillTitle": "El autor de la subida publicó este archivo para LB-{{lb}}, pero la base de datos de LB contiene otro valor (confianza: {{confidence}}, estado: {{status}})"
+      "pillTitle": "El autor de la subida publicó este archivo para LB-{{lb}}, pero la base de datos de LB contiene otro valor (confianza: {{confidence}}, estado: {{status}})",
+      "alternate": "MD5 de la subida",
+      "alternateTitle": "Aceptado junto al MD5 de LB: mismo audio, archivo distinto"
     },
     "entryBadge": {
       "label_one": "{{count}} disputa abierta",
