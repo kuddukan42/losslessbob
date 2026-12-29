@@ -4,7 +4,7 @@ Fixed: backend/tuit_media.py: such a track is no longer taken for the longest on
 Added: tools/tapematch/build_retry_queue.py --incomplete: dates whose latest run missed recordings we hold (TODO-334)
 Added: Checksum Disputes: a third outcome, "LB is right", settles a finding while lookups still explain the mismatch (TODO-299); the lookup tooltip no longer calls LB's value bad
 Added: Checksum Disputes: "Accept both" for a track with the same audio and another MD5: lookups then match the uploader's MD5 as LB's track, and the set counts as complete (TODO-299)
-Data: LB-9022, 10866, 12228, 14472 and 15933: the uploader's MD5 of one track each accepted next to LB's; 5 disputes dismissed (LB-2269, 4927, 5861: LB has the value under another track name); 52 open; backup data/backups/losslessbob_preAlternates299_20261229_100041.db
+Data: LB-9022, 10866, 12228, 14472 and 15933: the uploader's MD5 of one track each accepted next to LB's; 5 disputes dismissed (LB-2269, 4927, 5861: LB has the value under another track name); LB-9247 marked 'LB is right'; 51 open; backup data/backups/losslessbob_preAlternates299_20261229_100041.db
 Data: 179 checksum disputes (438 rows) marked 'LB is right', our own files have LB's value; 241 -> 62 open; backup data/backups/losslessbob_preDisputes299_20261229_095828.db (TODO-299)
 Fixed: Checksum Disputes: columns stood under the wrong headings, and the list took 5-9 s to load, now 0.2 s; the same for the dispute badge in the Library (BUG-422)
 Fixed: German, French, Spanish, Italian and Dutch texts of that screen (Open and Dismiss were translated as commands to open and close)
