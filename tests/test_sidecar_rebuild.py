@@ -36,8 +36,8 @@ def show(tmp_path: Path):
 
 def _run(info, folder, scratch, tmp_path):
     plan = plan_overlay(info, folder, tmp_path / "seeds", [])
-    n = sr.write_missing(info, plan, folder, [], scratch)
-    return n, plan_overlay(info, folder, tmp_path / "seeds", [scratch])
+    rebuilt, _wrong = sr.write_missing(info, plan, folder, [], scratch)
+    return len(rebuilt), plan_overlay(info, folder, tmp_path / "seeds", [scratch])
 
 
 def test_md5_list_and_line_endings_are_rebuilt(show, tmp_path):
@@ -68,3 +68,23 @@ def test_neighbours_are_only_accepted_together(show, tmp_path):
 def test_a_name_with_two_checksums_is_left_out():
     md5, _ = sr.read_checksums([b"0" * 32 + b"  a.flac\n", b"1" * 32 + b" *disc2/a.flac\n"])
     assert md5 == {}
+
+
+def test_right_size_but_wrong_content_is_replaced_or_named(show, tmp_path):
+    folder, scratch, audio, _md5 = show
+    want = b"Bob\nDylan\r\n"                       # mixed line ends, as old files have
+    (folder / "notes.txt").write_bytes(b"x" * len(want))
+    info = _torrent([*audio.items(), ("notes.txt", want)])
+    plan = plan_overlay(info, folder, tmp_path / "seeds", [])
+    assert plan.fetch_bytes == 0                  # by size alone it looks complete
+    assert sr.write_missing(info, plan, folder, [], scratch) == ({}, [2])
+    (folder / "other name.txt").write_bytes(want)
+    rebuilt, wrong = sr.write_missing(info, plan, folder, [], scratch)
+    assert wrong == [] and rebuilt[2].read_bytes() == want
+
+
+def test_complete_files_need_nothing(show, tmp_path):
+    folder, scratch, audio, _md5 = show
+    info = _torrent([*audio.items(), ("info.txt", b"Bob Dylan\r\nToronto\r\n")])
+    plan = plan_overlay(info, folder, tmp_path / "seeds", [])
+    assert sr.write_missing(info, plan, folder, [], scratch) == ({}, [])

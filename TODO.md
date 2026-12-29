@@ -24,7 +24,7 @@ Description: Checked with tools/audit_media8.py (reads the MD5s stored by the lb
 
 TODO-383: Update build tools when electron-builder drops its vulnerable packages
 Priority: Low
-Status: Open
+Status: Open — re-checked 2026-12-29: 26.18.1 is still in the vulnerable range (fixed from 27.0.0, alpha only); tar is on 7.5.24, npm audit fix changes nothing
 Added: 2026-12-26
 Description: npm audit still lists 8 (minimatch, semver, tar) under electron-builder 26.18.0, build-time only; npm's only offered fix is a downgrade to 25.1.0. Re-run npm audit when a newer 26.x is out.
 

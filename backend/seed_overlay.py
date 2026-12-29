@@ -26,6 +26,7 @@ Nothing here ever opens a file inside the source collection folder for writing.
 from __future__ import annotations
 
 import errno
+import functools
 import hashlib
 import logging
 import os
@@ -138,6 +139,54 @@ class OverlayPlan:
         )
 
 
+#: Folders with at least this many entries and no subfolder are indexed once.
+_FLAT_MIN = 5000
+#: {folder: (its mtime, {file name: path})}
+_flat_cache: dict[Path, tuple[int, dict[str, Path]]] = {}
+
+
+def _flat_index(directory: Path) -> dict[str, Path] | None:
+    """Index a big flat folder, such as the 100,000 saved LB site files, once.
+
+    A folder's mtime changes whenever a name in it is added, removed or renamed,
+    so the index is good until then. File sizes are not kept: the resolver stats
+    the files it considers.
+
+    Args:
+        directory: Folder to index.
+
+    Returns:
+        ``{file name: path}``, or None when it is small or has subfolders and the
+        caller has to walk it.
+    """
+    try:
+        stamp = directory.stat().st_mtime_ns
+        cached = _flat_cache.get(directory)
+        if cached and cached[0] == stamp:
+            return cached[1]
+        names: list[str] = []
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                if not entry.is_file():
+                    names = []
+                    break
+                names.append(entry.name)
+    except OSError:
+        return None
+    if len(names) < _FLAT_MIN:
+        _flat_cache.pop(directory, None)
+        return None
+    index = {n: directory / n for n in sorted(names) if not is_problem_evidence(n)}
+    _flat_cache[directory] = (stamp, index)
+    return index
+
+
+@functools.lru_cache(maxsize=250_000)
+def _cached_alias_keys(name: str) -> frozenset[str]:
+    """:func:`_alias_keys`, remembered: the same 100,000 names come by every time."""
+    return frozenset(_alias_keys(name))
+
+
 def _index_sources(dirs: list[Path]) -> dict[str, list[Path]]:
     """Index every file under the given directories by path suffix.
 
@@ -160,6 +209,11 @@ def _index_sources(dirs: list[Path]) -> dict[str, list[Path]]:
     """
     found: dict[str, list[Path]] = {}
     for directory in dirs:
+        flat = _flat_index(directory)
+        if flat is not None:
+            for name, path in flat.items():
+                found.setdefault(name, []).append(path)
+            continue
         try:
             paths = sorted(directory.rglob("*"))
         except OSError:
@@ -458,7 +512,7 @@ def _alias_keys(name: str) -> set[str]:
     return keys
 
 
-def _index_aliases(*indexes: dict[str, list[Path]]) -> list[tuple[set[str], Path]]:
+def _index_aliases(*indexes: dict[str, list[Path]]) -> list[tuple[frozenset[str], Path]]:
     """Build the alias lookup used for files no exact name matched.
 
     Args:
@@ -469,18 +523,18 @@ def _index_aliases(*indexes: dict[str, list[Path]]) -> list[tuple[set[str], Path
         (alias keys, path) pairs, one per distinct file, in preference order.
     """
     seen: set[Path] = set()
-    pairs: list[tuple[set[str], Path]] = []
+    pairs: list[tuple[frozenset[str], Path]] = []
     for index in indexes:
         for paths in index.values():
             for path in paths:
                 if path in seen:
                     continue
                 seen.add(path)
-                pairs.append((_alias_keys(path.name), path))
+                pairs.append((_cached_alias_keys(path.name), path))
     return pairs
 
 
-def _alias_candidates(aliases: list[tuple[set[str], Path]], rel_path: str,
+def _alias_candidates(aliases: list[tuple[frozenset[str], Path]], rel_path: str,
                       size: int) -> list[Path]:
     """Find every renamed local copy of one torrent entry.
 
@@ -719,7 +773,7 @@ def plan_overlay(
     ranges = info.file_piece_ranges()
     #: Built on first use — indexing the sidecar store is not free, and most
     #: torrents resolve every file by name without ever needing it.
-    aliases: list[tuple[set[str], Path]] | None = None
+    aliases: list[tuple[frozenset[str], Path]] | None = None
 
     # Pass 1 — resolve a local source for each file, by exact size match.
     resolved: list[tuple[PlanEntry, Path | None]] = []

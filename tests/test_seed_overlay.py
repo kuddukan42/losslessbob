@@ -1396,3 +1396,25 @@ class TestWaitChecked:
     def test_gives_up_waiting_for_start_after_grace(self, monkeypatch):
         got = self._run(monkeypatch, ["stoppedUP"] * 20)
         assert got["state"] == "stoppedUP"
+
+
+def test_big_flat_folder_is_indexed_once_and_notices_changes(tmp_path, monkeypatch):
+    """The LB site store holds 100,000 files; every plan used to stat them all."""
+    from backend import seed_overlay as so
+
+    monkeypatch.setattr(so, "_FLAT_MIN", 3)
+    store = tmp_path / "files"
+    store.mkdir()
+    for n in ("b.txt", "a.txt", "c.txt"):
+        (store / n).write_bytes(b"x")
+    os.utime(store, ns=(1, 1))
+    walked = so._index_sources([store])
+    assert list(walked) == ["a.txt", "b.txt", "c.txt"] and walked["a.txt"] == [store / "a.txt"]
+    assert so._flat_index(store) is so._flat_index(store)
+    (store / "d.txt").write_bytes(b"x")
+    assert "d.txt" in so._index_sources([store])
+    walked["a.txt"].append(tmp_path)              # a caller's list is its own
+    assert so._index_sources([store])["a.txt"] == [store / "a.txt"]
+    (store / "sub").mkdir()
+    (store / "sub" / "e.txt").write_bytes(b"x")
+    assert "sub/e.txt" in so._index_sources([store])

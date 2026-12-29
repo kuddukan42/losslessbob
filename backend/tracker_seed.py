@@ -37,6 +37,7 @@ from backend import db as database
 from backend import qbittorrent
 from backend.credentials import SERVICE_QBT, SERVICE_QBT_KEY, get_credentials
 from backend.seed_overlay import (
+    COPY,
     build_overlay,
     choose_source_folder,
     collection_is_untouched,
@@ -244,13 +245,18 @@ def _build_seed_overlay(
     overlay_name = unique_overlay_name(root, info.name, lb_number)
     plan = plan_overlay(info, source, root, [SIDECAR_DIR], site_urls,
                         link_dirs=link_dirs, overlay_name=overlay_name)
-    if plan.fetch_bytes:
-        own_texts = SIDECAR_DIR.glob(f"LBF-{lb_number:05d}-*") if lb_number else []
-        rebuilt = write_missing(info, plan, source, own_texts, scratch)
-        if rebuilt:
-            logger.info("  overlay: %d missing text file(s) rebuilt and proved", rebuilt)
-            plan = plan_overlay(info, source, root, [SIDECAR_DIR, scratch], site_urls,
-                                link_dirs=link_dirs, overlay_name=overlay_name)
+    own_texts = Path(SIDECAR_DIR).glob(f"LBF-{lb_number:05d}-*") if lb_number else []
+    rebuilt, wrong = write_missing(info, plan, source, own_texts, scratch)
+    if wrong and not opts.allow_partial_overlay:
+        return None, (f"{Path(info.files[wrong[0]][0]).name} has the right size but other "
+                      f"content than the torrent's")
+    if rebuilt:
+        logger.info("  overlay: %d small file(s) rebuilt and proved", len(rebuilt))
+        plan = plan_overlay(info, source, root, [SIDECAR_DIR, scratch], site_urls,
+                            link_dirs=link_dirs, overlay_name=overlay_name)
+        for i, path in rebuilt.items():
+            plan.entries[i].action, plan.entries[i].source = COPY, str(path)
+            plan.entries[i].reason = "rebuilt"
     logger.info("  overlay: %s", plan.summary())
     if plan.fetch_bytes > opts.max_fetch_mb * 1_000_000:
         return None, (

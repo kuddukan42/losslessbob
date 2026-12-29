@@ -1,5 +1,7 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
 Added: tools/wtrf_reseed.py: seeds a retired WTRF torrent again when our files now complete it, so its topic needs no repost; dry run by default, a short one stays in the queue (TODO-376)
+Fixed: seeding: a small file of the right size but other content is found before the seed folder is built (one read of its pieces, not of the whole recording) and rebuilt if possible (TODO-376)
+Fixed: backend/seed_overlay.py: the 100,000 saved LB site files are indexed once, not for every torrent; planning a seed folder is about ten times faster
 Added: backend/sidecar_rebuild.py: small text files a torrent lacks (.md5, .ffp, other line endings) are rebuilt when seeding and used only if the torrent's piece hashes accept them; completes about 1 in 5 torrents short of nothing but small files (TODO-376)
 Data: six tapers stored under two names merged (bobby bouron, tarantulla, mr schubert, micha k, travitz, jt): 45 credits renamed, none lost, 7,511 as before (TODO-339); backup data/backups/losslessbob_preTaperMerge339_20261229_132001.db
 Added: tapematch sync: drift_links.split_by_crowd splits families whose music matches but whose applause does not, two tapers in one hall; off until the list is reviewed (BUG-424)

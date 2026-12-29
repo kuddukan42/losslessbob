@@ -55,10 +55,10 @@ def read_checksums(texts: Iterable[bytes]) -> tuple[dict[str, str], dict[str, st
 
 
 def text_variants(data: bytes) -> set[bytes]:
-    """Return ``data`` with other line endings, BOM and closing newline."""
+    """Return ``data`` as it is and with other line endings, BOM and closing newline."""
     lf = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
     bare = lf.removeprefix(b"\xef\xbb\xbf")
-    out: set[bytes] = set()
+    out: set[bytes] = {data}
     for body in {lf, bare, bare.rstrip(b"\n"), bare.rstrip(b"\n") + b"\n",
                  b"\n".join(x.rstrip() for x in bare.split(b"\n"))}:
         out |= {body, body.replace(b"\n", b"\r\n"), body.replace(b"\n", b"\r\r\n")}
@@ -194,23 +194,60 @@ def rebuild(info: TorrentInfo, sources: Mapping[int, Path],
     return found
 
 
-def write_missing(info: TorrentInfo, plan: OverlayPlan, folder: Path,
-                  sidecars: Iterable[Path], dest: Path) -> int:
-    """Rebuild what ``plan`` would leave to the swarm and write it under ``dest``.
+def wrong_files(info: TorrentInfo, sources: Mapping[int, Path]) -> list[int]:
+    """Small files whose size fits but whose bytes the torrent rejects.
+
+    Only the pieces holding a file up to ``MAX_TEXT`` bytes that is not audio are
+    read, so this costs a few MB where a full check costs the whole recording. A
+    bad piece names every such file in it: which one is wrong cannot be told.
 
     Args:
         info: Parsed torrent metadata.
-        plan: Overlay plan with files still to fetch.
+        sources: ``{file index: local path}``.
+
+    Returns:
+        File indices, ascending.
+    """
+    from backend.seed_overlay import _file_offsets, _read_piece
+
+    offsets, ranges = _file_offsets(info), info.file_piece_ranges()
+    small = [i for i, (rel, size) in enumerate(info.files)
+             if 0 < size <= MAX_TEXT and not rel.lower().endswith(AUDIO_EXTS)]
+    in_piece: dict[int, list[int]] = {}
+    for i in small:
+        for k in range(ranges[i][0], ranges[i][1] + 1):
+            in_piece.setdefault(k, []).append(i)
+    bad: set[int] = set()
+    for k, files in in_piece.items():
+        data = _read_piece(info, offsets, dict(sources), k)
+        if data is not None and hashlib.sha1(data).digest() != info.piece_hash(k):
+            bad.update(files)
+    return sorted(bad)
+
+
+def write_missing(info: TorrentInfo, plan: OverlayPlan, folder: Path,
+                  sidecars: Iterable[Path], dest: Path) -> tuple[dict[int, Path], list[int]]:
+    """Rebuild the small files ``plan`` lacks or has wrong, and write them under ``dest``.
+
+    Args:
+        info: Parsed torrent metadata.
+        plan: Overlay plan; not changed.
         folder: The collection folder; only read.
         sidecars: Further text files that belong to the recording.
         dest: Existing scratch directory outside the collection.
 
     Returns:
-        Number of files written, each proved by the torrent's piece hashes.
+        ``{file index: rebuilt file}``, each proved by the torrent's piece hashes,
+        and the indices of local files that stay wrong.
     """
     from backend.seed_overlay import COPY, LINK
 
     sources = {i: Path(e.source) for i, e in enumerate(plan.entries) if e.action in (LINK, COPY)}
+    wrong = wrong_files(info, sources)
+    if not wrong and len(sources) == len(plan.entries):
+        return {}, []
+    for i in wrong:
+        del sources[i]
     texts: dict[Path, bytes] = {}
     for path in [*sorted(folder.rglob("*")), *sidecars]:
         if path.suffix.lower() in TEXT_EXTS and path.is_file():
@@ -219,10 +256,11 @@ def write_missing(info: TorrentInfo, plan: OverlayPlan, folder: Path,
                     texts[path] = path.read_bytes()
             except OSError:
                 logger.warning("sidecar rebuild: cannot read %s", path)
-    found = rebuild(info, sources, texts)
-    for i, data in found.items():
+    out: dict[int, Path] = {}
+    for i, data in rebuild(info, sources, texts).items():
         # One directory each: two discs may both want a "disc.md5".
         target = dest / str(i) / Path(info.files[i][0]).name
         target.parent.mkdir(parents=True)
         target.write_bytes(data)
-    return len(found)
+        out[i] = target
+    return out, [i for i in wrong if i not in out]
