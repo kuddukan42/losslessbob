@@ -6,8 +6,10 @@ the old sf.read + resample_poly path held ~3.3 GB simultaneously; ffmpeg pipe
 delivers only the ~922 MB 16 kHz output.
 """
 from __future__ import annotations
+
 import json
 import subprocess
+
 import numpy as np
 
 
@@ -15,6 +17,16 @@ class UnreadableAudioError(RuntimeError):
     """Raised when a file's audio duration/format can't be read by libsndfile
     or determined via the ffprobe/ffmpeg fallback (e.g. corrupt/truncated
     file, or a non-audio file with an audio extension)."""
+
+
+def _channels(path: str) -> int:
+    """Return the channel count from the header, without working out the length."""
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0",
+         "-show_entries", "stream=channels", "-of", "json", path],
+        capture_output=True, text=True, check=True,
+    )
+    return int(json.loads(r.stdout)["streams"][0]["channels"])
 
 
 def _ffprobe_info(path: str) -> dict:
@@ -60,8 +72,7 @@ def _ffmpeg_load(path: str, target_sr: int, mono: bool = False):
     ever lands in Python memory — avoids the sf.read(native_rate) +
     resample_poly peak that could be 3–10x larger for hi-res sources.
     """
-    channels = _ffprobe_info(path)["channels"]
-    out_ch = 1 if mono else channels
+    out_ch = 1 if mono else _channels(path)
     r = subprocess.run(
         ["ffmpeg", "-v", "error", "-i", path,
          "-f", "f32le", "-ar", str(target_sr), "-ac", str(out_ch), "pipe:1"],
@@ -82,6 +93,15 @@ def load(path, target_sr, mono=False):
     return _ffmpeg_load(str(path), target_sr, mono)
 
 
+# libsndfile reports SF_COUNT_MAX (2**63 - 1) for a FLAC whose header has no length.
+_UNKNOWN_FRAMES = 2**62
+
+
+def _decoded_frames(path, sr: int) -> int:
+    """Count a file's samples at ``sr`` by decoding it; 0 for an empty track."""
+    return len(_ffmpeg_load(str(path), sr, mono=True)[0])
+
+
 def probe(path, target_sr: int) -> dict:
     """Return {channels, frames} for a file without decoding audio.
 
@@ -93,7 +113,8 @@ def probe(path, target_sr: int) -> dict:
         import soundfile as sf
         info = sf.info(str(path))
         channels = info.channels
-        frames = round(info.frames / info.samplerate * target_sr)
+        frames = (_decoded_frames(path, target_sr) if info.frames >= _UNKNOWN_FRAMES
+                  else round(info.frames / info.samplerate * target_sr))
     except Exception:
         p = _ffprobe_info(str(path))
         channels = p["channels"]
@@ -109,6 +130,8 @@ def duration_sec(path):
     try:
         import soundfile as sf
         info = sf.info(str(path))
+        if info.frames >= _UNKNOWN_FRAMES:
+            return _decoded_frames(path, 8000) / 8000
         return info.frames / info.samplerate
     except Exception:
         try:
@@ -135,6 +158,7 @@ def resample_ratio(x: np.ndarray, ratio: float, sr: int = 16000) -> np.ndarray:
         ).astype(np.float32, copy=False)
     except ImportError:
         from fractions import Fraction
+
         from scipy.signal import resample_poly
         frac = Fraction(ratio).limit_denominator(100000)
         return resample_poly(x, frac.numerator, frac.denominator, axis=0).astype("float32")

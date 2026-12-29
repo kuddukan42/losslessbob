@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-421: One empty FLAC stops TapeMatch for the whole date
+Status: Fixed
+File(s): tools/tapematch/tapematch/audio.py,backend/tuit_media.py
+Reported: 2026-12-29
+Fixed: 2026-12-29
+Root cause: The length from libsndfile was trusted even when it was its 'unknown' value, and the ffmpeg fallback failed on empty files because loading also asked for the length.
+Fix: tapematch/audio.py counts samples by decoding when the header has no length (0 for an empty track) and loads without asking for the length, which also saves one decode per SHN track; tuit_media treats an unknown length as 0. Tests: test_no_length_flac.py, test_tuit_media_duration.py.
+
 BUG-420: Lineage parser links a recording to one LB calls a different recording
 Status: Fixed
 File(s): backend/db/taper.py

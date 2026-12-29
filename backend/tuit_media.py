@@ -28,11 +28,16 @@ MAX_IMAGES = 8
 
 
 def _duration(path: Path) -> float:
-    """Return a track's length in seconds, or 0.0 when the header has none (shn)."""
+    """Return a track's length in seconds, or 0.0 when the header has none.
+
+    That covers shn, and FLACs with no length: libsndfile reports 2**63 - 1
+    samples for those, which would make an empty track the longest one.
+    """
     try:
         import soundfile as sf
 
-        return float(sf.info(str(path)).duration)
+        info = sf.info(str(path))
+        return 0.0 if info.frames >= 2**62 else float(info.duration)
     except Exception:  # noqa: BLE001 - libsndfile cannot open shorten
         return 0.0
 
