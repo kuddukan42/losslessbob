@@ -1,3 +1,9 @@
+TODO-389: tapematch: run the 184 dates that have no result
+Priority: High
+Status: Open
+Added: 2026-12-29
+Description: Found 2026-12-29: 166 dates have a run folder but no result, because a folder was not on disk that day (109), too few were (45), or the run crashed; the queue counts any run folder as done, so they were never retried. 18 more were never tried. With all folders on MEDIA8 they can run now: 852 recordings, about 18 h at 75 s each. List: tools/tapematch/build_retry_queue.py; run: tapematch_session.py --batch tools/tapematch/retry_queue.txt --allow-missing (20 dates lack a folder); then sync to the app. The run empties and refills /mnt/DATA0/examples/tapematch and writes observations.db: needs tj's OK and a backup.
+
 TODO-388: tapematch: match tapes whose speed drifts (short windows, local speed search)
 Priority: High
 Status: Open — SHIPPED 2026-12-29 with tj's OK: rule live, 314 joins on 267 dates. REMAINING: (1) drift.fill_gaps searches lost stretches in the whole other recording (LB-1884/10825 0.09 -> 0.97); being checked on 744 pairs (drift_eval.py --gaps, data/tapematch/drift/gaps.jsonl), not used in new runs yet; (2) pairs LB says nothing about

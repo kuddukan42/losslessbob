@@ -1,6 +1,7 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
 Fixed: tools/tapematch/tapematch/audio.py: a FLAC with no length in its header crashed the run for the whole date; five dates were never analysed (BUG-421). SHN tracks load with one decode less
 Fixed: backend/tuit_media.py: such a track is no longer taken for the longest one (BUG-421)
+Added: tools/tapematch/build_retry_queue.py: lists dates that can run now but have no TapeMatch result, 184 dates with 852 recordings (TODO-389)
 
 [2026-12-29] — TapeMatch joins tapes whose speed drifts
 Added: tools/tapematch/drift_links.py + drift_scores table in observations.db: drift-matcher and applause scores per pair; new TapeMatch runs score the pairs LB calls the same and the run split (TODO-388)
