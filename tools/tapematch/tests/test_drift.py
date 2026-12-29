@@ -77,3 +77,17 @@ def test_crowd_tells_a_copy_from_a_tape_made_beside_it():
         assert match.median > 0.5
         shares.append(drift.crowd_match(ref, prepared, match, ends).share)
     assert shares[0] > 0.85 and shares[1] < 0.5
+
+
+def test_finds_discs_in_another_order():
+    show = _show(700, 7)
+    swapped = np.concatenate([show[350 * SR:], show[:350 * SR]])
+    a, b = drift.prepare(show), drift.prepare(swapped)
+    lost = drift.drift_match(a, b)
+    assert lost.coverage() < 0.6
+    assert drift.fill_gaps(a, b, lost).coverage() > 0.95
+
+
+def test_filling_gaps_does_not_invent_a_match():
+    a, b = drift.prepare(_show(200, 8)), drift.prepare(_show(200, 9))
+    assert drift.fill_gaps(a, b, drift.drift_match(a, b)).median < 0.2

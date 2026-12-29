@@ -31,6 +31,10 @@ FOLLOW_KEEP = 0.25  # a window this good updates speed and lag
 BLOCK = 1 << 16
 LOST_AFTER = 4
 RELOCK_REACH_SEC = 60.0
+GAP_WINDOWS = 6     # a minute in a row that does not match is worth a new search
+GAP_TRIES = 8
+GAP_MISSES = 4      # give up after this many searches without a hit
+GAP_MIN = 0.5       # a chance hit among a whole show's positions stays well below this
 CROWD_OFFSETS = (-10.0, -8.0, -6.0, -4.0, -2.0)     # seconds from a track's end
 MUSIC_OFFSETS = (-100.0, -85.0, -70.0, 70.0, 85.0, 100.0)
 CROWD_REACH_SEC = 0.6
@@ -152,6 +156,63 @@ def drift_match(ref: np.ndarray, other: np.ndarray) -> DriftMatch:
         match.times.append(t)
         match.lags.append(lag)
     return match
+
+
+def fill_gaps(ref: np.ndarray, other: np.ndarray, match: DriftMatch) -> DriftMatch:
+    """Look for the stretches :func:`drift_match` lost anywhere in ``other``.
+
+    Discs in another order, bonus tracks sorted first and long inserts put the same
+    music minutes away from where the lock expects it. The middle of each lost
+    stretch is searched for in the whole recording at about the known speed, and
+    followed both ways from a good hit. Existing windows are only ever improved.
+
+    Args:
+        ref: First recording, from :func:`prepare`.
+        other: Second recording, from :func:`prepare`.
+        match: Result of ``drift_match(ref, other)``; may be empty (no lock).
+
+    Returns:
+        A new match with one window per step of the show.
+    """
+    step, half = int(STEP_SEC * SR), int(WINDOW_SEC * SR)
+    good = [r for c, r in zip(match.corrs, match.ratios, strict=True) if c >= GAP_MIN]
+    speed = float(np.median(good)) if good else 1.0
+    if match.corrs:
+        rows = {round(t * SR): (c, r, lag) for c, r, t, lag in zip(
+            match.corrs, match.ratios, match.times, match.lags, strict=True)}
+    else:
+        rows = {c: (0.0, speed, 0.0) for c in range(half + step, len(ref) - half, step)}
+    grid = sorted(rows)
+    tried, misses = np.zeros(len(grid), bool), 0
+    for _ in range(GAP_TRIES):
+        lost = np.array([rows[c][0] < FOLLOW_KEEP for c in grid]) & ~tried
+        edges = np.flatnonzero(np.diff(np.concatenate([[0], lost.astype("i1"), [0]])))
+        runs = sorted(zip(edges[::2], edges[1::2], strict=True), key=lambda e: e[0] - e[1])
+        if misses == GAP_MISSES or not runs or runs[0][1] - runs[0][0] < GAP_WINDOWS:
+            break
+        middle = (runs[0][0] + runs[0][1]) // 2
+        tried[max(0, middle - 2):middle + 3] = True
+        centre = grid[middle]
+        corr, ratio, pos = _search(ref, other, centre, len(other) / 2, len(other) / 2 / SR,
+                                   speed + FOLLOW_RATIOS)
+        if corr < GAP_MIN:
+            misses += 1
+            continue
+        found = [(corr, ratio, centre / SR, (pos - centre) / SR)]
+        for direction in (-1, 1):
+            found += _follow(ref, other, centre, pos, ratio, direction)
+        for c, r, t, lag in found:
+            key = round(t * SR)
+            if key in rows and c > rows[key][0]:
+                rows[key] = (c, r, lag)
+    out = DriftMatch(lock_corr=match.lock_corr, lock_ratio=match.lock_ratio)
+    for centre in grid:
+        c, r, lag = rows[centre]
+        out.corrs.append(c)
+        out.ratios.append(r)
+        out.times.append(centre / SR)
+        out.lags.append(lag)
+    return out
 
 
 @dataclass

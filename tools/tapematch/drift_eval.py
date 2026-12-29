@@ -3,7 +3,7 @@
 
 Usage:
   .venv/bin/python3 tools/tapematch/drift_eval.py --out F [--dates N] [--seed S]
-      [--paths-db DB] [--pairs-from F [--min-median M] [--known N]]
+      [--paths-db DB] [--pairs-from F [--min-median M] [--known N]] [--gaps]
 """
 from __future__ import annotations
 
@@ -42,8 +42,9 @@ def decode(folder: str) -> tuple[np.ndarray, list[float]]:
     return drift.prepare(np.concatenate(parts)), ends.tolist()
 
 
-def run_date(date: str, pairs: list[dict], paths: dict[int, str]) -> list[dict]:
-    """Score every pair of one date."""
+def run_date(date: str, pairs: list[dict], paths: dict[int, str],
+             gaps: bool = False) -> list[dict]:
+    """Score every pair of one date; ``gaps`` also searches lost stretches everywhere."""
     started, audio = time.time(), {}
     for pair in pairs:
         for lb in (pair["a"], pair["b"]):
@@ -61,6 +62,9 @@ def run_date(date: str, pairs: list[dict], paths: dict[int, str]) -> list[dict]:
             continue
         t = time.time()
         m = drift.drift_match(a[0], b[0])
+        if gaps:
+            pair["median_before"] = round(m.median, 3)
+            m = drift.fill_gaps(a[0], b[0], m)
         crowd = drift.crowd_match(a[0], b[0], m, a[1])
         pair.update(lock=round(m.lock_corr, 3), ratio=round(m.lock_ratio, 5),
                     median=round(m.median, 3), corrs=[round(c, 2) for c in m.corrs],
@@ -83,6 +87,7 @@ def main() -> int:
     ap.add_argument("--pairs-from", type=Path, help="only pairs of this earlier output")
     ap.add_argument("--min-median", type=float, default=0.3)
     ap.add_argument("--known", type=int, default=100, help="links already found to include")
+    ap.add_argument("--gaps", action="store_true", help="search lost stretches everywhere")
     args = ap.parse_args()
     frozen = json.loads(args.labels.read_text())
     obs = sqlite3.connect(f"file:{HERE / 'observations.db'}?mode=ro", uri=True)
@@ -112,7 +117,7 @@ def main() -> int:
         "SELECT lb_number, disk_path FROM my_collection"))
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     with ProcessPoolExecutor(args.workers) as pool, args.out.open("a") as sink:
-        jobs = [pool.submit(run_date, d, by_date[d], paths) for d in dates if d not in done]
+        jobs = [pool.submit(run_date, d, by_date[d], paths, args.gaps) for d in dates if d not in done]
         for n, job in enumerate(as_completed(jobs), 1):
             for row in job.result():
                 sink.write(json.dumps({"date": "", **row}) + "\n")

@@ -4,6 +4,8 @@ Changed: backend/tapematch_sync.py: a sync joins two families when LB calls the 
 Changed: observations.db: indexes on run_id, faster app sync
 Data: rule applied live: 314 family joins on 267 dates, 9,467 -> 9,153 families; best pick changed on 6 shows; 3 taper credits added, 1 new conflict; backups data/backups/losslessbob_preDriftLinks_20261229_081732.db and observations_preDriftLinks_20261229_081732.db
 Data: 27 wrong same-source links removed (BUG-420) and 3 rejected (TODO-234), taper credits recomputed: 24 changed, 12 of them removed, conflicts 360 -> 346; backup data/backups/losslessbob_preLineage420_20261229_080814.db
+Added: tools/tapematch/tapematch/drift.py: fill_gaps finds discs or tracks in another order; drift_eval.py --gaps measures it, new runs do not use it yet (TODO-388)
+Added: tools/bobtalk_corpus_run.py: --missing searches only shows no recording was searched for (TODO-303)
 
 [2026-12-29] — The last two reseeded LBs completed from WTRF
 Fixed: live collection (MEDIA8): LB-2964 and 8164 now hold LB's exact 34 tracks, hardlinked to their seeds; the 31 old tracks moved to the DATA0 backup folder, 9 old info files to extras/

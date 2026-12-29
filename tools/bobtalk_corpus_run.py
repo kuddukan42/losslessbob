@@ -27,6 +27,7 @@ Usage:
     .venv/bin/python3 tools/bobtalk_corpus_run.py            # the full run
     .venv/bin/python3 tools/bobtalk_corpus_run.py --dry-run  # plan only, no ASR
     .venv/bin/python3 tools/bobtalk_corpus_run.py --limit 20
+    .venv/bin/python3 tools/bobtalk_corpus_run.py --missing  # shows never searched
 """
 from __future__ import annotations
 
@@ -169,6 +170,8 @@ def main() -> None:
                    help="search track boundaries only (the original, weaker geometry)")
     p.add_argument("--redo", action="store_true",
                    help="re-locate recordings that already have rows for this pass")
+    p.add_argument("--missing", action="store_true",
+                   help="only shows no recording was searched for yet, whatever today's pick is")
     args = p.parse_args()
     geometry = bt.GEOM_FULL if args.full_show else bt.GEOM_BOUNDARIES
 
@@ -182,6 +185,11 @@ def main() -> None:
     conn = sqlite3.connect(str(bpaths.DB_PATH))
     bt.ensure_schema(conn)   # already_done() reads geometry; the column must exist
     todo = plan(conn)
+    if args.missing:
+        searched = {r[0] for r in conn.execute(
+            "SELECT DISTINCT event_id FROM bobtalk_locations WHERE model = ? AND geometry = ?",
+            (args.model, geometry))}
+        todo = [t for t in todo if t[1] not in searched]
     log.info("plan: %d date(s) with bobtalk and audio on disk", len(todo))
 
     if args.dry_run:
