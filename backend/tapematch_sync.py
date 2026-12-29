@@ -12,6 +12,7 @@ import logging
 import re
 import sqlite3
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 from backend.db import get_connection, init_db
@@ -412,19 +413,23 @@ def _split_crowd_share(config_path: Path = _SHIPPED_CONFIG_PATH) -> "float | Non
 
 def _crowd_cannot_links(
     obs_conn: sqlite3.Connection, concert_date: str, run_id: str,
+    tapers: "Mapping[int, str] | None" = None,
 ) -> "set[frozenset[int]]":
     """Return pairs whose applause shows two microphones in one hall (BUG-424).
 
     Two tapers hear the same loudspeakers, so their music correlates and a run can
     merge them; the people clapping around each of them differ. A pair counts when
     ``drift_scores`` has its music at ``min_median`` or more and its applause below
-    ``split_max_crowd_share`` of that. LB calling the pair the same, a curator's
+    ``split_max_crowd_share`` of that, or when not even its music reaches
+    ``min_median`` and LB's text credits the two to different tapers (tj, 2026-12-29).
+    LB calling the pair the same, a curator's
     ``confirmed_same`` or a run correlation of 0.5 or more overrules it.
 
     Args:
         obs_conn: Open observations.db connection.
         concert_date: ``YYYY-MM-DD``.
         run_id: The date's chosen run.
+        tapers: Output of :func:`_stated_tapers`; None skips the second rule.
 
     Returns:
         Unordered ``{lb_a, lb_b}`` pairs that must not share a family.
@@ -435,6 +440,12 @@ def _crowd_cannot_links(
     apart = {frozenset((r["lb_a"], r["lb_b"])) for r in obs_conn.execute(
         "SELECT lb_a, lb_b FROM drift_scores WHERE concert_date = ? "
         "AND median >= ? AND crowd_share < ?", (concert_date, bars[0], max_share))}
+    if tapers:
+        apart |= {frozenset((r["lb_a"], r["lb_b"])) for r in obs_conn.execute(
+            "SELECT lb_a, lb_b FROM drift_scores WHERE concert_date = ? AND median < ?",
+            (concert_date, bars[0]))
+            if r["lb_a"] in tapers and r["lb_b"] in tapers
+            and tapers[r["lb_a"]] != tapers[r["lb_b"]]}
     if not apart:
         return apart
     judged = ("human_judgment" if "human_judgment" in
@@ -539,6 +550,21 @@ def _confirmed_tapers(
     return {r[0]: r[1] for r in conn.execute(
         "SELECT lb_number, taper_normalised FROM taper_attributions "
         "WHERE confidence = 'confirmed' AND conflict = 0 "
+        f"AND lb_number IN ({','.join('?' * len(lbs))})", lbs)}  # noqa: S608 — placeholders
+
+
+def _stated_tapers(
+    conn: sqlite3.Connection, members_by_family: "dict[int, list[int]]",
+) -> "dict[int, str]":
+    """Like :func:`_confirmed_tapers`, plus credits copied over LB's own links.
+
+    A credit copied through a family is left out: it must not decide that family.
+    """
+    lbs = [lb for members in members_by_family.values() for lb in members]
+    return _confirmed_tapers(conn, members_by_family) | {r[0]: r[1] for r in conn.execute(
+        "SELECT lb_number, taper_normalised FROM taper_attributions "
+        "WHERE conflict = 0 AND confidence = 'propagated' "
+        "AND json_extract(evidence_json, '$[0].kind') IN ('same_as', 'derived_from') "
         f"AND lb_number IN ({','.join('?' * len(lbs))})", lbs)}  # noqa: S608 — placeholders
 
 
@@ -656,7 +682,8 @@ def _sync_one_date(
 
     # TODO-234(A): a curator's confirmed_different overrides the run's clustering.
     cannot = (_human_cannot_links(obs_conn, concert_date)
-              | _crowd_cannot_links(obs_conn, concert_date, run_id))
+              | _crowd_cannot_links(obs_conn, concert_date, run_id,
+                                    _stated_tapers(conn, members_by_family)))
     if cannot:
         members_by_family = _split_cannot_links(obs_conn, run_id, members_by_family, cannot)
     members_by_family, drift_links = _join_drift_links(
@@ -966,7 +993,8 @@ def _sync_pairs_for_date(
         ):
             members.setdefault(src["family_id"], []).append(src["lb_number"])
         cannot = (_human_cannot_links(obs_conn, concert_date)
-                  | _crowd_cannot_links(obs_conn, concert_date, run_id))
+                  | _crowd_cannot_links(obs_conn, concert_date, run_id,
+                                        _stated_tapers(conn, members)))
         if cannot:
             members = _split_cannot_links(obs_conn, run_id, members, cannot)
         members, drift_links = _join_drift_links(

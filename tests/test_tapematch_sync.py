@@ -844,9 +844,23 @@ def test_a_split_pair_is_not_stored_as_the_same_recording(monkeypatch):
         db.close_connection(db_path)
 
 
-def test_applause_split_is_off_by_default():
-    assert tapematch_sync._split_crowd_share() is None
+def test_applause_split_is_on_as_shipped_and_can_be_off(monkeypatch):
+    assert tapematch_sync._split_crowd_share() == 0.5             # tj, 2026-12-29
+    monkeypatch.setattr(tapematch_sync, "_split_crowd_share", lambda: None)
     assert tapematch_sync._crowd_cannot_links(_crowd_conn(), "2013-10-25", "r") == set()
+
+
+@pytest.mark.parametrize(("tapers", "why", "splits"), [
+    ({1: "ltj", 2: "romeo"}, {}, True),
+    ({1: "ltj", 2: "ltj"}, {}, False),
+    ({1: "ltj"}, {}, False),
+    ({1: "ltj", 2: "romeo"}, {"says": 1}, False),                 # LB calls them the same
+])
+def test_different_tapers_without_matching_music_split(tapers, why, splits):
+    """The run joined them at a low correlation and the drift matcher finds no match."""
+    conn = _crowd_conn(median=0.24, share=None, **why)
+    cannot = tapematch_sync._crowd_cannot_links(conn, "2013-10-25", "r", tapers)
+    assert cannot == ({frozenset((1, 2))} if splits else set())
 
 
 # ── drift links (TODO-388) ───────────────────────────────────────────────────
