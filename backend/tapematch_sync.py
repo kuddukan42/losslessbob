@@ -462,8 +462,8 @@ def _split_cannot_links(
     return out
 
 
-def _drift_bars(config_path: Path = _SHIPPED_CONFIG_PATH) -> "tuple[float, float] | None":
-    """``(min_median, min_crowd_share)`` from config.yaml, or None when switched off."""
+def _drift_bars(config_path: Path = _SHIPPED_CONFIG_PATH) -> "tuple[float, float, bool] | None":
+    """``(min_median, min_crowd_share, join_silent)`` from config.yaml, None when off."""
     import yaml
 
     try:
@@ -474,7 +474,8 @@ def _drift_bars(config_path: Path = _SHIPPED_CONFIG_PATH) -> "tuple[float, float
         return None
     if not block.get("enabled"):
         return None
-    return float(block["min_median"]), float(block["min_crowd_share"])
+    return (float(block["min_median"]), float(block["min_crowd_share"]),
+            bool(block.get("join_silent")))
 
 
 def _has_drift_scores(obs_conn: sqlite3.Connection) -> bool:
@@ -495,7 +496,9 @@ def _join_drift_links(
 
     The matcher follows a tape whose speed drifts, which the run's own correlation
     cannot. A link counts when the run holds the pair as ``lb_says_same = 1`` and its
-    ``drift_scores`` row clears both bars. Links are taken best first; one that would
+    ``drift_scores`` row clears both bars; with ``drift_links.join_silent`` a pair LB
+    says nothing about counts too. Links are taken best first, LB's own ones before the
+    silent ones; one that would
     put a curator cannot-link pair, or a pair LB calls different, in one family for
     the first time is skipped.
 
@@ -509,21 +512,22 @@ def _join_drift_links(
     Returns:
         The new membership map and the links used, as ``(lb_a, lb_b, median)``.
     """
-    bars = _drift_bars()
-    if bars is None or not _has_drift_scores(obs_conn):
+    settings = _drift_bars()
+    if settings is None or not _has_drift_scores(obs_conn):
         return members_by_family, []
     links = obs_conn.execute(
         "SELECT lb_a, lb_b, median FROM drift_scores WHERE concert_date = ? "
         "AND median >= ? AND crowd_share >= ? ORDER BY median DESC, lb_a, lb_b",
-        (concert_date, *bars),
+        (concert_date, *settings[:2]),
     ).fetchall()
     if not links:
         return members_by_family, []
     says = [(frozenset((r["lb_a"], r["lb_b"])), r["lb_says_same"]) for r in obs_conn.execute(
-        "SELECT lb_a, lb_b, lb_says_same FROM pairs "
-        "WHERE run_id = ? AND lb_says_same IS NOT NULL", (run_id,))]
+        "SELECT lb_a, lb_b, lb_says_same FROM pairs WHERE run_id = ?", (run_id,))]
     claimed = {pair for pair, same in says if same == 1}
-    links = [r for r in links if frozenset((r["lb_a"], r["lb_b"])) in claimed]
+    silent = {pair for pair, same in says if same is None} - claimed if settings[2] else set()
+    links = ([r for r in links if frozenset((r["lb_a"], r["lb_b"])) in claimed]
+             + [r for r in links if frozenset((r["lb_a"], r["lb_b"])) in silent])
     apart = set(cannot) | {pair for pair, same in says if same == 0}
     out = {fam: list(lbs) for fam, lbs in members_by_family.items()}
     family_of = {lb: fam for fam, lbs in out.items() for lb in lbs}

@@ -844,6 +844,23 @@ def test_drift_link_never_joins_tapes_lb_or_the_curator_keeps_apart():
     assert fams == {"1991-01-01#10-20"}
 
 
+def test_silent_pairs_join_only_when_switched_on(monkeypatch):
+    pairs = [(10, 20, None), (20, 30, 0), (30, 40, None)]
+    scores = [(10, 20, 0.9, 1.0), (20, 30, 0.9, 1.0), (30, 40, 0.9, 0.5)]
+    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, False))
+    assert _sync_with_drift(scores, pairs)[0] == set()
+    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, True))
+    assert _sync_with_drift(scores, pairs)[0] == {"1991-01-01#10-20"}
+
+
+def test_a_silent_link_yields_to_one_lb_names(monkeypatch):
+    """20 fits 10 (LB says same) and 30 (silent, better score); 10 and 30 are different."""
+    monkeypatch.setattr(tapematch_sync, "_drift_bars", lambda: (0.45, 0.8, True))
+    pairs = [(10, 20, 1), (20, 30, None), (10, 30, 0)]
+    fams, _ = _sync_with_drift([(10, 20, 0.5, 1.0), (20, 30, 0.9, 1.0)], pairs)
+    assert fams == {"1991-01-01#10-20"}
+
+
 def test_drift_links_can_be_switched_off(monkeypatch):
     fams, _ = _sync_with_drift([(10, 20, 0.9, 1.0)], [(10, 20, 1)], enabled=False,
                                monkeypatch=monkeypatch)

@@ -1052,7 +1052,7 @@ different recording set. See `instructions/design_handoff_unified_library/07-tap
 | run_id | TEXT | tapematch run that produced this membership |
 | imported_at | TIMESTAMP | |
 The sync also joins two families when LB calls a pair the same and its `drift_scores` row (observations.db, written by
-`tools/tapematch/drift_links.py`) clears the `drift_links` bars in config.yaml (TODO-388).
+`tools/tapematch/drift_links.py`) clears the `drift_links` bars in config.yaml; with `join_silent` pairs LB says nothing about count too, after the ones it names (off by default, TODO-388).
 
 | Column (`tapematch_family_meta`) | Type | Notes |
 |--------|------|-------|
