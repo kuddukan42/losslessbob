@@ -5,6 +5,12 @@ Changed: observations.db: indexes on run_id, faster app sync
 Data: rule applied live: 314 family joins on 267 dates, 9,467 -> 9,153 families; best pick changed on 6 shows; 3 taper credits added, 1 new conflict; backups data/backups/losslessbob_preDriftLinks_20261229_081732.db and observations_preDriftLinks_20261229_081732.db
 Data: 27 wrong same-source links removed (BUG-420) and 3 rejected (TODO-234), taper credits recomputed: 24 changed, 12 of them removed, conflicts 360 -> 346; backup data/backups/losslessbob_preLineage420_20261229_080814.db
 
+[2026-12-29] — The last two reseeded LBs completed from WTRF
+Fixed: live collection (MEDIA8): LB-2964 and 8164 now hold LB's exact 34 tracks, hardlinked to their seeds; the 31 old tracks moved to the DATA0 backup folder, 9 old info files to extras/
+Added: live collection (MEDIA8): LB-8164's two .ffp files and two covers (lbdir MD5s)
+Changed: live qBittorrent: both torrents moved to MEDIA8/WTRF Seeds, category losslessbob, tag wtrf
+Changed: wanted_audio.csv: 360 tracks in 47 LBs. copy_state.db: the old tracks no longer current (backup data/backups/copy_state_pre_wtrf2_20261229_082550.db)
+
 [2026-12-28] — Backlog: MEDIA8 follow-ups closed, tapematch reads the new drive
 Changed: tools/tapematch/tapematch_session.py: the fallback folder search (SEARCH_ROOTS) looks in /mnt/MEDIA8/LB-Public and LB-Private instead of the DYLAN drives
 Changed: tools/tapematch/validate_polarity.py: --dates runs chosen dates; results keep every polarity rescue that fired (TODO-318)
