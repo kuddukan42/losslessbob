@@ -1,4 +1,6 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
+Fixed: tests: the empty-FLAC test needed ffmpeg, which GitHub does not have, so CI failed four times today. The older failures (about half of all runs, 2026-10-22 to 12-27) came from one timing-dependent test, fixed 2026-12-26 (7d287ed63); no run with that fix has hit it since
+Added: tools/ci_local.sh: runs the backend suite as GitHub does, without this machine's audio tools
 Fixed: tools/tapematch/tapematch/audio.py: a FLAC with no length in its header crashed the run for the whole date; five dates were never analysed (BUG-421). SHN tracks load with one decode less
 Fixed: backend/tuit_media.py: such a track is no longer taken for the longest one (BUG-421)
 Added: tools/tapematch/build_retry_queue.py --incomplete: dates whose latest run missed recordings we hold (TODO-334)
