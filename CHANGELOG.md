@@ -1,4 +1,5 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
+Data: seed records match qBittorrent again: 149 TUIT and 1 WTRF record retired (replaced or deleted on the tracker), 2 WTRF torrents seed from MEDIA8 again (TODO-376); TODO-299 closed
 Data: 31 taper names from LB's text added and credits recomputed: 7,141 -> 7,511 credits, 11 corrected, none lost (TODO-339); backup data/backups/losslessbob_preTapers339_20261229_111114.db
 Data: gap-search scores imported and synced: 60 more links, 9,149 -> 9,099 families (TODO-388); backup data/backups/observations_preGaps388_20261229_111114.db
 Data: LB-12265: 'Local Problems' note added, the folder has no audio (TODO-390); TODO-201 closed, no more labels changed
