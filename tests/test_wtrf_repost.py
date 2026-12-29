@@ -147,8 +147,10 @@ class TestReseed:
 
     @pytest.mark.parametrize("second", [b"\x07" * 2000, b"\x07" * 1999],
                              ids=["other bytes", "missing"])
-    def test_short_torrent_stays_queued_and_leaves_nothing(self, rig, second):
+    def test_short_torrent_stays_queued_and_leaves_nothing(self, rig, second, monkeypatch):
         """Same size but other bytes, and no file of that size at all."""
+        monkeypatch.setattr(tracker_seed, "isolate_bad_pieces",
+                            lambda *a: pytest.fail("copied audio for a refused overlay"))
         row, overlay = self._retired(rig, second)
         before = _digest(rig["coll"])
         assert not wr.reseed(row, [], load_protected())["ok"]

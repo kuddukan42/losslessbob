@@ -336,8 +336,9 @@ def _build_seed_overlay(
             )
 
         # A piece that still hashes wrong will be downloaded and written whole —
-        # never let that write reach a hardlinked collection file.
-        if not result.complete:
+        # never let that write reach a hardlinked collection file. A refused
+        # overlay never reaches qBittorrent, so there it would copy for nothing.
+        if not result.complete and opts.allow_partial_overlay:
             isolated = isolate_bad_pieces(info, plan)
             if isolated["isolated"]:
                 logger.info(
