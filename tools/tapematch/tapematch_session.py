@@ -1957,7 +1957,9 @@ def _log_to_obs_db(run_id: str, run_at: str, date_iso: str, location: str,
         # already committed; a failure here must never cost it.
         if (run_cfg.get("drift_links") or {}).get("enabled"):
             try:
-                n_drift = drift_links.measure_run(conn, run_id, date_iso, found_folders)
+                n_drift = drift_links.measure_run(
+                    conn, run_id, date_iso, found_folders,
+                    gaps=bool(run_cfg["drift_links"].get("search_gaps")))
                 conn.commit()
                 print(f"  Drift matcher: {n_drift} pair(s) scored")
             except Exception as exc:  # noqa: BLE001

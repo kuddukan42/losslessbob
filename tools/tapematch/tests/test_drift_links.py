@@ -19,7 +19,7 @@ def test_measure_run_scores_only_open_pairs_lb_calls_the_same(monkeypatch):
     drift_links.store(conn, [{"date": "1991-01-01", "a": 3, "b": 1, "median": 0.2}])
     seen = []
 
-    def fake(date, pairs, paths):
+    def fake(date, pairs, paths, gaps=False):
         seen.extend((p["a"], p["b"]) for p in pairs)
         return [{**p, "date": date, "median": 0.6, "share": 0.9, "ratio": 1.0} for p in pairs]
 

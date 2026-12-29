@@ -53,7 +53,7 @@ def store(conn: sqlite3.Connection, rows: Iterable[Mapping]) -> int:
 
 
 def measure_run(conn: sqlite3.Connection, run_id: str, date: str,
-                folders: Mapping[int, Path]) -> int:
+                folders: Mapping[int, Path], gaps: bool = False) -> int:
     """Score a finished run's split pairs that LB calls the same and nobody scored yet.
 
     Args:
@@ -61,6 +61,8 @@ def measure_run(conn: sqlite3.Connection, run_id: str, date: str,
         run_id: The run just logged.
         date: Its concert date.
         folders: LB number -> audio folder.
+        gaps: Also search lost stretches in the whole other recording, which finds
+            discs or tracks in another order (config ``drift_links.search_gaps``).
 
     Returns:
         Number of pairs scored.
@@ -76,7 +78,8 @@ def measure_run(conn: sqlite3.Connection, run_id: str, date: str,
         if a in folders and b in folders]
     if not todo:
         return 0
-    return store(conn, run_date(date, todo, {lb: str(p) for lb, p in folders.items()}))
+    return store(conn, run_date(date, todo, {lb: str(p) for lb, p in folders.items()},
+                                gaps=gaps))
 
 
 def main() -> int:

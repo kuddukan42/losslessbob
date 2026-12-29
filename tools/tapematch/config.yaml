@@ -572,3 +572,4 @@ drift_links:
   enabled: true
   min_median: 0.45        # median correlation of the music over the show
   min_crowd_share: 0.8    # applause correlation as a share of the music's
+  search_gaps: false      # also look for discs or tracks in another order, ~1 min a pair
