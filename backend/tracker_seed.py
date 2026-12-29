@@ -27,6 +27,7 @@ from __future__ import annotations
 import logging
 import shutil
 import sqlite3
+import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -47,6 +48,7 @@ from backend.seed_overlay import (
     snapshot_folder,
     unique_overlay_name,
 )
+from backend.sidecar_rebuild import write_missing
 from backend.torrent_verify import BencodeError, TorrentInfo, read_torrent, verify_folder
 
 logger = logging.getLogger(__name__)
@@ -217,14 +219,38 @@ def build_seed_overlay(
     Returns:
         (overlay_path or None, human-readable reason).
     """
+    # Rebuilt text files live here until the overlay holds its own copies.
+    with tempfile.TemporaryDirectory(prefix="lbb-sidecars-") as scratch:
+        return _build_seed_overlay(info, source_folder, opts, shortfall, link_dirs,
+                                   lb_number, details, Path(scratch))
+
+
+def _build_seed_overlay(
+    info: TorrentInfo,
+    source_folder: str,
+    opts: SeedOptions,
+    shortfall: str,
+    link_dirs: list[str] | None,
+    lb_number: int | None,
+    details: dict | None,
+    scratch: Path,
+) -> tuple[str | None, str]:
+    """Do the work of :func:`build_seed_overlay`; ``scratch`` takes rebuilt files."""
     source = Path(source_folder)
     root = overlay_root_for(source, opts)
     names = [Path(p).name for p, _s in info.files]
     site_urls = database.get_site_file_urls(names) if opts.refetch_sidecars else {}
 
+    overlay_name = unique_overlay_name(root, info.name, lb_number)
     plan = plan_overlay(info, source, root, [SIDECAR_DIR], site_urls,
-                        link_dirs=link_dirs,
-                        overlay_name=unique_overlay_name(root, info.name, lb_number))
+                        link_dirs=link_dirs, overlay_name=overlay_name)
+    if plan.fetch_bytes:
+        own_texts = SIDECAR_DIR.glob(f"LBF-{lb_number:05d}-*") if lb_number else []
+        rebuilt = write_missing(info, plan, source, own_texts, scratch)
+        if rebuilt:
+            logger.info("  overlay: %d missing text file(s) rebuilt and proved", rebuilt)
+            plan = plan_overlay(info, source, root, [SIDECAR_DIR, scratch], site_urls,
+                                link_dirs=link_dirs, overlay_name=overlay_name)
     logger.info("  overlay: %s", plan.summary())
     if plan.fetch_bytes > opts.max_fetch_mb * 1_000_000:
         return None, (
