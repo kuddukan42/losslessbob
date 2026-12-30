@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-389: tapematch: run the 184 dates that have no result
+Priority: High
+Status: Done
+Added: 2026-12-29
+Closed: 2026-12-30
+Description: Found 2026-12-29: 166 dates have a run folder but no result, because a folder was not on disk that day (109), too few were (45), or the run crashed; the queue counts any run folder as done, so they were never retried. 18 more were never tried. With all folders on MEDIA8 they can run now: 852 recordings, about 18 h at 75 s each. List: tools/tapematch/build_retry_queue.py; run: tapematch_session.py --batch tools/tapematch/retry_queue.txt --allow-missing (20 dates lack a folder); then sync to the app. The run empties and refills /mnt/DATA0/examples/tapematch and writes observations.db: needs tj's OK and a backup.
+183 of 184 dates have a result (851 recordings) and are in the app: families 9,184 -> 9,741, none lost. 2019-04-17 has none: LB-14849 holds two empty files (Local Problems note exists).
+
 TODO-375: WTRF: resolve 1,662 no-LB posts by title date + content check
 Priority: Medium
 Status: Done

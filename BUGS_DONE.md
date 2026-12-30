@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-424: TapeMatch families join recordings by different known tapers
+Status: Fixed
+File(s): backend/tapematch_sync.py,tools/tapematch/tapematch
+Reported: 2026-12-29
+Fixed: 2026-12-30
+Root cause: TapeMatch joins on music correlation, which two microphones in one hall share
+Fix: Pairs whose applause differs, or whose music does not match and whose stated tapers differ, are split at every sync; deciding credits come from LB's own links only. New runs score one pair per weak spot. 86 weak pairs with unknown or equal tapers stay listed in data/tapematch/drift/weak.jsonl.
+
 BUG-423: Taper credit in LB's own text missed when it names a second job, uses quotes, or has a line break
 Status: Fixed
 File(s): backend/taper_attribution.py
