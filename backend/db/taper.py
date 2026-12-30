@@ -1965,6 +1965,15 @@ def get_lineage(lb_number: int, db_path=None) -> dict | None:
 
 _SL_DOT = re.compile(r'\b0?\d{1,2}[.)]\s')                                 # "1. " / "01." / "1) "
 _SL_NUM = re.compile(r'(?:^|,\s*)(\d{1,2})\s+[A-Z*\"]', re.MULTILINE)     # "1 Song" num-only
+_SL_DASH = re.compile(r'(?:^|,\s*)(?:\d-)?(\d{2})-[A-Z*\"]', re.MULTILINE)   # "01-Song", "1-02-Song"
+
+
+def is_setlist_para(text: str) -> bool:
+    """True for a paragraph with at least three track-number markers."""
+    if len(_SL_DOT.findall(text)) >= 3:
+        return True
+    return any(len(nums) >= 3 and min(int(n) for n in nums) <= 2
+               for nums in (_SL_NUM.findall(text), _SL_DASH.findall(text)))
 
 
 def extract_setlist_from_description(description: str) -> str:
@@ -1981,11 +1990,7 @@ def extract_setlist_from_description(description: str) -> str:
         para = para.strip()
         if not para:
             continue
-        if len(_SL_DOT.findall(para)) >= 3:
-            setlist_paras.append(para)
-            continue
-        nums = _SL_NUM.findall(para)
-        if len(nums) >= 3 and min(int(n) for n in nums) <= 2:
+        if is_setlist_para(para):
             setlist_paras.append(para)
     return "\n\n".join(setlist_paras)
 

@@ -17,6 +17,7 @@ from backend.db import (
     get_connection,
     insert_missing_entry,
     is_lb_missing,
+    is_setlist_para,
     reconcile_lb_status,
     record_entry_changes,
 )
@@ -224,15 +225,6 @@ def _extract_setlist_from_lbbcd(lb_number: int, db_path: str) -> str:
     return "\n".join(lines)
 
 
-def _is_setlist_para(text: str) -> bool:
-    """True for a paragraph with at least three track-number markers."""
-    from backend.db import _SL_DOT, _SL_NUM
-    if len(_SL_DOT.findall(text)) >= 3:
-        return True
-    nums = _SL_NUM.findall(text)
-    return len(nums) >= 3 and min(int(n) for n in nums) <= 2
-
-
 def page_texts(soup: BeautifulSoup, keep_links: bool = True) -> list[str]:
     """Return a detail page's paragraphs: every ``<p>``, then the loose body text.
 
@@ -263,7 +255,7 @@ def split_setlist(texts: list[str]) -> tuple[list[str], list[str]]:
     desc_parts: list[str] = []
     setlist_parts: list[str] = []
     for text in texts:
-        (setlist_parts if _is_setlist_para(text) else desc_parts).append(text)
+        (setlist_parts if is_setlist_para(text) else desc_parts).append(text)
     return desc_parts, setlist_parts
 
 

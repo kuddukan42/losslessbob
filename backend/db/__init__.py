@@ -2185,6 +2185,7 @@ from backend.db.taper import (  # re-export (TODO-369 S2)
     extract_taper_and_source,
     get_lineage,
     is_known_taper,
+    is_setlist_para,
     list_taper_aliases,
     list_taper_vocabulary,
     merge_tapers,

@@ -151,6 +151,16 @@ def test_crash_does_not_leave_the_scrape_running(app_db, monkeypatch):
     assert scraper.get_scrape_status()["running"] is False
 
 
+@pytest.mark.parametrize(("text", "is_setlist"), [
+    ("01-Watching the River Flow, 02-Love Sick, 03-It Ain't Me, Babe", True),
+    ("1-01-I Can't Be Satisfied [0:05:14.96], 1-02-Isis, 1-03-Sara", True),
+    ("CMC-8 mics, SBM-1, recorded 10-12-95, 11-04-95, 12-14-95", False),
+])
+def test_setlist_numbered_with_dashes(text, is_setlist):
+    from backend.db import is_setlist_para
+    assert is_setlist_para(text) is is_setlist
+
+
 # ── bootleg catalog ──────────────────────────────────────────────────────────
 
 def test_page_without_rows_does_not_empty_the_bootleg_catalog(app_db, monkeypatch):
