@@ -5,6 +5,22 @@ from backend.db_queue import get_write_queue
 
 # ── lb_alias helpers ──────────────────────────────────────────────────────────
 
+def held_sql(lb_column: str) -> str:
+    """SQL condition: is this LB held, itself or under an LB it is linked to?
+
+    The one rule for "owned" and "missing": a see-also or duplicate link counts in both
+    directions. ``my_collection`` alone is not enough, as it names one LB per folder.
+
+    Args:
+        lb_column: Column with the LB number, such as ``lm.lb_number``.
+    """
+    return f"""COALESCE({lb_column} IN (SELECT lb_number FROM my_collection)
+        OR {lb_column} IN (SELECT la.alias_lb FROM lb_alias la
+                             JOIN my_collection mc ON mc.lb_number = la.canonical_lb)
+        OR {lb_column} IN (SELECT la.canonical_lb FROM lb_alias la
+                             JOIN my_collection mc ON mc.lb_number = la.alias_lb), 0)"""
+
+
 def resolve_aliases(lb_numbers: list[int], db_path=None) -> list[int]:
     """Collapse alias LBs to their canonical LBs. Returns de-duped canonical list.
 

@@ -3,6 +3,7 @@
 from collections import Counter
 
 from backend.db import get_connection
+from backend.db.aliases import held_sql
 
 # entries.date_str is M/D/YY (a few M/D/YYYY): the text after the second slash, with
 # 00-30 read as 20xx and other two-digit years as 19xx. NULL without a year ("xx").
@@ -56,9 +57,9 @@ def get_map_data(filters: dict, db_path=None) -> dict:
 
     owned = filters.get("owned")
     if owned is True:
-        clauses.append("mc.lb_number IS NOT NULL")
+        clauses.append(held_sql("e.lb_number"))
     elif owned is False:
-        clauses.append("mc.lb_number IS NULL")
+        clauses.append(f"NOT {held_sql('e.lb_number')}")
 
     for key, op in (("year_min", ">="), ("year_max", "<=")):
         year = filters.get(key)
@@ -82,13 +83,12 @@ def get_map_data(filters: dict, db_path=None) -> dict:
     sql = f"""
         SELECT e.lb_number, e.date_str, e.location,
                lm.lb_status,
-               CASE WHEN mc.lb_number IS NOT NULL THEN 1 ELSE 0 END AS owned,
+               {held_sql('e.lb_number')} AS owned,
                geo.lat, geo.lon, geo.display_name, geo.source, geo.confidence
         FROM entries e
         LEFT JOIN location_geocoded geo
                ON e.location = geo.location_text AND geo.confidence != 'low'
         LEFT JOIN lb_master lm ON e.lb_number = lm.lb_number
-        LEFT JOIN my_collection mc ON e.lb_number = mc.lb_number
         {where}
         ORDER BY e.lb_number
     """

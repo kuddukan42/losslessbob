@@ -7,6 +7,7 @@ import json
 import re
 
 from backend.db import get_connection
+from backend.db.aliases import held_sql
 from backend.db_queue import get_write_queue
 
 # ── Torrents ──────────────────────────────────────────────────────────────────
@@ -204,11 +205,11 @@ def get_wtrf_pending_lb_numbers(db_path=None) -> list[int]:
     """
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT lm.lb_number
               FROM lb_master lm
              WHERE lm.lb_status = 'public'
-               AND lm.lb_number NOT IN (SELECT lb_number FROM my_collection)
+               AND NOT {held_sql('lm.lb_number')}
                AND lm.lb_number NOT IN (
                    SELECT lb_number FROM wtrf_downloads
                     WHERE status IN ('downloaded', 'qbt_added')

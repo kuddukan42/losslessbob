@@ -304,3 +304,23 @@ def test_unpublished_lb_is_not_counted_as_an_error(app_db, monkeypatch):
     scraper.scrape_range([4711, 4712], force=True, delay_ms=0, db_path=app_db.path)
     status = scraper.get_scrape_status()
     assert (status["skipped"], status["errors"]) == (1, 1)
+
+
+def test_torrent_search_skips_lbs_held_under_a_linked_number(app_db):
+    from backend import db
+    from backend.db.aliases import held_sql
+    app_db.conn.executemany("INSERT OR REPLACE INTO lb_master(lb_number, lb_status) "
+                            "VALUES (?, 'public')", [(n,) for n in range(4711, 4716)])
+    app_db.conn.executemany("INSERT OR IGNORE INTO entries(lb_number) VALUES (?)",
+                            [(n,) for n in range(4711, 4716)])
+    app_db.conn.executemany("INSERT INTO my_collection(lb_number, folder_name, disk_path) "
+                            "VALUES (?, 'f', ?)", [(4711, "/x/1"), (4714, "/x/4")])
+    app_db.conn.executemany("INSERT INTO lb_alias(alias_lb, canonical_lb) VALUES (?, ?)",
+                            [(4712, 4711), (4714, 4713)])
+    app_db.conn.commit()
+    assert db.get_wtrf_pending_lb_numbers(app_db.path) == [4715]
+    marks = app_db.conn.execute(f"SELECT lb_number, {held_sql('lb_number')} FROM "  # noqa: S608
+                                "(SELECT lb_number FROM entries WHERE lb_number BETWEEN 4711 "
+                                "AND 4715 UNION ALL SELECT NULL)").fetchall()
+    assert {lb: held for lb, held in marks} == {
+        4711: 1, 4712: 1, 4713: 1, 4714: 1, 4715: 0, None: 0}

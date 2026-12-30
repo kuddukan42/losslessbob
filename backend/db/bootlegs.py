@@ -1,6 +1,7 @@
 """Bootleg-CD catalog (from backend.db, TODO-369 S2)."""
 
 from backend.db import get_connection
+from backend.db.aliases import held_sql
 from backend.paths import SITE_BASE_URL
 
 # ── Bootleg-CD Catalog ────────────────────────────────────────────────────────
@@ -89,9 +90,9 @@ def get_bootlegs(
         conditions.append("lm.lb_status = ?")
         params.append(lb_status)
     if owned is True:
-        conditions.append("mc.lb_number IS NOT NULL")
+        conditions.append(held_sql("bt.lb_number"))
     elif owned is False:
-        conditions.append("mc.lb_number IS NULL")
+        conditions.append(f"NOT {held_sql('bt.lb_number')}")
     if has_lbbcd is True:
         conditions.append("bt.lbbcd_id IS NOT NULL")
     elif has_lbbcd is False:
@@ -101,13 +102,12 @@ def get_bootlegs(
     base_sql = f"""
         FROM bootleg_titles bt
         LEFT JOIN lb_master lm ON lm.lb_number = bt.lb_number
-        LEFT JOIN my_collection mc ON mc.lb_number = bt.lb_number
         {where}
     """
     conn = get_connection(db_path)
     total = conn.execute(f"SELECT COUNT(*) {base_sql}", params).fetchone()[0]
     rows = conn.execute(
-        f"SELECT bt.*, lm.lb_status, mc.lb_number IS NOT NULL AS owned {base_sql} "
+        f"SELECT bt.*, lm.lb_status, {held_sql('bt.lb_number')} AS owned {base_sql} "
         f"ORDER BY {order_expr} {direction} LIMIT ? OFFSET ?",
         params + [limit, offset],
     ).fetchall()
