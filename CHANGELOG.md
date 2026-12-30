@@ -6,6 +6,8 @@ Fixed: live collection: 25 tracks of LB-137, 246, 599, 710, 738 and 11815 replac
 Changed: live qBittorrent: WTRF torrents of LB-246, 599, 710 and 738 stopped, they carry the damaged tracks (LB-137's was already stopped)
 Removed: live qBittorrent: TUIT torrent of LB-11815 (rec 1559, same audio with other tags) and its seed folder on MEDIA8 (tj); the .torrent is kept in data/exports/media8_audit/removed_torrents
 Found: none of the other 41 wanted LBs has a track that was overwritten in Aug-Oct, so none is known to be recoverable from Backblaze; WTRF's own LB-11815 torrent (topic 53188) fits the restored files, 1,211 of 1,211 pieces
+Changed: live qBittorrent: WTRF's LB-11815 torrent (topic 53188) seeds again, straight from the collection folder; backup data/backups/losslessbob_preReseed_20261230_163406.db
+Posted: WTRF topic 63299 (Up To Me): torrent with the seven good tracks for LB-137, 246, 599, 710 and 738, linked to the five original posts; seeds from MEDIA8/WTRF Seeds (hardlinks), torrent in data/torrents. The request, topic 63298, was deleted by tj
 
 [2026-12-30] — All scrapers reviewed, fixed and run
 Data: LB release up to LB-16813 applied: 2,142 checksums and 28 new entries; 31 details and 11 setlists corrected from setlist.fm, 1 setlist from bobdylan.com, 2 bootleg titles, 11 TUIT recordings, 200 WTRF topics; 31 setlists written as "01-Song, 02-Song" stored; backup data/backups/losslessbob_preScrapers_20261230_101433.db
