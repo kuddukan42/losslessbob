@@ -74,6 +74,7 @@ _PROGRESS_EVERY = 20
 # A setlist is often posted or corrected after the show, so a page saved within this many
 # days of its show is fetched again, once a day at most.
 _SETTLE_DAYS = 21
+_MAX_DROPPED = 5   # more shows missing from the site than this means a broken year page
 
 _JOB = JobState("bobserve-fetch")
 
@@ -281,6 +282,38 @@ def _needs_refetch(show_date: str, fetched_at: str | None, today: datetime.date)
     return saved < today and saved < show + datetime.timedelta(days=_SETTLE_DAYS)
 
 
+def _remove_dropped_events(conn, listed: set[int], years: list[int]) -> int:
+    """Remove mirrored shows the site no longer lists, such as cancelled ones.
+
+    Args:
+        conn: Database connection.
+        listed: Every event id on the year pages just read.
+        years: The years of those pages; other years are left alone.
+
+    Returns:
+        Number of shows removed; 0 if it would be more than a few, for then the year
+        pages were probably incomplete.
+    """
+    rows = conn.execute(
+        "SELECT filename, segment_title FROM olof_pages WHERE corpus = 'bobserve' "
+        f"AND year IN ({','.join('?' * len(years))})", years).fetchall()  # noqa: S608
+    gone = [(fn, title) for fn, title in rows
+            if int(re.sub(r"\D", "", fn)) not in listed]
+    if len(gone) > _MAX_DROPPED:
+        _log.error("bobserve_fetcher: %d shows not listed any more, none removed", len(gone))
+        return 0
+    with conn:
+        for fn, title in gone:
+            _log.info("bobserve_fetcher: removed %s (%s), no longer listed", fn, title)
+            conn.execute("DELETE FROM olof_songs WHERE event_id IN "
+                         "(SELECT event_id FROM olof_events WHERE page_filename = ?)", (fn,))
+            conn.execute("DELETE FROM olof_events WHERE page_filename = ?", (fn,))
+            conn.execute("DELETE FROM olof_pages WHERE filename = ?", (fn,))
+            conn.execute("DELETE FROM bobserve_event_index WHERE event_id = ?",
+                         (int(re.sub(r"\D", "", fn)),))
+    return len(gone)
+
+
 def _run_fetch_inner(
     start_year: int,
     end_year: int | None,
@@ -351,6 +384,7 @@ def _run_fetch_inner(
         init_db(db_path)
         conn = get_connection(db_path)
         _upsert_index_rows(conn, index_rows)
+        removed = _remove_dropped_events(conn, set(id_year), years_crawled) if id_year else 0
 
         _JOB.update(stage="fetching", total=len(ordered_ids), done=0, errors=0, skipped=0)
         fetched = skipped = errors = 0
@@ -404,7 +438,7 @@ def _run_fetch_inner(
         _log.info("bobserve_fetcher: done — %d fetched, %d skipped, %d errors, %d planned "
                    "(years %s)", fetched, skipped, errors, len(ordered_ids), years_crawled)
         summary = {"years": years_crawled, "planned": len(ordered_ids), "fetched": fetched,
-                   "skipped": skipped, "errors": errors}
+                   "skipped": skipped, "errors": errors, "removed": removed}
         return summary
     except JobStopped:
         status = "stopped"

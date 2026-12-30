@@ -279,3 +279,19 @@ def test_bobserve_page_saved_near_its_show_is_fetched_again(show, saved, again):
     assert _needs_refetch(show, f"{saved}T10:00:00", datetime.date(2026, 12, 30)) is again
 
 
+
+
+@pytest.mark.parametrize(("listed", "left"), [
+    ({1, 2, 3, 4, 5, 6}, 6), ({1, 2, 3, 4, 5}, 5),      # one cancelled show goes
+    (set(), 6),                                         # a broken year page removes nothing
+])
+def test_bobserve_show_dropped_by_the_site_is_removed(app_db, listed, left):
+    from backend.bobserve_fetcher import _remove_dropped_events
+    app_db.conn.executemany(
+        "INSERT INTO olof_pages(filename, url, corpus, year) VALUES (?, 'u', ?, 2026)",
+        [(f"bobserve_event_{n}.html", "bobserve") for n in range(1, 7)] + [("DSN9.htm", "dsn")])
+    app_db.conn.commit()
+    _remove_dropped_events(app_db.conn, listed, [2026])
+    count = app_db.conn.execute("SELECT COUNT(*) FROM olof_pages WHERE corpus = ?", ("bobserve",))
+    assert count.fetchone()[0] == left
+    assert app_db.conn.execute("SELECT 1 FROM olof_pages WHERE corpus = 'dsn'").fetchone()
