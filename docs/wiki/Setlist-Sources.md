@@ -49,6 +49,9 @@ Yearly Chronicles are parsed only for calendar/diary + new-tapes data
 
 ## Gotchas
 
+- Keeping current: Olof always asks for its index pages (304 if unchanged); bobserve re-fetches
+  a page saved within 21 days of its show; bobdylan.com re-reads a show without a setlist for
+  45 days; setlist.fm replaces changed shows, older ones only with `force`. Parse after a fetch.
 - Titles match via `db.normalize_title_for_match` (cp1252 apostrophe fold, punct
   collapse, leading-"The" strip).
 - Event ids occupy disjoint ranges (DSN / `year*1000+seq` / 9M+ bobserve).

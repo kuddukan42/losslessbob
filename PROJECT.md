@@ -2099,7 +2099,7 @@ clock reads `verify` runs only, so a manual index scan cannot defer it.
 |--------|-------|-------------|
 | POST | `/api/setlistfm/key` | Store the setlist.fm API key. Body `{api_key: str}`. |
 | GET | `/api/setlistfm/key` | Whether an API key is configured (never returns the key itself). |
-| POST | `/api/setlistfm/update` | Start background fetch of all setlist.fm setlists. |
+| POST | `/api/setlistfm/update` | Start background fetch from setlist.fm. New and changed shows are stored; stops at the first unchanged page unless `{force: true}`, which reads all ~210 pages (~6 min) and removes shows deleted there. |
 | POST | `/api/setlistfm/stop` | Signal the active setlistfm worker to stop. |
 | GET | `/api/setlistfm/status` | Current setlistfm worker progress state. |
 | GET | `/api/setlistfm/show` | setlist.fm show + structured setlist for a given date. |
@@ -2803,7 +2803,11 @@ Full-domain BFS spider that produces a complete offline mirror of `losslessbob.w
 
 **Entry point:** `crawl(start_url, scope, force, delay_ms, daily_cap)` — run in a daemon thread via `POST /api/crawler/start`.
 
-**Change detection:** Per-page GET with `If-Modified-Since: <stored last_modified>`. HTTP 304 = unchanged (only `last_checked_at` updated). HTTP 200 = changed (body saved, links rewritten, inventory updated).
+**Change detection:** Per-page GET with `If-Modified-Since: <stored last_modified>`. HTTP 304 = unchanged (only `last_checked_at` updated). HTTP 200 = changed (body saved, links rewritten, inventory updated). Any other status, or a detail page without an LB title, counts as failed and never replaces the saved copy; 10 failures in a row end the crawl.
+
+**Scope:** `incremental` fetches the index pages and whatever they newly link to. `full` also asks for every known page (`get_known_pages()`, longest unchecked first, no attachments), and re-reads the `entries` row of each detail page whose body changed. A stopped full run continues where it was.
+
+**Pace:** `polite_delay_ms()` raises any chosen delay to the `Crawl-delay` in robots.txt (10 s); `scraper.scrape_range()` uses it too.
 
 **Link discovery:** `_extract_links(html, page_url)` finds all same-domain `<a href>` and `<link href>` targets. External links, `mailto:`, `javascript:`, `data:`, and fragment-only anchors are ignored. Binary file extensions (`.flac`, `.mp3`, `.zip`, etc.) are skipped.
 

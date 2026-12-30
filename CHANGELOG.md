@@ -1,3 +1,20 @@
+[2026-12-30] — All scrapers reviewed, fixed and run
+Data: LB release up to LB-16813 applied: 2,142 checksums and 28 new entries; 31 details and 11 setlists corrected from setlist.fm, 1 setlist from bobdylan.com, 2 bootleg titles, 11 TUIT recordings, 200 WTRF topics; 31 setlists written as "01-Song, 02-Song" stored; backup data/backups/losslessbob_preScrapers_20261230_101433.db
+Fixed: site mirror: scope "full" was only a label; it now asks for every known page again (attachments excepted) and updates the entries whose page LB changed, longest unchecked first
+Fixed: site mirror: an error or maintenance page (403, 500, 503) was saved over the good copy; the crawl also stops after 10 failures in a row, and a crash no longer leaves it "running"
+Changed: LB scraper and mirror: robots.txt asks for 10 seconds between requests, which is now the lower limit whatever delay is set
+Fixed: LB scraper: a page that is no LB entry can't blank the entry; a crash no longer leaves the scrape "running" for good
+Fixed: LB pages: decoded as UTF-8 or Windows-1252, whichever they are (backend/html_utils.py decode_html); umlauts and curly apostrophes were lost
+Fixed: bootleg list: a page without rows, such as an error page, would have deleted the whole catalog; a run that keeps under 80% of it is refused
+Fixed: bobdylan.com: a show read before its setlist was posted is read again for 45 days, once a day; no sitemap is an error, not "done"
+Fixed: setlist.fm: corrections to known shows come in; a complete pass (force) also removes shows deleted there
+Fixed: Olof: the index pages were read from our own copy, so new pages could never be found; refresh asks only for changed pages and resumes after a stop
+Fixed: bobserve: a page saved within 21 days of its show is fetched again; the event index is updated with every fetch
+Fixed: WTRF topic search: it used a wrong forum address and never worked; a run cut short is continued by the next one
+Fixed: setlists numbered "01-Song, 02-Song" are recognised
+Fixed: tapematch sync: a family split by taper was joined again at the next sync; the deciding credits now come from LB's own links only (BUG-424)
+Data: results of the 184 dates are in the app: families 9,184 -> 9,741, no recording lost its family, all 61 taper splits hold (TODO-389); backups data/backups/losslessbob_preSync389_20261230_095912.db and observations_preSync389_20261230_095912.db
+
 [2026-12-30] — WTRF posts without an LB number matched and seeded
 Data: 689 WTRF posts that name no LB number matched to an owned LB by their checksums or file sizes, 669 of them seed at 100%, 323 of those new (TODO-375); backup data/backups/losslessbob_preNoLB375_20261229_185209.db
 Data: 651 retired WTRF torrents seed again, all at 100%; 423 stay queued for a repost, 28 in review (TODO-376)
