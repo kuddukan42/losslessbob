@@ -691,7 +691,11 @@ def _scrape_range(
         with _scrape_lock:
             _scrape_state["done"] = i + 1
             _scrape_state["last_lb"] = lb
-            if "error" in result:
+            if result.get("missing"):   # not published (yet): an answer, not a failure
+                _scrape_state["skipped"] += 1
+                _scrape_state["last_action"] = "skipped"
+                _scrape_state["last_source"] = None
+            elif "error" in result:
                 _scrape_state["errors"] += 1
                 _scrape_state["last_action"] = "error"
                 _scrape_state["last_source"] = None

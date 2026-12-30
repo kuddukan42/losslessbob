@@ -295,3 +295,12 @@ def test_bobserve_show_dropped_by_the_site_is_removed(app_db, listed, left):
     count = app_db.conn.execute("SELECT COUNT(*) FROM olof_pages WHERE corpus = ?", ("bobserve",))
     assert count.fetchone()[0] == left
     assert app_db.conn.execute("SELECT 1 FROM olof_pages WHERE corpus = 'dsn'").fetchone()
+
+
+def test_unpublished_lb_is_not_counted_as_an_error(app_db, monkeypatch):
+    from backend import scraper
+    monkeypatch.setattr(scraper, "_fetch", lambda url: (None, 404 if "04711" in url else 0))
+    monkeypatch.setattr(scraper.time, "sleep", lambda s: None)
+    scraper.scrape_range([4711, 4712], force=True, delay_ms=0, db_path=app_db.path)
+    status = scraper.get_scrape_status()
+    assert (status["skipped"], status["errors"]) == (1, 1)
