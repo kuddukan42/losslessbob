@@ -36,7 +36,7 @@ Description: PROBLEM: TUIT/WTRF seed overlays live at <mount>/<TRACKER> Seeds/ a
 
 TODO-375: WTRF: resolve 1,662 no-LB posts by title date + content check
 Priority: Medium
-Status: Open
+Status: Open — 2026-12-29 trial with tj's OK (50 of the 1,240 posts with an owned same-date LB, evenly spread, tools/_nolb50.py, .debug/nolb50/result.jsonl): 30 match one owned LB with every audio file (29 by the checksums in the post, 1 by file sizes), 13 are videos, 7 have no LB (4 lossy). 4 of the 30 LBs have another WTRF torrent in qBittorrent already. The saved forum archive settles 44 more posts by checksum without a download. Posts are mostly older than their LB number ('NO LB'). Next: tj's OK for the rest
 Added: 2026-11-01
 Description: 1,662 seen topics were dropped with no LB number; 1,160 have a title date with a held same-date LB (DB count, not content-checked). Would need one torrent download per post. Needs tj's call.
 
