@@ -763,6 +763,41 @@ def _apply_unresolved(attrs: dict[int, dict], unresolved: set[int]) -> None:
         attrs.pop(lb, None)
 
 
+def tapers_over_lb_links(conn: sqlite3.Connection) -> dict[int, str]:
+    """Confirmed credits, copied over LB's own links to entries that name nobody.
+
+    Recording families play no part, so the result can decide what a family holds
+    without depending on it (BUG-424): the stored credits prefer a family as their
+    source, which made a split pair join again at the next sync, and split at the one
+    after.
+
+    Args:
+        conn: Database connection.
+
+    Returns:
+        ``{lb_number: taper}``. An entry takes the taper of the nearest statements; if
+        those name two tapers it gets none. Soundboards, broadcasts and the like get none.
+    """
+    out: dict[int, str] = {lb: taper for lb, taper in conn.execute(
+        "SELECT lb_number, taper_normalised FROM taper_attributions "
+        "WHERE confidence = 'confirmed' AND conflict = 0")}
+    same_as, derived = _drop_cross_date_edges(conn, *_build_adjacency(_load_lineage_rows(conn)))
+    linked = {lb: {*same_as.get(lb, ()), *derived.get(lb, ())} for lb in {*same_as, *derived}}
+    blocked = _load_propagation_blocked(conn, linked)
+    frontier = {lb: {taper} for lb, taper in out.items() if lb in linked}
+    seen = set(out)
+    while frontier:
+        reached: dict[int, set[str]] = defaultdict(set)
+        for lb, tapers in frontier.items():
+            for other in linked[lb]:
+                if other not in seen and other not in blocked:
+                    reached[other] |= tapers
+        seen.update(reached)
+        out.update({lb: next(iter(t)) for lb, t in reached.items() if len(t) == 1})
+        frontier = reached
+    return out
+
+
 # ── Layer 1 — same-source propagation ──────────────────────────────────────────
 
 def _mark_conflicts(attrs: dict[int, dict], members, candidates: list[tuple[int, str]],

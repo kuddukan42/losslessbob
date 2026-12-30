@@ -1151,3 +1151,27 @@ def test_explicit_credit_ignores_other_jobs_and_other_copies():
         ("Recorded by JF, Mixed by audiowhore", "audiowhore"),
     ):
         assert not taper_attribution.explicit_credit(text, taper), text
+
+
+def test_credits_over_lb_links_do_not_depend_on_families():
+    """BUG-424: 1995-12-16 was split at one sync and joined again at the next."""
+    db_path, _tmp = _make_db()
+    try:
+        conn = db.get_connection(db_path)
+        conn.executemany("INSERT INTO entries(lb_number, date_str, source_type) VALUES(?,?,?)", [
+            (1, "12/16/95", ""), (2, "12/16/95", ""), (3, "12/16/95", ""), (4, "12/16/95", ""),
+            (5, "12/16/95", "Soundboard"), (6, "12/17/95", ""), (7, "12/16/95", "")])
+        conn.executemany("INSERT INTO entry_lineage(lb_number, same_as_lb) VALUES(?,?)", [
+            (2, "[1]"), (3, "[2]"), (5, "[1]"), (6, "[1]"), (7, "[1, 4]")])
+        conn.executemany(
+            "INSERT INTO taper_attributions(lb_number, taper_normalised, confidence, "
+            "evidence_json, conflict) VALUES(?,?,?,?,0)", [
+                (1, "ltf", "confirmed", "[]"), (4, "romeo", "confirmed", "[]"),
+                (3, "romeo", "propagated", '[{"kind": "family"}]')])
+        conn.commit()
+        # 3 over two links and not from its family; 5 is a soundboard, 6 another date,
+        # 7 is linked to two tapers
+        assert taper_attribution.tapers_over_lb_links(conn) == {
+            1: "ltf", 4: "romeo", 2: "ltf", 3: "ltf"}
+    finally:
+        db.close_connection(db_path)

@@ -24,6 +24,7 @@ from backend.tapematch_autoflag import (
     VERDICT_CLEAR,
     compute_triage,
 )
+from backend.taper_attribution import tapers_over_lb_links
 
 log = logging.getLogger(__name__)
 
@@ -232,6 +233,7 @@ def sync_tapematch_families(
 
     try:
         best_run_by_date = _pick_best_run(obs_conn)
+        stated_tapers = tapers_over_lb_links(conn)
         # Machine triage for every date, including the ones with no analysis.md
         # to parse a human verdict out of.  Computed in bulk (one pass over
         # sources/pairs) rather than per date inside the loop.
@@ -240,7 +242,7 @@ def sync_tapematch_families(
         for concert_date, run_id in best_run_by_date.items():
             try:
                 _sync_one_date(obs_conn, conn, concert_date, run_id, stats,
-                               abs_scores_by_lb, triage_by_date)
+                               abs_scores_by_lb, triage_by_date, stated_tapers)
                 stats["dates_processed"] += 1
             except Exception as e:  # noqa: BLE001 — one bad date shouldn't abort the rest
                 log.exception("tapematch sync failed for %s (run %s)", concert_date, run_id)
@@ -429,7 +431,7 @@ def _crowd_cannot_links(
         obs_conn: Open observations.db connection.
         concert_date: ``YYYY-MM-DD``.
         run_id: The date's chosen run.
-        tapers: Output of :func:`_stated_tapers`; None skips the second rule.
+        tapers: Output of :func:`tapers_over_lb_links`; None skips the second rule.
 
     Returns:
         Unordered ``{lb_a, lb_b}`` pairs that must not share a family.
@@ -553,21 +555,6 @@ def _confirmed_tapers(
         f"AND lb_number IN ({','.join('?' * len(lbs))})", lbs)}  # noqa: S608 — placeholders
 
 
-def _stated_tapers(
-    conn: sqlite3.Connection, members_by_family: "dict[int, list[int]]",
-) -> "dict[int, str]":
-    """Like :func:`_confirmed_tapers`, plus credits copied over LB's own links.
-
-    A credit copied through a family is left out: it must not decide that family.
-    """
-    lbs = [lb for members in members_by_family.values() for lb in members]
-    return _confirmed_tapers(conn, members_by_family) | {r[0]: r[1] for r in conn.execute(
-        "SELECT lb_number, taper_normalised FROM taper_attributions "
-        "WHERE conflict = 0 AND confidence = 'propagated' "
-        "AND json_extract(evidence_json, '$[0].kind') IN ('same_as', 'derived_from') "
-        f"AND lb_number IN ({','.join('?' * len(lbs))})", lbs)}  # noqa: S608 — placeholders
-
-
 def _has_drift_scores(obs_conn: sqlite3.Connection) -> bool:
     """Whether tools/tapematch/drift_links.py has stored any scores in this database."""
     return obs_conn.execute(
@@ -656,6 +643,7 @@ def _sync_one_date(
     stats: dict,
     abs_scores_by_lb: "dict[int, tuple[int, float, str]]",
     triage_by_date: "dict[str, tuple[str, str]]",
+    stated_tapers: "dict[int, str]",
 ) -> None:
     """Compute and upsert families for a single concert_date's chosen run."""
     # TODO-333: the calibration that produced this run's verdicts. NULL when the
@@ -683,7 +671,7 @@ def _sync_one_date(
     # TODO-234(A): a curator's confirmed_different overrides the run's clustering.
     cannot = (_human_cannot_links(obs_conn, concert_date)
               | _crowd_cannot_links(obs_conn, concert_date, run_id,
-                                    _stated_tapers(conn, members_by_family)))
+                                    stated_tapers))
     if cannot:
         members_by_family = _split_cannot_links(obs_conn, run_id, members_by_family, cannot)
     members_by_family, drift_links = _join_drift_links(
@@ -950,10 +938,11 @@ def sync_tapematch_pairs(
 
     try:
         best_run_by_date = _pick_best_run(obs_conn)
+        stated_tapers = tapers_over_lb_links(conn)
 
         for concert_date, run_id in best_run_by_date.items():
             try:
-                _sync_pairs_for_date(obs_conn, conn, concert_date, run_id, stats)
+                _sync_pairs_for_date(obs_conn, conn, concert_date, run_id, stats, stated_tapers)
                 stats["dates_processed"] += 1
             except Exception as e:  # noqa: BLE001 — one bad date shouldn't abort the rest
                 log.exception(
@@ -972,6 +961,7 @@ def _sync_pairs_for_date(
     concert_date: str,
     run_id: str,
     stats: dict,
+    stated_tapers: "dict[int, str]",
 ) -> None:
     """Compute and wholesale-replace pairwise rows for one date's chosen run."""
     rows = obs_conn.execute(
@@ -994,7 +984,7 @@ def _sync_pairs_for_date(
             members.setdefault(src["family_id"], []).append(src["lb_number"])
         cannot = (_human_cannot_links(obs_conn, concert_date)
                   | _crowd_cannot_links(obs_conn, concert_date, run_id,
-                                        _stated_tapers(conn, members)))
+                                        stated_tapers))
         if cannot:
             members = _split_cannot_links(obs_conn, run_id, members, cannot)
         members, drift_links = _join_drift_links(
