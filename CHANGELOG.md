@@ -1,3 +1,7 @@
+[2026-12-30] — WTRF posts without an LB number matched and seeded
+Data: 689 WTRF posts that name no LB number matched to an owned LB by their checksums or file sizes, 669 of them seed at 100%, 323 of those new (TODO-375); backup data/backups/losslessbob_preNoLB375_20261229_185209.db
+Data: 651 retired WTRF torrents seed again, all at 100%; 423 stay queued for a repost, 28 in review (TODO-376)
+
 [2026-12-29] — An empty track no longer stops TapeMatch
 Data: data/backups cleaned up (tj's OK): 48 same-day copies deleted; the first main, torrent and copy_state backup of each day stays, so an entry below may name a file that is gone; undo from the first one of that day
 Data: entry categories read from LB's text: 603 changed, soundchecks 0 -> 76, interviews 28 -> 72, rehearsals 41 -> 76, studio 72 -> 257, unknown 119 -> 35; backup data/backups/losslessbob_preCategories_20261229_160041.db

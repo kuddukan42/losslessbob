@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-375: WTRF: resolve 1,662 no-LB posts by title date + content check
+Priority: Medium
+Status: Done
+Added: 2026-11-01
+Closed: 2026-12-30
+Description: 1,662 seen topics were dropped with no LB number; 1,160 have a title date with a held same-date LB (DB count, not content-checked). Would need one torrent download per post. Needs tj's call.
+Done 2026-12-30: 844 posts read, 396 left out as videos by title; 689 posts matched to an owned LB by checksums or file sizes (41 from the forum archive). 669 seed at 100%, about 346 of them already did; 20 do not: our files are named or laid out differently (17), a sidecar differs, or the folder is in use. LB numbers recorded in wtrf_downloads. LB lists some sets twice (16340=16308, 16353=16369, 16480=16453, 16484=16461)
+
 TODO-299: Triage the 312 checksum disputes and surface them in the GUI
 Priority: Medium
 Status: Done
