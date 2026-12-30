@@ -6,6 +6,7 @@
 #   tools/lb_timers_setup.sh            # dry run: show what would be written
 #   tools/lb_timers_setup.sh --apply    # edit secrets, encrypt, install, enable
 #   tools/lb_timers_setup.sh --test     # dry-run both jobs through the credential
+#   tools/lb_timers_setup.sh --weekly   # install only lb-weekly, with the stored credential
 #
 # The secrets are edited in $XDG_RUNTIME_DIR (tmpfs, 0700) and shredded after
 # encryption. Seeded from data/credentials.env when that file exists. Jobs log
@@ -19,9 +20,13 @@ CRED_DIR="$HOME/.config/credstore.encrypted"
 CRED="$CRED_DIR/lb-creds.cred"
 WTRF_CAL="*-*-* 12:46:00"
 TUIT_CAL="*-*-* 01:30:00"
+WEEKLY_CAL="Sun *-*-* 04:00:00"
 MODE="${1:-dry}"
 
-unit() {  # name, description, command, calendar
+WEEKLY=(lb-weekly "LosslessBob weekly scraper update"
+        "$REPO/.venv/bin/python3 $REPO/tools/weekly_scrape.py" "$WEEKLY_CAL" 14h)
+
+unit() {  # name, description, command, calendar, time limit
     cat <<EOF
 # ---- $UNIT_DIR/$1.service
 [Unit]
@@ -32,7 +37,7 @@ Type=oneshot
 LoadCredentialEncrypted=lb-creds:$CRED
 Environment=LB_CREDENTIALS_FILE=%d/lb-creds
 ExecStart=$3
-TimeoutStartSec=6h
+TimeoutStartSec=${5:-6h}
 
 # ---- $UNIT_DIR/$1.timer
 [Unit]
@@ -66,6 +71,7 @@ dry)
     echo "Would encrypt secrets to $CRED and write:"
     unit lb-wtrf "WTRF board seed walk" "$REPO/tools/wtrf.sh" "$WTRF_CAL"
     unit lb-tuit "TUIT nightly sync" "$REPO/tools/tuit.sh" "$TUIT_CAL"
+    unit "${WEEKLY[@]}"
     echo "Re-run with --apply."
     ;;
 --apply)
@@ -88,15 +94,23 @@ dry)
     chmod 600 "$CRED"
     write_unit lb-wtrf "WTRF board seed walk" "$REPO/tools/wtrf.sh" "$WTRF_CAL"
     write_unit lb-tuit "TUIT nightly sync" "$REPO/tools/tuit.sh" "$TUIT_CAL"
+    write_unit "${WEEKLY[@]}"
     systemctl --user daemon-reload
-    systemctl --user enable --now lb-wtrf.timer lb-tuit.timer
+    systemctl --user enable --now lb-wtrf.timer lb-tuit.timer lb-weekly.timer
     systemctl --user list-timers 'lb-*' --no-pager
     echo "Encrypted: $CRED. Next: tools/lb_timers_setup.sh --test"
+    ;;
+--weekly)
+    [[ -f "$CRED" ]] || { echo "No credential yet: run --apply first." >&2; exit 1; }
+    write_unit "${WEEKLY[@]}"
+    systemctl --user daemon-reload
+    systemctl --user enable --now lb-weekly.timer
+    systemctl --user list-timers 'lb-*' --no-pager
     ;;
 --test)
     try wtrf "$REPO/tools/wtrf.sh" --pages 1 --dry-run
     try tuit "$REPO/.venv/bin/python3" "$REPO/tools/tuit_sync.py" --pages 1 --listing-only
     ;;
 *)
-    echo "usage: $0 [--apply | --test]" >&2; exit 2 ;;
+    echo "usage: $0 [--apply | --weekly | --test]" >&2; exit 2 ;;
 esac

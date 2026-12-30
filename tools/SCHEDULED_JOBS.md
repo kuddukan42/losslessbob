@@ -1,4 +1,4 @@
-# Scheduled jobs: WTRF + TUIT
+# Scheduled jobs: WTRF, TUIT and the weekly scraper update
 
 `tools/wtrf.sh` and `tools/tuit.sh` run unattended as **systemd user timers**. They do not
 run from cron. Their logins come from an **encrypted systemd credential**, not the
@@ -16,8 +16,8 @@ dropped the output and nothing reported the failure.
 | Piece | Location |
 |---|---|
 | Encrypted credential (TPM2 + host key, scoped to your UID) | `~/.config/credstore.encrypted/lb-creds.cred` |
-| Units | `~/.config/systemd/user/lb-wtrf.{service,timer}`, `lb-tuit.{service,timer}` |
-| Schedule | `lb-wtrf` daily 12:46, `lb-tuit` daily 01:30 (`WTRF_CAL` / `TUIT_CAL` in the script) |
+| Units | `~/.config/systemd/user/lb-wtrf.{service,timer}`, `lb-tuit.{service,timer}`, `lb-weekly.{service,timer}` |
+| Schedule | `lb-wtrf` daily 12:46, `lb-tuit` daily 01:30, `lb-weekly` Sundays 04:00 (`WTRF_CAL` / `TUIT_CAL` / `WEEKLY_CAL` in the script) |
 
 At run time systemd decrypts the credential into a private tmpfs, exposed to that service
 only as `$CREDENTIALS_DIRECTORY/lb-creds` (mode 0400). The unit sets
@@ -50,6 +50,22 @@ Blank keys are added for anything missing. The temp file is shredded after encry
 
 Once `--test` passes, `data/credentials.env` can be shredded (`shred -u`). Check the GUI
 app first: it may read the TUIT login from that file if the keyring doesn't have it.
+
+## The weekly update (`tools/weekly_scrape.py`)
+
+Backs up the database (keeps the newest two `losslessbob_weekly_*.db`), then runs these
+one after another through the app: LB release, private LBs (first week of the month only),
+bootleg list, LB site copy (new and changed), bobdylan.com, setlist.fm, Olof, bobserve,
+TUIT shows/venues/songs, geocoding, derived data. It starts the backend if it is not running.
+
+- A failed step does not stop the others. Failures go to a desktop notification and
+  `data/logs/weekly_scrape.log`; the unit then ends as failed.
+- An LB release that removes or changes more than 500 checksums is not applied.
+- A scraper without progress for 30 minutes is stopped. The LB steps are left out while a
+  site copy is already running.
+- `tools/weekly_scrape.py --only STEP` runs one step, `--list` names them. Install or change
+  only this timer with `tools/lb_timers_setup.sh --weekly`.
+- Not included: the full re-check of all LB pages (site crawler, scope `full`, about two days).
 
 ## Day to day
 

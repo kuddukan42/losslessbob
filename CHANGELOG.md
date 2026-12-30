@@ -17,6 +17,7 @@ Fixed: bobserve: a page saved within 21 days of its show is fetched again; the e
 Fixed: WTRF topic search: it used a wrong forum address and never worked; a run cut short is continued at that page by the next one
 Fixed: bobserve: a show the site no longer lists is removed (2026-07-28 Raleigh, cancelled due to weather)
 Fixed: LB scraper: an LB that is not published yet counts as skipped, not as an error
+Added: `tools/weekly_scrape.py` and the lb-weekly timer (Sundays 04:00) update every scraped source
 Fixed: setlists numbered "01-Song, 02-Song" are recognised
 Fixed: tapematch sync: a family split by taper was joined again at the next sync; the deciding credits now come from LB's own links only (BUG-424)
 Data: results of the 184 dates are in the app: families 9,184 -> 9,741, no recording lost its family, all 61 taper splits hold (TODO-389); backups data/backups/losslessbob_preSync389_20261230_095912.db and observations_preSync389_20261230_095912.db
