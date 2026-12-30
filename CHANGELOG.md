@@ -17,6 +17,7 @@ Fixed: bobserve: a page saved within 21 days of its show is fetched again; the e
 Fixed: WTRF topic search: it used a wrong forum address and never worked; a run cut short is continued at that page by the next one
 Fixed: bobserve: a show the site no longer lists is removed (2026-07-28 Raleigh, cancelled due to weather)
 Fixed: LB scraper: an LB that is not published yet counts as skipped, not as an error
+Fixed: TUIT sync: early and late shows stay two shows after a change on the site; renamed or dropped shows, songs and performances are removed (`prune_tuit_rows()`)
 Fixed: WTRF torrent search, bootleg list and map: an LB held under a see-also or duplicate link counts as owned, as on the Collection screen (`held_sql()`)
 Added: `tools/weekly_scrape.py` and the lb-weekly timer (Sundays 04:00) update every scraped source
 Fixed: setlists numbered "01-Song, 02-Song" are recognised

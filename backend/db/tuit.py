@@ -1,9 +1,12 @@
 """TUIT tracker mirror tables (from backend.db, TODO-369 S2)."""
 
+import logging
 import re
 
 from backend.db import get_connection
 from backend.db_queue import get_write_queue
+
+_log = logging.getLogger(__name__)
 
 # ── TUIT tracker mirror ───────────────────────────────────────────────────────
 
@@ -387,6 +390,42 @@ TUIT_SONG_PERF_COLUMNS = (
     "song", "date_str", "venue_text", "show_id", "n_sources", "is_encore",
     "note",
 )
+
+
+def prune_tuit_rows(table: str, since: str, where: str = "1", params: tuple = (),
+                    max_share: float = 0.2) -> int:
+    """Delete rows a complete read of the site did not bring back.
+
+    TUIT renames songs and venues; the new name is a new row, and without this the old
+    one stays and is counted twice.
+
+    Args:
+        table: ``tuit_shows``, ``tuit_songs`` or ``tuit_song_performances``.
+        since: Database time just before the read; older ``last_seen_at`` rows go.
+        where: SQL limiting it to what was read completely.
+        params: Values for ``where``.
+        max_share: Refuse to delete more than this share of the rows ``where`` covers,
+            for then the read was probably incomplete.
+
+    Returns:
+        Number of rows deleted, 0 if it refused.
+    """
+    if table not in ("tuit_shows", "tuit_songs", "tuit_song_performances"):
+        raise ValueError(table)
+
+    def _run(conn) -> int:
+        old, total = conn.execute(
+            f"SELECT COALESCE(SUM(last_seen_at < ?), 0), COUNT(*) FROM {table} "  # noqa: S608
+            f"WHERE {where}", (since, *params)).fetchone()
+        if not old:
+            return 0
+        if old > max(5, total * max_share):
+            _log.warning("%s: %d of %d rows not seen, none removed", table, old, total)
+            return 0
+        return conn.execute(f"DELETE FROM {table} WHERE last_seen_at < ? "  # noqa: S608
+                            f"AND ({where})", (since, *params)).rowcount
+
+    return get_write_queue().execute(_run)
 
 
 def upsert_tuit_songs(rows: list[dict], db_path=None) -> int:

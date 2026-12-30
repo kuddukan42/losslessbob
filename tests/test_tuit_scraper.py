@@ -764,3 +764,14 @@ def test_browse_reads_the_date_added_cell_of_2026_12():
     row = parse_browse(html)[0]
     assert (row.added_at, row.added_label, row.uploader) == (
         "2026-12-26T07:23:00+00:00", "1 d ago", "tabby")
+
+
+def test_early_and_late_show_stay_two_shows():
+    """The site moved the slot from the venue to the place (2026-12)."""
+    row = ('<a class="rc-tr sh-g" href="/recordings/{0}"><span class="m">2000-03-10</span>'
+           '<span class="sh-nm"><b>Sun Theatre</b><span>Anaheim, CA, United States · {1}'
+           '</span></span></a>')
+    shows = parse_tour_page(row.format(1, "Early") + row.format(2, "Late"))
+    assert [(s.venue, s.location) for s in shows] == [
+        ("Sun Theatre · Early", "Anaheim, CA, United States"),
+        ("Sun Theatre · Late", "Anaheim, CA, United States")]

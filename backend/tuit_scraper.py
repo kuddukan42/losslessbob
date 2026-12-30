@@ -866,11 +866,14 @@ def parse_tour_page(html: str, tour: str = "") -> list[TourShow]:
         place = bold.find_next_sibling("span") if bold else None
         tags = node.select_one(".sh-tags")
         href = node.get("href", "")
+        # Two shows a day: the site moved "Early"/"Late" from the venue to the place.
+        # It belongs to the venue here, as (date, venue) is the key.
+        location, _, slot = _text(place).partition(" · ")
         row = TourShow(
             tour=tour,
             date_str=date,
-            venue=_text(bold),
-            location=_text(place),
+            venue=f"{_text(bold)} · {slot}" if slot else _text(bold),
+            location=location,
             row_url=href,
             circulating=node.get("data-has") == "1",
             in_collection=bool(tags and tags.select_one(".sh-own")),

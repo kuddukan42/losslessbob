@@ -375,6 +375,11 @@ def _check_overlays() -> int:
     return 0
 
 
+def _db_time() -> str:
+    """The database's own clock, which stamps ``last_seen_at``."""
+    return database.get_connection().execute("SELECT CURRENT_TIMESTAMP").fetchone()[0]
+
+
 def _sync_history(session, args) -> int:
     """Scrape TUIT's live history (/tour, /venue) into the local DB.
 
@@ -395,7 +400,12 @@ def _sync_history(session, args) -> int:
         if args.dry_run:
             print(f"tours: {len(shows)} shows, {circ} circulating (dry run)")
         else:
+            since = _db_time()
             written = database.upsert_tuit_shows([s.as_dict() for s in shows])
+            tours = sorted({s.tour for s in shows})
+            gone = database.prune_tuit_rows(
+                "tuit_shows", since, f"tour IN ({','.join('?' * len(tours))})", tuple(tours))
+            print(f"tuit_shows: {gone} rows removed that the site no longer lists")
             print(f"tuit_shows: {written} rows written, {circ} circulating, "
                   f"{len(shows) - circ} with no circulating tape")
 
@@ -433,7 +443,9 @@ def _sync_history(session, args) -> int:
             print(f"songs: {len(songs)} in the songbook (dry run)")
             return 0
 
+        since = _db_time()
         database.upsert_tuit_songs([s.as_dict() for s in songs])
+        gone = database.prune_tuit_rows("tuit_songs", since)
         done = set() if args.rescan else database.get_tuit_scraped_songs()
         queue = [s for s in songs if s.song not in done]
         if done:
@@ -448,9 +460,12 @@ def _sync_history(session, args) -> int:
             if not perfs:
                 logger.warning("  %s: no performances parsed", song.song)
                 continue
+            read_at = _db_time()
             total += database.upsert_tuit_song_performances(
                 [p.as_dict() for p in perfs]
             )
+            gone += database.prune_tuit_rows(
+                "tuit_song_performances", read_at, "song = ?", (song.song,))
             database.upsert_tuit_songs([{
                 **song.as_dict(),
                 "n_listed": len(perfs),
@@ -460,6 +475,10 @@ def _sync_history(session, args) -> int:
                         n, len(queue), song.song, len(perfs))
         print(f"tuit_songs: {len(songs)} songs, "
               f"tuit_song_performances: {total} rows over {len(queue)} song page(s)")
+        gone += database.prune_tuit_rows(
+            "tuit_song_performances", _db_time(),
+            "song NOT IN (SELECT song FROM tuit_songs)", max_share=1)
+        print(f"{gone} rows removed that the site no longer lists")
 
     return 0
 

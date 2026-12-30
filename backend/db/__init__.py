@@ -2219,6 +2219,7 @@ from backend.db.tuit import (  # re-export (TODO-369 S2)
     get_tuit_songs,
     get_tuit_uploads,
     get_tuit_venues,
+    prune_tuit_rows,
     tuit_has_recording,
     update_tuit_download,
     update_tuit_upload,

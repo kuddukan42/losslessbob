@@ -330,6 +330,17 @@ class TestTuitShows:
         got = db.get_tuit_shows(db_path=path)
         assert len(got) == 1 and got[0]["seeders"] == 12
 
+    def test_rows_the_site_dropped_are_pruned(self, dbmod):
+        db, path = dbmod
+        db.upsert_tuit_shows([{"date_str": f"1993-02-{d:02d}", "venue": "Old Name", "tour": "T"}
+                              for d in range(1, 21)])
+        db.get_write_queue().execute(lambda c: c.execute(
+            "UPDATE tuit_shows SET last_seen_at = '2026-01-01' WHERE date_str <= '1993-02-02'"))
+        assert db.prune_tuit_rows("tuit_shows", "2026-06-01", "tour = ?", ("other",)) == 0
+        assert db.prune_tuit_rows("tuit_shows", "2026-06-01", "tour = ?", ("T",)) == 2
+        assert db.prune_tuit_rows("tuit_shows", "2999-01-01") == 0      # an incomplete read
+        assert len(db.get_tuit_shows(db_path=path)) == 18
+
     def test_rows_without_a_key_are_skipped(self, dbmod):
         db, path = dbmod
         assert db.upsert_tuit_shows(
