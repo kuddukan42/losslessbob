@@ -282,7 +282,7 @@ class TestRunUpdate:
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    def test_without_force_does_not_overwrite_existing_show(self):
+    def test_without_force_brings_a_correction_to_a_known_show(self):
         db_path, conn, tmp_dir = _make_db()
         try:
             from backend import setlistfm
@@ -297,7 +297,7 @@ class TestRunUpdate:
                 setlistfm.run_update(db_path=db_path, api_key="test-key", force=False)
 
             row = conn.execute("SELECT tour_name FROM setlistfm_shows WHERE setlistfm_id=?", ("abc123",)).fetchone()
-            assert row["tour_name"] == "1978 World Tour"
+            assert row["tour_name"] == "Changed Tour"
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 

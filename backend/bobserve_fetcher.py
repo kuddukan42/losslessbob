@@ -71,6 +71,9 @@ DEFAULT_START_YEAR = 2022
 # --index-only covers Dylan's whole career (bobserve's first eventsperiod year).
 INDEX_START_YEAR = 1956
 _PROGRESS_EVERY = 20
+# A setlist is often posted or corrected after the show, so a page saved within this many
+# days of its show is fetched again, once a day at most.
+_SETTLE_DAYS = 21
 
 _JOB = JobState("bobserve-fetch")
 
@@ -259,6 +262,25 @@ def _upsert_page(conn, event_id: int, filename: str, content: bytes,
 # Orchestration
 # ---------------------------------------------------------------------------
 
+def _needs_refetch(show_date: str, fetched_at: str | None, today: datetime.date) -> bool:
+    """Whether a mirrored page was saved too close to its show to be final.
+
+    Args:
+        show_date: ISO date of the show, from the year index.
+        fetched_at: When the page was saved.
+        today: Current date.
+
+    Returns:
+        False also when either date cannot be read.
+    """
+    try:
+        show = datetime.date.fromisoformat((show_date or "")[:10])
+        saved = datetime.date.fromisoformat((fetched_at or "")[:10])
+    except ValueError:
+        return False
+    return saved < today and saved < show + datetime.timedelta(days=_SETTLE_DAYS)
+
+
 def _run_fetch_inner(
     start_year: int,
     end_year: int | None,
@@ -291,6 +313,7 @@ def _run_fetch_inner(
     id_title: dict[int, str] = {}
     ordered_ids: list[int] = []
     years_crawled: list[int] = []
+    index_rows: list[dict] = []
     summary: dict = {}
     status = "ok"
 
@@ -305,6 +328,8 @@ def _run_fetch_inner(
                 continue
             years_crawled.append(year)
             pairs = _extract_year_event_ids(resp.content)
+            if not dry_run:
+                index_rows += _extract_year_index_rows(resp.content)
             _log.info("bobserve_fetcher: eventsperiod %d -> %d event ids", year, len(pairs))
             for event_id, date_hint in pairs:
                 if event_id not in id_year:
@@ -325,6 +350,7 @@ def _run_fetch_inner(
 
         init_db(db_path)
         conn = get_connection(db_path)
+        _upsert_index_rows(conn, index_rows)
 
         _JOB.update(stage="fetching", total=len(ordered_ids), done=0, errors=0, skipped=0)
         fetched = skipped = errors = 0
@@ -333,11 +359,13 @@ def _run_fetch_inner(
             _JOB.update(current=str(event_id))
             filename = _filename(event_id)
             path = resolved_pages_dir / filename
-            already_recorded = conn.execute(
-                "SELECT 1 FROM olof_pages WHERE filename = ?", (filename,)
-            ).fetchone() is not None
+            recorded = conn.execute(
+                "SELECT fetched_at FROM olof_pages WHERE filename = ?", (filename,)
+            ).fetchone()
+            already_recorded = recorded is not None
 
-            if path.exists() and not refresh:
+            if path.exists() and not refresh and not (already_recorded and _needs_refetch(
+                    id_title[event_id], recorded[0], datetime.date.today())):
                 if already_recorded:
                     skipped += 1
                     _JOB.bump("skipped")

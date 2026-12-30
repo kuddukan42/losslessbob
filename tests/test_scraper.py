@@ -17,6 +17,8 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 # ── Shared helpers ────────────────────────────────────────────────────────────
 
 def _make_db() -> tuple[str, object, str]:
@@ -56,7 +58,7 @@ def _patch_site_dirs(monkeypatch, tmp_dir: str) -> tuple[Path, Path]:
 # ── Fixture HTML ─────────────────────────────────────────────────────────────
 
 DETAIL_PAGE_HTML = """
-<html><body>
+<html><head><title> LB-1 </title></head><body>
 <table>
 <tr><th>Date</th><th>Location</th><th>CDR</th><th>Rating</th><th>Timing</th></tr>
 <tr><td>7/28/00</td><td>Denver, CO</td><td>CDR1</td><td>A+</td><td>120:00</td></tr>
@@ -583,6 +585,14 @@ class TestScrapeStatusHelpers:
 # ═══════════════════════════════════════════════════════════════════════════════
 # 6. download_pages_range() — mocked _fetch
 # ═══════════════════════════════════════════════════════════════════════════════
+
+@pytest.fixture(autouse=True)
+def _no_robots_request(monkeypatch):
+    """Tests never ask the real site for its robots.txt."""
+    from backend import site_crawler
+    monkeypatch.setattr(site_crawler, "_robots_loaded", True)
+    monkeypatch.setattr(site_crawler, "_robots_crawl_delay", 0.0)
+
 
 class _FakeResponse:
     def __init__(self, text: str, status_code: int = 200):

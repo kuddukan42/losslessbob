@@ -40,6 +40,7 @@ _SITEMAP_URLS_FALLBACK = [
 ]
 _DATE_RE = re.compile(r"/date/(\d{4}-\d{2}-\d{2})-")
 _PAGE_DELAY = 0.35  # seconds between show-page requests
+_SETLIST_WAIT_DAYS = 45  # a show without a setlist is read again until this long after it
 
 _state: dict = {
     "status": "idle",   # idle | running | done | error
@@ -240,8 +241,8 @@ def parse_show_page(html: str) -> dict:
 def run_discover(db_path: str | None = None) -> int:
     """Fetch WordPress sitemaps, upsert bobdylan_shows, and reset stale scrapes.
 
-    "Stale" means a show was scraped before it happened (scraped_at < date_str),
-    the show date has now passed, and it has no setlist tracks.  These are reset
+    "Stale" means the show date has passed, it has no setlist tracks, and it was
+    scraped before the show or within _SETLIST_WAIT_DAYS after it.  These are reset
     to scraped_at = NULL so run_scrape picks them up again.
 
     Args:
@@ -258,6 +259,8 @@ def run_discover(db_path: str | None = None) -> int:
     )
     try:
         pairs = fetch_sitemap_urls()
+        if not pairs:
+            raise RuntimeError("No show pages found in the bobdylan.com sitemaps")
         _set(total=len(pairs))
         _log.info("bobdylan_scraper: discovered %d show URLs from sitemaps", len(pairs))
 
@@ -274,18 +277,20 @@ def run_discover(db_path: str | None = None) -> int:
                     (url, date_str),
                 )
                 inserted += cur.rowcount
-            # Reset shows scraped before they happened, now passed, with no setlist.
+            # Reset past shows with no setlist that were read before the show or in the
+            # weeks after it: the site often posts the setlist days later. One try a day.
             today = time.strftime("%Y-%m-%d")
             cur = conn.execute(
                 """UPDATE bobdylan_shows SET scraped_at = NULL
                    WHERE scraped_at IS NOT NULL
                      AND date_str <= ?
-                     AND scraped_at < date_str
+                     AND scraped_at < date(date_str, ?)
+                     AND substr(scraped_at, 1, 10) < ?
                      AND NOT EXISTS (
                          SELECT 1 FROM bobdylan_setlist
                          WHERE bobdylan_url = bobdylan_shows.bobdylan_url
                      )""",
-                (today,),
+                (today, f"+{_SETLIST_WAIT_DAYS} days", today),
             )
             reset = cur.rowcount
 
@@ -372,6 +377,8 @@ def _run_scrape(db_path: str | None = None, force: bool = False) -> int:
                        WHERE bobdylan_url=?""",
                     (_d["venue"], _d["location"], _d["notes"], _n, _u),
                 )
+                if not _d["tracks"]:
+                    return   # keep a setlist we have when the page shows none
                 conn.execute(
                     "DELETE FROM bobdylan_setlist WHERE bobdylan_url=?", (_u,)
                 )
@@ -435,6 +442,8 @@ def _run_update(db_path: str | None = None, force: bool = False) -> None:
     """
     _log.info("bobdylan_scraper: run_update start (force=%s)", force)
     run_discover(db_path=db_path)
+    if get_status()["status"] == "error":
+        return   # keep the error on screen instead of a "done" from the next phase
     if _is_stop_requested():
         _log.info("bobdylan_scraper: stop requested after discover phase")
         return

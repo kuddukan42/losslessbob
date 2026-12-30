@@ -47,6 +47,7 @@ import sys
 import time
 import urllib.parse
 from dataclasses import dataclass
+from email.utils import formatdate
 from pathlib import Path
 
 import requests
@@ -115,19 +116,24 @@ def _page_url(filename: str) -> str:
     return BASE_URL + urllib.parse.quote(filename)
 
 
-def _fetch(url: str, retries: int = 3) -> requests.Response | None:
+def _fetch(url: str, retries: int = 3,
+           if_modified_since: str | None = None) -> requests.Response | None:
     """GET *url* with a browser User-Agent (Cloudflare 403s default UAs).
 
     Args:
         url: Fully-qualified URL to fetch.
         retries: Max attempts before giving up.
+        if_modified_since: HTTP date; an unchanged page then answers 304, without a body.
 
     Returns:
         Response on success (2xx/3xx), or None on 404 or exhausted retries.
     """
+    headers = dict(_HEADERS)
+    if if_modified_since:
+        headers["If-Modified-Since"] = if_modified_since
     for attempt in range(retries):
         try:
-            resp = requests.get(url, headers=_HEADERS, timeout=30)
+            resp = requests.get(url, headers=headers, timeout=30)
             if resp.status_code == 429:
                 _log.warning("olof_fetcher: 429 on %s, sleeping 30s", url)
                 _JOB.sleep(30, slice_s=0.5)
@@ -145,28 +151,40 @@ def _fetch(url: str, retries: int = 3) -> requests.Response | None:
     return None
 
 
+def _file_http_date(path: Path) -> str:
+    """Return the time *path* was saved as an HTTP date."""
+    return formatdate(path.stat().st_mtime, usegmt=True)
+
+
 def _load(filename: str, url: str, pages_dir: Path, refresh: bool, persist: bool) -> bytes | None:
-    """Return raw bytes for *filename*, from disk if cached, else over the network.
+    """Return raw bytes for an index page: the site's current copy, else the one on disk.
+
+    Index pages are asked for on every run, since they are the only way to learn of new
+    pages. An unchanged one answers 304 and the copy on disk is used.
 
     Args:
         filename: Decoded on-disk filename.
-        url: Fully-qualified source URL, used only on a cache miss.
+        url: Fully-qualified source URL.
         pages_dir: Directory pages are mirrored into.
-        refresh: If True, ignore any cached copy and re-fetch.
+        refresh: If True, fetch it even if the site says it is unchanged.
         persist: If True, a network fetch is written to disk verbatim. If
             False (--dry-run discovery), fetched bytes are used transiently
             to keep discovering links and are never written — the run stays
             side-effect free.
 
     Returns:
-        Raw bytes, or None if a network fetch was required and failed.
+        Raw bytes, or None if the fetch failed and there is no copy on disk.
     """
     path = pages_dir / filename
-    if path.exists() and not refresh:
-        return path.read_bytes()
-    resp = _fetch(url)
+    cached = path.exists()
+    resp = _fetch(url, if_modified_since=_file_http_date(path) if cached and not refresh else None)
     if resp is None:
-        return None
+        if cached:
+            _log.warning("olof_fetcher: using the copy on disk of %s", filename)
+        return path.read_bytes() if cached else None
+    if resp.status_code == 304:
+        _JOB.sleep(_REQUEST_DELAY, slice_s=0.25)
+        return path.read_bytes()
     content = resp.content
     if persist:
         pages_dir.mkdir(parents=True, exist_ok=True)
@@ -462,12 +480,13 @@ def _run_fetch_inner(
             _JOB.check_stop()
             _JOB.update(current=task.filename)
             path = resolved_pages_dir / task.filename
-            already_recorded = conn.execute(
-                "SELECT 1 FROM olof_pages WHERE filename = ?", (task.filename,)
-            ).fetchone() is not None
+            recorded = conn.execute(
+                "SELECT sha256 FROM olof_pages WHERE filename = ?", (task.filename,)
+            ).fetchone()
 
             if path.exists() and not refresh:
-                if already_recorded:
+                # An index page may just have been replaced by _discover().
+                if recorded and recorded[0] == hashlib.sha256(path.read_bytes()).hexdigest():
                     skipped += 1
                     _JOB.bump("skipped")
                     _log.debug("olof_fetcher: skip (already fetched) %s", task.filename)
@@ -481,7 +500,14 @@ def _run_fetch_inner(
                 _JOB.update(done=fetched + skipped)
                 continue
 
-            resp = _fetch(task.url)
+            resp = _fetch(task.url, if_modified_since=(
+                _file_http_date(path) if path.exists() and recorded else None))
+            if resp is not None and resp.status_code == 304:
+                skipped += 1
+                _JOB.bump("skipped")
+                _JOB.update(done=fetched + skipped)
+                _JOB.sleep(_REQUEST_DELAY, slice_s=0.25)
+                continue
             if resp is None:
                 errors += 1
                 _JOB.bump("errors")
@@ -554,7 +580,7 @@ def run_fetch(
         corpus: 'dsn' | 'chronicle' | 'all'.
         limit: Cap the number of pages actually mirrored (testing). Applied
             after discovery, in task order (each corpus's index page first).
-        refresh: Re-fetch and overwrite pages already on disk.
+        refresh: Ask for pages already on disk too, and replace those that changed.
         dry_run: Run discovery only; log the plan and return counts without
             touching disk or the database, and without fetching anything
             beyond the index/TOC pages needed to build the plan.

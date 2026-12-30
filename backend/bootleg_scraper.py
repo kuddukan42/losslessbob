@@ -34,6 +34,9 @@ HEADERS = {"User-Agent": "LosslessBob-Archiver/1.0 (personal research tool)"}
 # Dylan's career started ~1960.  Revisit ~2030.
 _YEAR_PIVOT = 30
 
+# A run that would keep fewer rows than this share of the catalog is refused.
+_MIN_ROWS_KEPT = 0.8
+
 _scrape_lock = threading.Lock()
 _scrape_state: dict[str, Any] = {
     "running": False,
@@ -344,6 +347,17 @@ def _scrape_bootlegs(force: bool = False, db_path=None) -> dict:
     _set(stage="diffing")
     current_rows = conn.execute("SELECT * FROM bootleg_titles").fetchall()
     current = [dict(r) for r in current_rows]
+
+    # Rows missing from the page are deleted below. An error page or a changed layout
+    # gives (nearly) no rows; that is no reason to empty the catalog.
+    if rows_total == 0 or rows_total < len(current) * _MIN_ROWS_KEPT:
+        error = (f"The page gave {rows_total} rows, the catalog holds {len(current)}. "
+                 "Nothing was changed.")
+        logger.error("Bootleg scrape: %s", error)
+        _set(running=False, stage="error", error=error, message=error)
+        _record_scrape(db_path, url, None, None, body_sha, rows_total, 0, 0, 0, "failed")
+        return {"status": "failed", "error": error, "rows_total": rows_total,
+                "rows_added": 0, "rows_changed": 0, "rows_removed": 0}
     to_add, to_change, ids_to_remove = _diff(incoming, current)
 
     _set(stage="applying",

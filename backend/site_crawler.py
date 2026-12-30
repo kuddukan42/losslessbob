@@ -30,6 +30,7 @@ from backend.db import (
     finish_scrape_session,
     get_downloaded_urls,
     get_inventory_last_modified,
+    get_known_pages,
     get_missing_attachment_urls,
     get_pending_urls,
     upsert_inventory,
@@ -69,6 +70,10 @@ _RAW_EXTS = {".txt", ".ffp", ".md5", ".st5", ".sha1", ".sha256",
 # Everything under this path is an uploader's attachment, never a browsable page,
 # and is mirrored byte-for-byte whatever its extension.  See is_rewritten_html.
 _ATTACHMENT_PREFIX = "/files/"
+
+_DETAIL_PAGE_RE = re.compile(r"/detail/LB-0*(\d+)\.html$", re.IGNORECASE)
+_TITLE_RE = re.compile(rb"<title>[^<]*LB-?\s*\d+", re.IGNORECASE)   # on every entry page
+_MAX_FAILED_IN_A_ROW = 10   # the site is down: stop instead of trying every page
 
 # Extensions that are definitely not worth downloading
 _SKIP_EXTS = {".mp3", ".flac", ".ape", ".wav", ".shn", ".m4a",
@@ -199,11 +204,13 @@ def _extract_links(html: str, page_url: str) -> list[str]:
 # ── robots.txt ────────────────────────────────────────────────────────────────
 
 _robots_disallowed: set[str] = set()
+_robots_crawl_delay = 0.0   # seconds the site asks for between requests
 _robots_loaded = False
 
 
 def _load_robots(session: requests.Session) -> None:
-    global _robots_loaded
+    """Read robots.txt once: its Disallow paths and Crawl-delay."""
+    global _robots_loaded, _robots_crawl_delay
     if _robots_loaded:
         return
     try:
@@ -218,9 +225,28 @@ def _load_robots(session: requests.Session) -> None:
                     path = line.split(":", 1)[-1].strip()
                     if path:
                         _robots_disallowed.add(path)
-    except Exception:
-        pass
-    _robots_loaded = True
+                elif ua_block and line.lower().startswith("crawl-delay"):
+                    try:
+                        _robots_crawl_delay = max(0.0, float(line.split(":", 1)[-1]))
+                    except ValueError:
+                        logger.warning("Crawler: unreadable robots.txt line %r", line)
+        _robots_loaded = resp.status_code in (200, 404)
+    except Exception as exc:  # noqa: BLE001 — no robots.txt must not stop a crawl
+        logger.warning("Crawler: robots.txt not read: %s", exc)
+
+
+def polite_delay_ms(base_ms: int, session: requests.Session | None = None) -> int:
+    """Return *base_ms*, raised to the pause the site's robots.txt asks for.
+
+    Args:
+        base_ms: The delay the caller or the user chose.
+        session: Session used to read robots.txt if it was not read yet.
+
+    Returns:
+        Milliseconds to wait between two requests to the LosslessBob site.
+    """
+    _load_robots(session or requests.Session())
+    return max(base_ms, int(_robots_crawl_delay * 1000))
 
 
 def _robots_allowed(url: str) -> bool:
@@ -234,10 +260,10 @@ def _robots_allowed(url: str) -> bool:
 # ── Rate limiting ─────────────────────────────────────────────────────────────
 
 def _sleep(base_ms: int, jitter: bool = True) -> None:
-    """Sleep for base_ms milliseconds ± 20% jitter."""
+    """Sleep for base_ms milliseconds plus up to 20% jitter (never less than asked for)."""
     ms = base_ms
     if jitter:
-        ms = int(ms * random.uniform(0.8, 1.2))
+        ms = int(ms * random.uniform(1.0, 1.2))
     time.sleep(ms / 1000.0)
 
 
@@ -357,8 +383,9 @@ def _crawl(
 
     Args:
         start_url:  Entry point URL.  Defaults to the site root.
-        scope:      Label stored on the scrape_session row (``'full'`` or
-                    ``'incremental'``).
+        scope:      ``'incremental'`` looks for new pages only. ``'full'`` also asks
+                    for every known page whether it changed (attachments excepted);
+                    an unchanged page costs one small 304 reply.
         force:      When True, re-fetch pages that already exist on disk and
                     ignore ``If-Modified-Since``.
         delay_ms:   Base milliseconds between page requests.
@@ -376,6 +403,8 @@ def _crawl(
          message="Loading inventory…")
 
     session_id = create_scrape_session(scope, start_url, db_path)
+    http_session = requests.Session()
+    delay_ms = polite_delay_ms(delay_ms, http_session)
     _set(session_id=session_id)
 
     # Build visited set and pending queue from the inventory table + disk
@@ -397,12 +426,24 @@ def _crawl(
             if url not in lm_map:
                 lm_map[url] = stored_lm.get(url)
 
+    known_pages: list[str] = []
+    if scope == "full" and not force:
+        known = get_known_pages(db_path)
+        known_pages = [r["url"] for r in known]
+        visited -= set(known_pages)
+        lm_map.update({r["url"]: r["last_modified"] for r in known})
+
+    recheck = set(known_pages)
+
     queue: deque[str] = deque()
+    queued: set[str] = set()   # everything ever put in *queue*
+    changed_lbs: list[int] = []
 
     def _seed(url: str, discovered_by: str = "start") -> None:
         norm = _normalise(url)
-        if norm not in visited and norm not in queue:
+        if norm not in visited and norm not in queued:
             queue.append(norm)
+            queued.add(norm)
             if norm not in lm_map:
                 upsert_inventory(norm, db_path, status="pending",
                                  discovered_by=discovered_by, session_id=session_id)
@@ -423,14 +464,19 @@ def _crawl(
     # Re-queue anything marked pending in the DB
     for row in pending_db:
         url = row["url"]
-        if url not in visited and url not in queue:
+        if url not in visited and url not in queued:
             queue.append(url)
+            queued.add(url)
+
+    # Known pages last, so that new ones never wait for a long check. Those checked
+    # longest ago come first: a stopped run continues where it left off.
+    for url in known_pages:
+        _seed(url)
 
     counts = {"fetched": 0, "not_modified": 0, "skipped": 0,
               "failed": 0, "not_found": 0}
 
-    http_session = requests.Session()
-    _load_robots(http_session)
+    failed_in_a_row = 0
 
     _set(stage="crawling", queue_size=len(queue),
          message=f"Starting crawl — {len(queue)} URLs queued")
@@ -526,13 +572,20 @@ def _crawl(
             _done(url, "404")
             continue
 
-        if status == 0 or body is None:
+        # Only a 200 is the page itself: an error page must never replace a good copy.
+        m_detail = _DETAIL_PAGE_RE.search(urlparse(url).path)
+        if status != 200 or body is None or (m_detail and not _TITLE_RE.search(body)):
             counts["failed"] += 1
+            failed_in_a_row += 1
             upsert_inventory(url, db_path, status="failed",
                              http_status=status, session_id=session_id)
             _set(failed=counts["failed"])
             _done(url, "failed")
+            if failed_in_a_row >= _MAX_FAILED_IN_A_ROW:
+                logger.error("Crawler: %d requests failed in a row, stopping", failed_in_a_row)
+                break
             continue
+        failed_in_a_row = 0
 
         # Save to disk
         sha = hashlib.sha256(body).hexdigest()
@@ -574,12 +627,17 @@ def _crawl(
         _set(fetched=counts["fetched"])
         _done(url, "fetched")
 
+        # we had asked for this page before, and LB has changed or published it
+        if m_detail and (lm_map.get(url) or url in recheck):
+            changed_lbs.append(int(m_detail.group(1)))
+
         # Discover new links from HTML pages
         if _ext(url) in (".html", ""):
             html = body.decode("utf-8", errors="replace")
             for link in _extract_links(html, url):
-                if link not in visited and link not in queue:
+                if link not in visited and link not in queued:
                     queue.append(link)
+                    queued.add(link)
                     if link not in lm_map:
                         upsert_inventory(link, db_path, status="pending",
                                          discovered_by=url, session_id=session_id)
@@ -587,7 +645,10 @@ def _crawl(
 
         _set(queue_size=len(queue))
 
-    final_status = "stopped" if _stopped() else "done"
+    entries_updated = _update_entries(changed_lbs, db_path)
+
+    final_status = ("stopped" if _stopped()
+                    else "error" if failed_in_a_row >= _MAX_FAILED_IN_A_ROW else "done")
     finish_scrape_session(
         session_id,
         status=final_status,
@@ -601,9 +662,47 @@ def _crawl(
     _set(running=False, stage=final_status, current_url=None,
          message=f"Done — {counts['fetched']} fetched, "
                  f"{counts['not_modified']} unchanged (304), "
-                 f"{counts['failed']} failed.")
+                 f"{counts['failed']} failed, {entries_updated} entries updated.")
 
-    return {"status": final_status, **counts}
+    return {"status": final_status, "entries_updated": entries_updated, **counts}
+
+
+def _update_entries(lb_numbers: list[int], db_path) -> int:
+    """Re-read the entries whose page LB changed, from the copy just saved.
+
+    Args:
+        lb_numbers: LB numbers of the changed detail pages.
+        db_path: Database path.
+
+    Returns:
+        Number of entries read again without an error.
+    """
+    from backend import scraper
+
+    updated = 0
+    for lb in lb_numbers:
+        try:
+            result = scraper.scrape_entry(lb, force=True, download_files=False,
+                                          use_local_pages=True, db_path=db_path)
+        except Exception:  # noqa: BLE001 — one bad page must not lose the others
+            logger.exception("Crawler: could not update LB-%05d from its changed page", lb)
+            continue
+        updated += bool(result.get("ok"))
+    if lb_numbers:
+        logger.info("Crawler: %d of %d changed entries updated", updated, len(lb_numbers))
+    return updated
+
+
+def _crawl_guarded(**kwargs) -> dict:
+    """Run :func:`_crawl`; a crash ends as stage ``error``, never as a stuck "running"."""
+    try:
+        return _crawl(**kwargs)
+    except Exception as exc:
+        logger.exception("Crawler: crashed")
+        _set(stage="error", message=f"Error: {exc}")
+        return {"status": "error", "error": str(exc)}
+    finally:
+        _set(running=False, current_url=None)
 
 
 def crawl(
@@ -622,8 +721,8 @@ def crawl(
     if not _flight.try_claim():
         return {"status": "busy"}
     try:
-        return _crawl(start_url=start_url, scope=scope, force=force,
-                      delay_ms=delay_ms, daily_cap=daily_cap, db_path=db_path)
+        return _crawl_guarded(start_url=start_url, scope=scope, force=force,
+                              delay_ms=delay_ms, daily_cap=daily_cap, db_path=db_path)
     finally:
         _flight.release()
 
@@ -637,4 +736,4 @@ def start_crawl_async(**kwargs) -> bool:
     Returns:
         True if started, False if a crawl is already in progress.
     """
-    return _flight.start_thread(_crawl, **kwargs)
+    return _flight.start_thread(_crawl_guarded, **kwargs)

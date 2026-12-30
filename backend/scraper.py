@@ -44,6 +44,8 @@ BYNUMBER_URL = BASE_URL + "/bynumber/LBM-bynumber.html"
 _SOFT_404_MARKER = "The requested URL was not found on this server."
 
 
+# Every entry page carries its number in the title: "<title> LB-2908 </title>".
+_LB_TITLE = re.compile(r"<title>[^<]*LB-?\s*\d+", re.IGNORECASE)
 _LB_PAGE_HREF = re.compile(r"LB-\d+\.html", re.IGNORECASE)
 
 
@@ -272,6 +274,7 @@ def scrape_entry(
     use_local_pages: bool = False,
     db_path: str | None = None,
     _reconcile: bool = True,
+    file_delay_s: float = 0.5,
 ) -> dict:
     """Scrape a single LB entry page and persist the result to the database.
 
@@ -291,11 +294,13 @@ def scrape_entry(
         db_path: Override the default database path (used in tests).
         _reconcile: When False, skip the reconcile_lb_status call at the end so
             scrape_range can batch-reconcile via batch_reconcile_lb_status instead.
+        file_delay_s: Seconds to wait before each attachment download.
 
     Returns:
         On skip: ``{"skipped": True}``.
         On 404: ``{"error": "404", "missing": True}``.
         On network failure: ``{"error": "fetch_failed"}``.
+        On a page that is no LB entry: ``{"error": "unrecognised_page"}``; nothing is stored.
         On success: ``{"ok": True, "files_downloaded": list[str], "local_source": bool}``.
     """
     db_path = db_path or DB_PATH
@@ -358,6 +363,10 @@ def scrape_entry(
             return {"error": "fetch_failed"}
         html_text = resp.text
         used_local = False
+        if not _is_soft_404(html_text) and not _LB_TITLE.search(html_text):
+            # A maintenance or hosting page with status 200 would blank the entry.
+            logger.error("scraper: %s is no LB entry page, nothing stored", url)
+            return {"error": "unrecognised_page"}
         SITE_DETAIL_DIR.mkdir(parents=True, exist_ok=True)
         rewritten = rewrite_links(html_text, url, BASE_URL.split("//")[-1])
         local_page.write_text(rewritten, encoding="utf-8")
@@ -501,12 +510,12 @@ def scrape_entry(
                 # this lb_number or it stays 0 forever.
                 newly_downloaded.append(filename)
                 continue
+            time.sleep(file_delay_s)
             file_resp, fstatus = _fetch(file_url)
             if file_resp and fstatus == 200:
                 local_path.write_bytes(file_resp.content)
                 newly_downloaded.append(filename)
                 downloaded.append(clean)
-            time.sleep(0.5)
         if newly_downloaded:
             _lb_nd, _nd = lb_number, list(newly_downloaded)
             get_write_queue().execute(
@@ -628,7 +637,31 @@ def scrape_range(
         progress_cb: Optional callback invoked after each entry as
             ``progress_cb(done, total, lb_number)``.
     """
-    db_path = db_path or DB_PATH
+    try:
+        _scrape_range(lb_numbers, force, download_files, use_local_pages, delay_ms,
+                      db_path or DB_PATH, progress_cb)
+    except Exception:
+        logger.exception("scraper: run crashed")
+        with _scrape_lock:
+            _scrape_state["errors"] += 1
+            _scrape_state["last_action"] = "error"
+        raise
+    finally:
+        # Without this a crash would leave the app showing a scrape that never ends.
+        with _scrape_lock:
+            _scrape_state.update({"running": False, "current_lb": None})
+
+
+def _scrape_range(
+    lb_numbers: list[int],
+    force: bool,
+    download_files: bool,
+    use_local_pages: bool,
+    delay_ms: int,
+    db_path: str,
+    progress_cb: Callable[[int, int, int], None] | None,
+) -> None:
+    """Loop of :func:`scrape_range`, which owns the running flag."""
     total = len(lb_numbers)
 
     with _scrape_lock:
@@ -643,6 +676,11 @@ def scrape_range(
             "stop_requested": False,
         })
 
+    if not use_local_pages:
+        from backend.site_crawler import polite_delay_ms
+        delay_ms = polite_delay_ms(delay_ms)
+    file_delay_s = max(0.5, delay_ms / 1000.0) if delay_ms else 0.5
+
     pending_reconcile: list[int] = []
 
     for i, lb in enumerate(lb_numbers):
@@ -654,6 +692,7 @@ def scrape_range(
         result = scrape_entry(
             lb, force=force, download_files=download_files,
             use_local_pages=use_local_pages, db_path=db_path, _reconcile=False,
+            file_delay_s=file_delay_s,
         )
         was_skipped = result.get("skipped", False)
 
@@ -687,9 +726,6 @@ def scrape_range(
     if pending_reconcile:
         batch_reconcile_lb_status(pending_reconcile, trigger="scrape", db_path=db_path)
 
-    with _scrape_lock:
-        _scrape_state.update({"running": False, "done": total, "current_lb": None})
-
     get_connection(db_path).execute("PRAGMA optimize")
 
 
@@ -708,7 +744,10 @@ def download_pages_range(lb_numbers: list[int], force: bool = False, delay_ms: i
         force: When True, re-download pages that already exist on disk.
         delay_ms: Milliseconds to sleep between successful web fetches.
     """
+    from backend.site_crawler import polite_delay_ms
+
     total = len(lb_numbers)
+    delay_ms = polite_delay_ms(delay_ms)
     SITE_DETAIL_DIR.mkdir(parents=True, exist_ok=True)
 
     with _scrape_lock:
@@ -761,7 +800,13 @@ def download_pages_range(lb_numbers: list[int], force: bool = False, delay_ms: i
                 _scrape_state["last_source"] = None
             continue
 
-        url = DETAIL_URL.format(n=lb_id)
+        if not _LB_TITLE.search(resp.text):   # soft 404 or a maintenance page
+            with _scrape_lock:
+                _scrape_state["skipped"] += 1
+                _scrape_state["last_action"] = "skipped"
+                _scrape_state["last_source"] = None
+            continue
+
         rewritten = rewrite_links(resp.text, url, BASE_URL.split("//")[-1])
         local_page.write_text(rewritten, encoding="utf-8")
 

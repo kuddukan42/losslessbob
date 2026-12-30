@@ -36,6 +36,10 @@ _ARTIST_MBID = "72c536dc-7137-4477-a521-567eeb840fa8"
 _BASE_URL = "https://api.setlist.fm/rest/1.0"
 _PAGE_DELAY = 0.55   # seconds between API requests
 _META_KEY = "setlistfm_api_key"
+_SHOW_COLS = ("setlistfm_id", "date_str", "tour_name", "venue_name", "city", "country",
+              "info", "setlistfm_url", "city_lat", "city_lon", "city_state")
+_TRACK_COLS = ("setlistfm_id", "set_index", "set_name", "is_encore", "position",
+               "set_position", "track_name", "info", "is_cover", "cover_artist", "is_tape")
 
 _state: dict = {
     "status": "idle",   # idle | running | done | error
@@ -223,12 +227,11 @@ def _run_update(
     """Fetch Bob Dylan setlists from setlist.fm and upsert into the DB.
 
     Paginates through /artist/{mbid}/setlists (20 per page). The API returns
-    shows newest-first. With force=False uses INSERT OR IGNORE so existing
-    rows are not overwritten, and pagination early-exits as soon as a full
-    page comes back with zero newly-inserted rows (i.e. every show on that
-    page was already known) — this makes routine incremental updates cheap
-    instead of always walking all ~200 pages. With force=True replaces all
-    rows and always walks every page.
+    shows newest-first. New shows are stored and corrected ones replaced. With
+    force=False pagination early-exits as soon as a full page brings nothing new
+    and no correction — this makes routine updates cheap instead of always
+    walking all ~200 pages. With force=True every page is walked, which also
+    brings corrections to older shows.
 
     Args:
         db_path: Optional DB path override.
@@ -267,73 +270,53 @@ def _run_update(
 
         shows_stored = 0
         tracks_stored = 0
+        shows_changed = 0
         pages_fetched = 0
         stop_reason = "completed"
 
-        def _write_page(conn, show_rows, track_rows, _force) -> int:
-            """Upsert one page's rows; return the count of newly-inserted shows.
+        def _write_page(conn, shows, _force) -> int:
+            """Store one page's shows; return how many were new or had changed.
 
-            With force=True every row is REPLACEd (treated as new). With
-            force=False, INSERT OR IGNORE's cursor.rowcount is 1 for a row
-            that was actually inserted and 0 for one ignored as a duplicate —
-            summing that tells the caller whether this page held any show
-            not already present in the DB.
+            A known show is replaced when anything about it differs: people keep
+            correcting setlists, and a show is often listed before its songs are.
 
             Args:
                 conn: Writer-thread SQLite connection (from db_queue).
-                show_rows: Parsed setlistfm_shows rows for this page.
-                track_rows: Parsed setlistfm_setlist rows for this page.
-                _force: If True, replace existing rows unconditionally.
+                shows: ``(show_row, track_rows)`` per show on this page.
+                _force: If True, replace every show and count it as changed.
 
             Returns:
-                Number of show rows newly inserted (not already present).
+                Number of shows inserted or replaced.
             """
-            nonlocal shows_stored, tracks_stored
-            new_count = 0
-            if _force:
-                for sr in show_rows:
-                    conn.execute(
-                        """INSERT OR REPLACE INTO setlistfm_shows
-                           (setlistfm_id, date_str, tour_name, venue_name,
-                            city, country, info, setlistfm_url,
-                            city_lat, city_lon, city_state)
-                           VALUES (:setlistfm_id,:date_str,:tour_name,:venue_name,
-                                   :city,:country,:info,:setlistfm_url,
-                                   :city_lat,:city_lon,:city_state)""",
-                        sr,
-                    )
-                    conn.execute(
-                        "DELETE FROM setlistfm_setlist WHERE setlistfm_id=?",
-                        (sr["setlistfm_id"],),
-                    )
-                new_count = len(show_rows)
-            else:
-                for sr in show_rows:
-                    cur = conn.execute(
-                        """INSERT OR IGNORE INTO setlistfm_shows
-                           (setlistfm_id, date_str, tour_name, venue_name,
-                            city, country, info, setlistfm_url,
-                            city_lat, city_lon, city_state)
-                           VALUES (:setlistfm_id,:date_str,:tour_name,:venue_name,
-                                   :city,:country,:info,:setlistfm_url,
-                                   :city_lat,:city_lon,:city_state)""",
-                        sr,
-                    )
-                    if cur.rowcount:
-                        new_count += 1
-            conn.executemany(
-                """INSERT OR IGNORE INTO setlistfm_setlist
-                   (setlistfm_id, set_index, set_name, is_encore,
-                    position, set_position, track_name, info,
-                    is_cover, cover_artist, is_tape)
-                   VALUES (:setlistfm_id,:set_index,:set_name,:is_encore,
-                           :position,:set_position,:track_name,:info,
-                           :is_cover,:cover_artist,:is_tape)""",
-                track_rows,
-            )
-            shows_stored += len(show_rows)
-            tracks_stored += len(track_rows)
-            return new_count
+            nonlocal shows_stored, tracks_stored, shows_changed
+            changed = 0
+            for sr, tracks in shows:
+                old = conn.execute(
+                    f"SELECT {', '.join(_SHOW_COLS)} FROM setlistfm_shows "  # noqa: S608
+                    "WHERE setlistfm_id = ?", (sr["setlistfm_id"],)).fetchone()
+                old_tracks = conn.execute(
+                    f"SELECT {', '.join(_TRACK_COLS)} FROM setlistfm_setlist "  # noqa: S608
+                    "WHERE setlistfm_id = ? ORDER BY position", (sr["setlistfm_id"],)).fetchall()
+                if not tracks and old_tracks:
+                    tracks = [dict(zip(_TRACK_COLS, t, strict=True)) for t in old_tracks]
+                same = (old is not None and tuple(old) == tuple(sr[c] for c in _SHOW_COLS)
+                        and [tuple(t) for t in old_tracks]
+                        == [tuple(t[c] for c in _TRACK_COLS) for t in tracks])
+                shows_stored += 1
+                tracks_stored += len(tracks)
+                if same and not _force:
+                    continue
+                changed += 1
+                conn.execute("DELETE FROM setlistfm_setlist WHERE setlistfm_id = ?",
+                             (sr["setlistfm_id"],))
+                conn.execute(
+                    f"INSERT OR REPLACE INTO setlistfm_shows ({', '.join(_SHOW_COLS)}) "
+                    f"VALUES ({', '.join(':' + c for c in _SHOW_COLS)})", sr)
+                conn.executemany(
+                    f"INSERT INTO setlistfm_setlist ({', '.join(_TRACK_COLS)}) "
+                    f"VALUES ({', '.join(':' + c for c in _TRACK_COLS)})", tracks)
+            shows_changed += changed
+            return changed
 
         def _process_page(page_num: int, page_data: dict) -> tuple[int, int]:
             """Parse and store one fetched page's setlists.
@@ -344,22 +327,14 @@ def _run_update(
 
             Returns:
                 (item_count, new_count) — total shows on the page, and how
-                many of those were newly inserted (0 if force=True never
-                applies here since it always counts as "new").
+                many of those were new or had changed (all of them with force).
             """
             page_setlists = page_data.get("setlist") or []
-            show_rows, track_rows_flat = [], []
-            for sl in page_setlists:
-                sr, tr = _parse_setlist(sl)
-                if sr["setlistfm_id"]:
-                    show_rows.append(sr)
-                    track_rows_flat.extend(tr)
+            shows = [(sr, tr) for sr, tr in map(_parse_setlist, page_setlists)
+                     if sr["setlistfm_id"]]
             new_count = 0
-            if show_rows:
-                new_count = wq.execute(
-                    lambda c, _s=show_rows, _t=track_rows_flat, _f=force:
-                    _write_page(c, _s, _t, _f)
-                )
+            if shows:
+                new_count = wq.execute(lambda c, _s=shows, _f=force: _write_page(c, _s, _f))
             _set(page=page_num, shows_stored=shows_stored, tracks_stored=tracks_stored)
             return len(page_setlists), new_count
 
@@ -375,7 +350,7 @@ def _run_update(
             stop_reason = "early-exit: page 1 fully known"
             _log.info(
                 "setlistfm: early exit after page 1/%d — full page (%d shows) all "
-                "already known, skipping remaining pages", total_pages, item_count,
+                "unchanged, skipping remaining pages", total_pages, item_count,
             )
         else:
             # Fetch remaining pages
@@ -402,18 +377,20 @@ def _run_update(
                     stop_reason = f"early-exit: page {page} fully known"
                     _log.info(
                         "setlistfm: early exit at page %d/%d — full page (%d shows) "
-                        "all already known, stopping incremental update",
+                        "all unchanged, stopping incremental update",
                         page, total_pages, item_count,
                     )
                     break
 
         _set(
             status="done",
-            message=f"Stored {shows_stored} shows, {tracks_stored} tracks",
+            message=(f"Read {shows_stored} shows, {tracks_stored} tracks; "
+                     f"{shows_changed} new or changed"),
+            shows_changed=shows_changed,
         )
         _log.info(
-            "setlistfm: done — %d shows, %d tracks across %d page(s) fetched (%s)",
-            shows_stored, tracks_stored, pages_fetched, stop_reason,
+            "setlistfm: done — %d shows (%d new or changed), %d tracks, %d page(s) fetched (%s)",
+            shows_stored, shows_changed, tracks_stored, pages_fetched, stop_reason,
         )
         return shows_stored
 

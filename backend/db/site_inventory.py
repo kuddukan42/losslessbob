@@ -142,6 +142,26 @@ def get_pending_urls(db_path=None) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def get_known_pages(db_path=None) -> list[dict]:
+    """Return the mirrored pages (no attachments), the one checked longest ago first.
+
+    Pages once answered with 404 are included: LB publishes some of them later.
+
+    Args:
+        db_path: Override DB path (tests).
+
+    Returns:
+        ``{url, last_modified}`` dicts.
+    """
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            "SELECT url, last_modified FROM site_inventory "
+            "WHERE status IN ('downloaded', 'not_found') AND url NOT LIKE '%/files/%' "
+            "ORDER BY COALESCE(last_checked_at, ''), url"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def get_missing_attachment_urls(db_path=None) -> list[str]:
     """Return ``entry_files`` URLs not yet mirrored (``downloaded=0``).
 

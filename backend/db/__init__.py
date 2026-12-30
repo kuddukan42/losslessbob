@@ -2135,6 +2135,7 @@ from backend.db.site_inventory import (  # re-export (TODO-369 S2)
     get_inventory_last_modified,
     get_inventory_page,
     get_inventory_stats,
+    get_known_pages,
     get_missing_attachment_urls,
     get_pending_urls,
     get_scrape_sessions,
