@@ -104,6 +104,24 @@ def test_sync_live_paced_and_incremental(conn):
     assert st2["stopped"] == "caught_up" and st2["pages"] == 1 and st2["topic_fetches"] == 0
 
 
+def test_sync_cut_short_goes_on_where_it_stopped(conn):
+    b = wd.FORUM_BASE_URL
+    pages = {f"{b}/index.php?board=16.{i * 20}": _page(_row(100 - i, f"LB-{i + 1}"))
+             for i in range(7)}
+
+    def run(resume, **kw):
+        s = FakeSession(pages)
+        st = wd.sync_from_board(s, *_rw(conn), 16, sleep=lambda _x: None, max_pages=3,
+                                resume_page=resume, **kw)
+        return st["stopped"], st["next_page"], [int(u.rsplit(".", 1)[1]) // 20 for u in s.calls]
+
+    assert run(0) == ("max_pages", 3, [0, 1, 2])
+    assert run(3) == ("max_pages", 4, [0, 2, 3])
+    assert run(4) == ("max_pages", 5, [0, 3, 4])
+    assert run(5, full=True) == ("max_pages", 6, [0, 4, 5])
+    assert run(0) == ("caught_up", 0, [0])
+
+
 def test_sync_session_expired(conn):
     class S:
         def get(self, url, timeout=0):

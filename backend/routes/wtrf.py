@@ -418,13 +418,11 @@ def wtrf_sync_posts() -> Response:
             return jsonify({"ok": False, "error": "WTRF login failed"}), 502
         stats = _wd.sync_from_board(
             session, _read, _write, int(database.get_meta("wtrf_board_id") or 16),
-            # A run cut short by max_pages leaves unread topics behind the newest ones; the
-            # next run must not stop at the first page it knows, or they stay unread.
-            full=bool(body.get("full")) or database.get_meta("wtrf_sync_gap") == "1",
+            full=bool(body.get("full")),
             max_pages=max(1, min(int(body.get("max_pages", 10)), 50)),
+            resume_page=int(database.get_meta("wtrf_sync_next_page") or 0),
         )
-        if stats["stopped"] != "caught_up":
-            database.set_meta("wtrf_sync_gap", "1" if stats["stopped"] == "max_pages" else "0")
+        database.set_meta("wtrf_sync_next_page", str(stats["next_page"]))
         return jsonify({"ok": True, **stats})
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)}), 500

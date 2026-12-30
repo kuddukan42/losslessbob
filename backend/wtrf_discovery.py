@@ -242,6 +242,7 @@ def sync_from_board(
     topic_delay: float = DEFAULT_TOPIC_DELAY,
     sleep: Callable[[float], None] = time.sleep,
     forum_base: str = FORUM_BASE_URL,
+    resume_page: int = 0,
 ) -> dict:
     """Paced live crawl of the board index, newest first.
 
@@ -262,18 +263,23 @@ def sync_from_board(
         topic_delay: Seconds between topic-page requests.
         sleep: Injectable sleeper (tests).
         forum_base: Forum base URL.
+        resume_page: Page an earlier run was cut short at. The newest pages are read up
+            to the first known one, then reading goes on from here.
 
     Returns:
-        Counters: pages, topics, new_topics, lb_links, topic_fetches, stopped.
+        Counters: pages, topics, new_topics, lb_links, topic_fetches, stopped, and
+        next_page: where to resume, 0 when nothing was left unread.
 
     Raises:
         RuntimeError: If the session has expired.
     """
     stats = {"pages": 0, "topics": 0, "new_topics": 0, "lb_links": 0,
-             "topic_fetches": 0, "stopped": "max_pages"}
+             "topic_fetches": 0, "stopped": "max_pages", "next_page": 0}
     pending: list[dict] = []
-    for page in range(max_pages):
-        if page:
+    page = -1
+    for n in range(max_pages):
+        page += 1
+        if n:
             sleep(page_delay)
         url = f"{forum_base}/index.php?board={board_id}.{page * TOPICS_PER_PAGE}"
         resp = session.get(url, timeout=20)
@@ -300,9 +306,15 @@ def sync_from_board(
             stats["lb_links"] += n
             if n == 0:
                 pending.append(rec)
-        if not full and len(known) == len(recs):
-            stats["stopped"] = "caught_up"
-            break
+        if len(known) == len(recs):
+            if page < resume_page - 1:
+                # Newest part done. One page back, as deleted topics move the rest up.
+                page = resume_page - 2
+            elif not full and page >= resume_page:
+                stats["stopped"] = "caught_up"
+                break
+    else:
+        stats["next_page"] = max(page + 1, resume_page)
 
     # Attachment-filename pass for subject-less-LB topics not yet inspected.
     fetched = 0
