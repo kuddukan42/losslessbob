@@ -151,11 +151,11 @@ def get_known_pages(db_path=None) -> list[dict]:
         db_path: Override DB path (tests).
 
     Returns:
-        ``{url, last_modified}`` dicts.
+        ``{url, last_modified, body_sha256}`` dicts.
     """
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            "SELECT url, last_modified FROM site_inventory "
+            "SELECT url, last_modified, body_sha256 FROM site_inventory "
             "WHERE status IN ('downloaded', 'not_found') AND url NOT LIKE '%/files/%' "
             "ORDER BY COALESCE(last_checked_at, ''), url"
         ).fetchall()

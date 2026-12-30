@@ -427,11 +427,13 @@ def _crawl(
                 lm_map[url] = stored_lm.get(url)
 
     known_pages: list[str] = []
+    old_sha: dict[str, str | None] = {}
     if scope == "full" and not force:
         known = get_known_pages(db_path)
         known_pages = [r["url"] for r in known]
         visited -= set(known_pages)
         lm_map.update({r["url"]: r["last_modified"] for r in known})
+        old_sha = {r["url"]: r["body_sha256"] for r in known}
 
     recheck = set(known_pages)
 
@@ -628,7 +630,7 @@ def _crawl(
         _done(url, "fetched")
 
         # we had asked for this page before, and LB has changed or published it
-        if m_detail and (lm_map.get(url) or url in recheck):
+        if m_detail and url in recheck and sha != old_sha.get(url):
             changed_lbs.append(int(m_detail.group(1)))
 
         # Discover new links from HTML pages

@@ -23,9 +23,11 @@ from typing import Any
 
 from bs4 import BeautifulSoup
 
+from backend.forum_poster import FORUM_BASE
+
 logger = logging.getLogger(__name__)
 
-FORUM_BASE_URL = "https://www.whentherootsfail.com/forum"
+FORUM_BASE_URL = FORUM_BASE
 SOURCE_ARCHIVE = "board_archive"
 SOURCE_LIVE = "board_index"
 DEFAULT_PAGE_DELAY = 5.0
@@ -284,7 +286,7 @@ def sync_from_board(
             stats["stopped"] = "end_of_board"
             break
         ids = [r["topic_id"] for r in recs]
-        known = read(lambda c: {r[0] for r in c.execute(
+        known = read(lambda c, ids=ids: {r[0] for r in c.execute(
             f"SELECT topic_id FROM scraped_topics WHERE topic_id IN "
             f"({','.join('?' * len(ids))})", ids)})
 
@@ -292,7 +294,7 @@ def sync_from_board(
             return [store_topic(c, source=SOURCE_LIVE, **r) for r in recs]
 
         counts = write(_persist)
-        for rec, n in zip(recs, counts):
+        for rec, n in zip(recs, counts, strict=True):
             stats["topics"] += 1
             stats["new_topics"] += rec["topic_id"] not in known
             stats["lb_links"] += n

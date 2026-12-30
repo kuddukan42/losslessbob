@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import logging
+import os
 import re
 import sys
 import time
@@ -70,6 +71,7 @@ _BROWSER_UA = (
 )
 _HEADERS = {"User-Agent": _BROWSER_UA}
 _REQUEST_DELAY = 2.0   # seconds between requests (spec §7 risk: Cloudflare)
+_CHECK_AGAIN_AFTER_S = 12 * 3600   # a refresh skips pages saved or checked since then
 _PROGRESS_EVERY = 20   # log an INFO progress line every N fetched pages
 
 _JOB = JobState("olof-fetch")
@@ -484,6 +486,13 @@ def _run_fetch_inner(
                 "SELECT sha256 FROM olof_pages WHERE filename = ?", (task.filename,)
             ).fetchone()
 
+            if path.exists() and refresh and recorded and (
+                    time.time() - path.stat().st_mtime < _CHECK_AGAIN_AFTER_S):
+                skipped += 1
+                _JOB.bump("skipped")
+                _JOB.update(done=fetched + skipped)
+                continue
+
             if path.exists() and not refresh:
                 # An index page may just have been replaced by _discover().
                 if recorded and recorded[0] == hashlib.sha256(path.read_bytes()).hexdigest():
@@ -503,6 +512,7 @@ def _run_fetch_inner(
             resp = _fetch(task.url, if_modified_since=(
                 _file_http_date(path) if path.exists() and recorded else None))
             if resp is not None and resp.status_code == 304:
+                os.utime(path)   # "unchanged as of now": also lets a stopped run resume
                 skipped += 1
                 _JOB.bump("skipped")
                 _JOB.update(done=fetched + skipped)

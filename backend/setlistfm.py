@@ -36,6 +36,7 @@ _ARTIST_MBID = "72c536dc-7137-4477-a521-567eeb840fa8"
 _BASE_URL = "https://api.setlist.fm/rest/1.0"
 _PAGE_DELAY = 0.55   # seconds between API requests
 _META_KEY = "setlistfm_api_key"
+_MIN_SEEN_SHARE = 0.99   # share of the announced shows a complete pass must return
 _SHOW_COLS = ("setlistfm_id", "date_str", "tour_name", "venue_name", "city", "country",
               "info", "setlistfm_url", "city_lat", "city_lon", "city_state")
 _TRACK_COLS = ("setlistfm_id", "set_index", "set_name", "is_encore", "position",
@@ -219,6 +220,29 @@ def _parse_setlist(sl: dict) -> tuple[dict, list[dict]]:
 # Worker
 # ---------------------------------------------------------------------------
 
+def _remove_unseen(conn, seen: set[str]) -> int:
+    """Delete the shows setlist.fm no longer has: duplicates and shows that never were.
+
+    Args:
+        conn: Writer connection.
+        seen: Ids a complete pass returned.
+
+    Returns:
+        Number of shows deleted; 0 if it would be more than a few, for then the pass
+        was not complete after all.
+    """
+    gone = [r for r in conn.execute("SELECT setlistfm_id, date_str, venue_name "
+                                    "FROM setlistfm_shows").fetchall() if r[0] not in seen]
+    if len(gone) > max(5, len(seen) * (1 - _MIN_SEEN_SHARE)):
+        _log.error("setlistfm: %d stored shows not returned, nothing removed", len(gone))
+        return 0
+    for show_id, date_str, venue in gone:
+        _log.info("setlistfm: removed %s %s (%s), deleted at setlist.fm", date_str, venue, show_id)
+        conn.execute("DELETE FROM setlistfm_setlist WHERE setlistfm_id = ?", (show_id,))
+        conn.execute("DELETE FROM setlistfm_shows WHERE setlistfm_id = ?", (show_id,))
+    return len(gone)
+
+
 def _run_update(
     db_path: str | None = None,
     api_key: str | None = None,
@@ -271,6 +295,8 @@ def _run_update(
         shows_stored = 0
         tracks_stored = 0
         shows_changed = 0
+        shows_removed = 0
+        seen: set[str] = set()   # every show id the API returned in this run
         pages_fetched = 0
         stop_reason = "completed"
 
@@ -331,6 +357,7 @@ def _run_update(
             page_setlists = page_data.get("setlist") or []
             shows = [(sr, tr) for sr, tr in map(_parse_setlist, page_setlists)
                      if sr["setlistfm_id"]]
+            seen.update(sr["setlistfm_id"] for sr, _ in shows)
             new_count = 0
             if shows:
                 new_count = wq.execute(lambda c, _s=shows: _write_page(c, _s))
@@ -381,10 +408,14 @@ def _run_update(
                     )
                     break
 
+        # Only a pass that read every page can tell that a show was deleted there.
+        if pages_fetched == total_pages and len(seen) >= total * _MIN_SEEN_SHARE:
+            shows_removed = wq.execute(lambda c: _remove_unseen(c, seen))
+
         _set(
             status="done",
             message=(f"Read {shows_stored} shows, {tracks_stored} tracks; "
-                     f"{shows_changed} new or changed"),
+                     f"{shows_changed} new or changed, {shows_removed} removed"),
             shows_changed=shows_changed,
         )
         _log.info(

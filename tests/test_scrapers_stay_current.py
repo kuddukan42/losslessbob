@@ -220,6 +220,20 @@ def test_setlistfm_correction_replaces_the_stored_setlist(app_db, monkeypatch):
     assert run([]) == (["Isis", "Sara"], 0)                         # emptied: ours is kept
 
 
+@pytest.mark.parametrize(("complete", "left"), [(True, ["a"]), (False, ["a", "gone"])])
+def test_setlistfm_drops_deleted_shows_only_after_a_complete_pass(
+        app_db, monkeypatch, complete, left):
+    from backend import setlistfm
+    app_db.conn.execute("INSERT INTO setlistfm_shows(setlistfm_id, date_str) "
+                        "VALUES ('gone', '1995-12-07')")
+    app_db.conn.commit()
+    first = _show(["Isis"]) | {"itemsPerPage": 1, "total": 1 if complete else 2}
+    monkeypatch.setattr(setlistfm, "_fetch_page", lambda page, key: first if page == 1 else None)
+    setlistfm.run_update(db_path=app_db.path, api_key="k", force=True)
+    assert [r[0] for r in app_db.conn.execute(
+        "SELECT setlistfm_id FROM setlistfm_shows ORDER BY 1")] == left
+
+
 # ── Olof and bobserve ────────────────────────────────────────────────────────
 
 def test_olof_index_is_asked_for_and_falls_back_to_disk(tmp_path, monkeypatch):
