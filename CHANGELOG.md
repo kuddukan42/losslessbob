@@ -1,6 +1,7 @@
 [2026-12-30] — TUIT and WTRF jobs caught up, timers back on
 Data: first runs since 2026-12-22: 11 TUIT recordings stored, 51 WTRF topics tried, 31 torrents added, all at 100%; no file in LB-Public or LB-Private changed (437,805 compared); backup data/backups/losslessbob_pre_catchup_20261230_100634.db
 Changed: lb-tuit.timer (01:30) and lb-wtrf.timer (12:46) enabled again; both catch-up runs they started ended without errors
+Posted: WTRF request for the first five of the 47 LBs with missing audio (LB-137, 246, 599, 710, 738), topic 63298 (TODO-384)
 
 [2026-12-30] — All scrapers reviewed, fixed and run
 Data: LB release up to LB-16813 applied: 2,142 checksums and 28 new entries; 31 details and 11 setlists corrected from setlist.fm, 1 setlist from bobdylan.com, 2 bootleg titles, 11 TUIT recordings, 200 WTRF topics; 31 setlists written as "01-Song, 02-Song" stored; backup data/backups/losslessbob_preScrapers_20261230_101433.db
