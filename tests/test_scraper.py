@@ -429,7 +429,7 @@ class TestScrapeRangeLocalPages:
             status = get_scrape_status()
             assert status["running"] is False
             assert status["done"] == 2
-            assert status["errors"] == 1  # LB 2 was a soft-404
+            assert (status["skipped"], status["errors"]) == (1, 0)  # LB 2 is not published
 
             row1 = conn.execute("SELECT status FROM entries WHERE lb_number=1").fetchone()
             row2 = conn.execute("SELECT status FROM entries WHERE lb_number=2").fetchone()
