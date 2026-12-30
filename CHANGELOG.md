@@ -1,4 +1,5 @@
 [2026-12-29] — An empty track no longer stops TapeMatch
+Data: data/backups cleaned up (tj's OK): 48 same-day copies deleted; the first main, torrent and copy_state backup of each day stays, so an entry below may name a file that is gone; undo from the first one of that day
 Data: entry categories read from LB's text: 603 changed, soundchecks 0 -> 76, interviews 28 -> 72, rehearsals 41 -> 76, studio 72 -> 257, unknown 119 -> 35; backup data/backups/losslessbob_preCategories_20261229_160041.db
 Changed: entry category: LB's text decides, the date only fills gaps; about 1,085 entries read by hand are kept in backend/db/lb_categories.py, new entries follow the same rule
 Fixed: Library: shows named after an interview, home tape or soundcheck of the same date get their venue back; club tapes with an incomplete date (Gaslight 10/62, Gerde's 4/62) are listed as shows
