@@ -4,6 +4,8 @@ Changed: lb-tuit.timer (01:30) and lb-wtrf.timer (12:46) enabled again; both cat
 Posted: WTRF request for the first five of the 47 LBs with missing audio (LB-137, 246, 599, 710, 738), topic 63298 (TODO-384)
 Fixed: live collection: 25 tracks of LB-137, 246, 599, 710, 738 and 11815 replaced with tj's originals from Backblaze; all 95 tracks of the six LBs match LB's MD5s. qBittorrent had overwritten them on 2026-09-01 to 09-12 (BUG-387, missed by its restore list). Old files in /mnt/DATA0/tmp/lb_audio_originals_20261227; backup data/backups/copy_state_pre_backblaze_20261230_162103.db. Wanted audio: 360 -> 335 tracks, 47 -> 41 LBs
 Changed: live qBittorrent: WTRF torrents of LB-246, 599, 710 and 738 stopped, they carry the damaged tracks (LB-137's was already stopped)
+Removed: live qBittorrent: TUIT torrent of LB-11815 (rec 1559, same audio with other tags) and its seed folder on MEDIA8 (tj); the .torrent is kept in data/exports/media8_audit/removed_torrents
+Found: none of the other 41 wanted LBs has a track that was overwritten in Aug-Oct, so none is known to be recoverable from Backblaze; WTRF's own LB-11815 torrent (topic 53188) fits the restored files, 1,211 of 1,211 pieces
 
 [2026-12-30] — All scrapers reviewed, fixed and run
 Data: LB release up to LB-16813 applied: 2,142 checksums and 28 new entries; 31 details and 11 setlists corrected from setlist.fm, 1 setlist from bobdylan.com, 2 bootleg titles, 11 TUIT recordings, 200 WTRF topics; 31 setlists written as "01-Song, 02-Song" stored; backup data/backups/losslessbob_preScrapers_20261230_101433.db
