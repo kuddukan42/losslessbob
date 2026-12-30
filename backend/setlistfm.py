@@ -274,7 +274,7 @@ def _run_update(
         pages_fetched = 0
         stop_reason = "completed"
 
-        def _write_page(conn, shows, _force) -> int:
+        def _write_page(conn, shows) -> int:
             """Store one page's shows; return how many were new or had changed.
 
             A known show is replaced when anything about it differs: people keep
@@ -283,7 +283,6 @@ def _run_update(
             Args:
                 conn: Writer-thread SQLite connection (from db_queue).
                 shows: ``(show_row, track_rows)`` per show on this page.
-                _force: If True, replace every show and count it as changed.
 
             Returns:
                 Number of shows inserted or replaced.
@@ -304,7 +303,7 @@ def _run_update(
                         == [tuple(t[c] for c in _TRACK_COLS) for t in tracks])
                 shows_stored += 1
                 tracks_stored += len(tracks)
-                if same and not _force:
+                if same:
                     continue
                 changed += 1
                 conn.execute("DELETE FROM setlistfm_setlist WHERE setlistfm_id = ?",
@@ -327,14 +326,14 @@ def _run_update(
 
             Returns:
                 (item_count, new_count) — total shows on the page, and how
-                many of those were new or had changed (all of them with force).
+                many of those were new or had changed.
             """
             page_setlists = page_data.get("setlist") or []
             shows = [(sr, tr) for sr, tr in map(_parse_setlist, page_setlists)
                      if sr["setlistfm_id"]]
             new_count = 0
             if shows:
-                new_count = wq.execute(lambda c, _s=shows, _f=force: _write_page(c, _s, _f))
+                new_count = wq.execute(lambda c, _s=shows: _write_page(c, _s))
             _set(page=page_num, shows_stored=shows_stored, tracks_stored=tracks_stored)
             return len(page_setlists), new_count
 

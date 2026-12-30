@@ -74,6 +74,13 @@ def test_full_crawl_brings_lb_corrections_into_the_entry(app_db, monkeypatch):
     assert "Boulder" in page and _location(app_db) == "Boulder, CO"
 
 
+@pytest.mark.parametrize("encoding", ["utf-8", "cp1252"])
+def test_umlauts_survive_both_encodings(app_db, monkeypatch, encoding):
+    new = PAGE.format(n=4711, body=TABLE.format(loc="Düsseldorf")).encode(encoding)
+    _crawl(app_db, monkeypatch, (200, new, "new"))
+    assert _location(app_db) == "Düsseldorf"
+
+
 def test_incremental_crawl_does_not_ask_for_known_pages(app_db, monkeypatch):
     _result, asked, _page = _crawl(app_db, monkeypatch, (304, None, "old"), scope="incremental")
     assert not asked
@@ -130,7 +137,7 @@ def test_page_that_is_no_entry_does_not_blank_the_entry(app_db, monkeypatch):
                         "VALUES (4711, '7/28/00', 'Denver, CO', 'ok')")
     app_db.conn.commit()
     monkeypatch.setattr(scraper, "_fetch", lambda url: (
-        SimpleNamespace(text="<html><title>Maintenance</title></html>"), 200))
+        SimpleNamespace(content=b"<html><title>Maintenance</title></html>"), 200))
     assert scraper.scrape_entry(4711, force=True, db_path=app_db.path) == {
         "error": "unrecognised_page"}
     assert _location(app_db) == "Denver, CO"
@@ -152,7 +159,7 @@ def test_page_without_rows_does_not_empty_the_bootleg_catalog(app_db, monkeypatc
         "INSERT INTO bootleg_titles(lb_number, title, date_str, location, cd_count) "
         "VALUES (?, 't', '1/1/66', 'x', 1)", [(n,) for n in range(1, 11)])
     app_db.conn.commit()
-    resp = SimpleNamespace(headers={}, text="<html><body>Not found</body></html>",
+    resp = SimpleNamespace(headers={}, content=b"<html><body>Not found</body></html>",
                            raise_for_status=lambda: None)
     monkeypatch.setattr(bootleg_scraper.requests, "head", lambda *a, **k: resp)
     monkeypatch.setattr(bootleg_scraper.requests, "get", lambda *a, **k: resp)

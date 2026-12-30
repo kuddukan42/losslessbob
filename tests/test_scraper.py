@@ -312,6 +312,7 @@ class TestScrapeEntryLocalPages:
 
             class Page:
                 text = SOFT_404_HTML
+                content = SOFT_404_HTML.encode()
 
             monkeypatch.setattr(scraper, "_fetch", lambda *a, **k: (Page(), 200))
             result = scraper.scrape_entry(2686, force=True, download_files=False, db_path=db_path)
@@ -597,6 +598,7 @@ def _no_robots_request(monkeypatch):
 class _FakeResponse:
     def __init__(self, text: str, status_code: int = 200):
         self.text = text
+        self.content = text.encode("utf-8")
         self.status_code = status_code
 
 

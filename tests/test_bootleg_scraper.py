@@ -303,6 +303,7 @@ def _fake_head(headers: dict) -> MagicMock:
 def _fake_get(text: str, raise_exc: Exception | None = None) -> MagicMock:
     resp = MagicMock()
     resp.text = text
+    resp.content = text.encode("utf-8")
     if raise_exc:
         resp.raise_for_status.side_effect = raise_exc
     else:

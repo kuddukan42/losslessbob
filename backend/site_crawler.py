@@ -36,7 +36,7 @@ from backend.db import (
     upsert_inventory,
 )
 from backend.db_queue import get_write_queue
-from backend.html_utils import rewrite_links
+from backend.html_utils import decode_html, rewrite_links
 from backend.job_progress import SingleFlight
 from backend.paths import SITE_BASE_URL, SITE_DIR, safe_join
 
@@ -357,7 +357,7 @@ def _save(url: str, content: bytes) -> tuple[Path, str]:
     local = _url_to_local(url)
     local.parent.mkdir(parents=True, exist_ok=True)
     if is_rewritten_html(url):
-        html = content.decode("utf-8", errors="replace")
+        html = decode_html(content)
         html = rewrite_links(html, url, BASE_DOMAIN)
         # write_bytes, not write_text: text mode would translate newlines on
         # Windows, making the saved bytes platform-dependent and unhashable here.
@@ -633,7 +633,7 @@ def _crawl(
 
         # Discover new links from HTML pages
         if _ext(url) in (".html", ""):
-            html = body.decode("utf-8", errors="replace")
+            html = decode_html(body)
             for link in _extract_links(html, url):
                 if link not in visited and link not in queued:
                     queue.append(link)

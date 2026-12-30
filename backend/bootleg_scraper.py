@@ -22,6 +22,7 @@ from backend.db import (
     get_connection,
     run_write,
 )
+from backend.html_utils import decode_html
 from backend.job_progress import SingleFlight
 
 _flight = SingleFlight("bootleg-scrape")  # TODO-366: one run at a time
@@ -315,7 +316,7 @@ def _scrape_bootlegs(force: bool = False, db_path=None) -> dict:
         return {"status": "failed", "error": str(e),
                 "rows_total": 0, "rows_added": 0, "rows_changed": 0, "rows_removed": 0}
 
-    body = resp.text
+    body = decode_html(resp.content)
     body_sha = hashlib.sha256(body.encode("utf-8", errors="replace")).hexdigest()
 
     if not force and prev_lm and last_modified and last_modified == prev_lm:

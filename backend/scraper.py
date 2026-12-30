@@ -21,7 +21,7 @@ from backend.db import (
     record_entry_changes,
 )
 from backend.db_queue import get_write_queue
-from backend.html_utils import rewrite_links
+from backend.html_utils import decode_html, rewrite_links
 from backend.paths import (
     SITE_BASE_URL,
     SITE_DETAIL_DIR,
@@ -361,7 +361,7 @@ def scrape_entry(
             return {"error": "404", "missing": True}
         if resp is None:
             return {"error": "fetch_failed"}
-        html_text = resp.text
+        html_text = decode_html(resp.content)
         used_local = False
         if not _is_soft_404(html_text) and not _LB_TITLE.search(html_text):
             # A maintenance or hosting page with status 200 would blank the entry.
@@ -807,7 +807,7 @@ def download_pages_range(lb_numbers: list[int], force: bool = False, delay_ms: i
                 _scrape_state["last_source"] = None
             continue
 
-        rewritten = rewrite_links(resp.text, url, BASE_URL.split("//")[-1])
+        rewritten = rewrite_links(decode_html(resp.content), url, BASE_URL.split("//")[-1])
         local_page.write_text(rewritten, encoding="utf-8")
 
         with _scrape_lock:

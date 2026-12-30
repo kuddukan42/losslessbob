@@ -15,6 +15,24 @@ from bs4 import BeautifulSoup
 _ATTRS = ("href", "src", "action")
 
 
+def decode_html(content: bytes) -> str:
+    """Decode a page of the LB site: UTF-8 if it is valid UTF-8, else Windows-1252.
+
+    The server labels every page ISO-8859-1, and pages of both kinds exist. Guessing one
+    for all turns "Düsseldorf" into "D�sseldorf" or "DÃ¼sseldorf".
+
+    Args:
+        content: Raw response body.
+
+    Returns:
+        The page text.
+    """
+    try:
+        return content.decode("utf-8")
+    except UnicodeDecodeError:
+        return content.decode("cp1252", errors="replace")
+
+
 def rewrite_links(html: str, page_url: str, base_domain: str) -> str:
     """Rewrite same-domain absolute paths to relative paths in *html*.
 
