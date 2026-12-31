@@ -86,12 +86,17 @@ def collection_routes_list() -> Response:
     """List all year routes joined with mount label and root_path.
 
     ``private_path`` is the flat folder private LBs file into instead of a route
-    ("" when unset — see backend.filer.private_collection_path).
+    ("" when unset — see backend.filer.private_collection_path); ``private`` is its
+    state for the Mounts screen: {online, free, total, used_pct}, or null when unset.
     """
     try:
-        from backend.filer import private_collection_path
+        from backend.filer import _path_reachable, get_disk_usage_stats, private_collection_path
+        path, private = private_collection_path(), None
+        if path:
+            online = _path_reachable(path)
+            private = {"online": online, **get_disk_usage_stats(path, online)}
         return jsonify({"routes": database.get_collection_routes(),
-                        "private_path": private_collection_path()})
+                        "private_path": path, "private": private})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

@@ -1094,7 +1094,16 @@
     "title": "Speicherorte",
     "subtitle": "Speicherlaufwerke, Jahres-Routing und Ablagemodus für die Sammlungs-Pipeline.",
     "freeOfTotal": "{{free}} frei von {{total}}",
-    "usageTooltip": "{{free}} frei von {{total}} ({{pct}}% belegt)"
+    "usageTooltip": "{{free}} frei von {{total}} ({{pct}}% belegt)",
+    "private": {
+      "label": "Private LBs",
+      "hint": "Alle privaten LBs werden hier abgelegt, unabhängig vom Jahr. Eine Änderung verschiebt keine vorhandenen Ordner.",
+      "unset": "Nicht festgelegt: Ablage nach Jahr wie alle anderen",
+      "offline": "offline",
+      "change": "Ändern",
+      "cancel": "Abbrechen",
+      "save": "Speichern"
+    }
   },
   "themes": {
     "title": "Themen",

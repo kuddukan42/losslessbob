@@ -1094,7 +1094,16 @@
     "title": "Volumes",
     "subtitle": "Disques de stockage, routage par année et mode de classement pour le pipeline de la collection.",
     "freeOfTotal": "{{free}} libre sur {{total}}",
-    "usageTooltip": "{{free}} libre sur {{total}} ({{pct}}% utilisé)"
+    "usageTooltip": "{{free}} libre sur {{total}} ({{pct}}% utilisé)",
+    "private": {
+      "label": "LB privés",
+      "hint": "Tous les LB privés sont classés ici, quelle que soit leur année. Modifier ce dossier ne déplace pas les dossiers existants.",
+      "unset": "Non défini : classement par année comme les autres",
+      "offline": "hors ligne",
+      "change": "Modifier",
+      "cancel": "Annuler",
+      "save": "Enregistrer"
+    }
   },
   "themes": {
     "title": "Thèmes",

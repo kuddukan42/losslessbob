@@ -1094,7 +1094,16 @@
     "title": "Unità",
     "subtitle": "Unità di archiviazione, instradamento per anno e modalità di archiviazione per il pipeline della collezione.",
     "freeOfTotal": "{{free}} liberi su {{total}}",
-    "usageTooltip": "{{free}} liberi su {{total}} ({{pct}}% usato)"
+    "usageTooltip": "{{free}} liberi su {{total}} ({{pct}}% usato)",
+    "private": {
+      "label": "LB privati",
+      "hint": "Tutti gli LB privati vengono archiviati qui, qualunque sia l'anno. La modifica non sposta le cartelle esistenti.",
+      "unset": "Non impostata: archiviati per anno come gli altri",
+      "offline": "non in linea",
+      "change": "Modifica",
+      "cancel": "Annulla",
+      "save": "Salva"
+    }
   },
   "themes": {
     "title": "Temi",

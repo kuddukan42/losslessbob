@@ -1085,7 +1085,16 @@
     "title": "Mounts",
     "subtitle": "Storage drives, year routing, and filing mode for the collection pipeline.",
     "freeOfTotal": "{{free}} free of {{total}}",
-    "usageTooltip": "{{free}} free of {{total}} ({{pct}}% used)"
+    "usageTooltip": "{{free}} free of {{total}} ({{pct}}% used)",
+    "private": {
+      "label": "Private LBs",
+      "hint": "All private LBs are filed here, whatever their year. Changing it does not move existing folders.",
+      "unset": "Not set: filed by year like the rest",
+      "offline": "offline",
+      "change": "Change",
+      "cancel": "Cancel",
+      "save": "Save"
+    }
   },
   "themes": {
     "title": "Themes",

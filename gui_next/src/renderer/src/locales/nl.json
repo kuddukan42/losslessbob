@@ -1094,7 +1094,16 @@
     "title": "Opslag",
     "subtitle": "Opslagstations, jaarroutering en archiveringsmodus voor de verzamel-pipeline.",
     "freeOfTotal": "{{free}} vrij van {{total}}",
-    "usageTooltip": "{{free}} vrij van {{total}} ({{pct}}% gebruikt)"
+    "usageTooltip": "{{free}} vrij van {{total}} ({{pct}}% gebruikt)",
+    "private": {
+      "label": "Privé-LB's",
+      "hint": "Alle privé-LB's worden hier opgeslagen, ongeacht het jaar. Wijzigen verplaatst geen bestaande mappen.",
+      "unset": "Niet ingesteld: op jaar opgeslagen zoals de rest",
+      "offline": "offline",
+      "change": "Wijzigen",
+      "cancel": "Annuleren",
+      "save": "Opslaan"
+    }
   },
   "themes": {
     "title": "Thema's",

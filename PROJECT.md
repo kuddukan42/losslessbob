@@ -252,6 +252,7 @@ losslessbob/
 │   ├── test_overlay_rehome.py # backend/overlay_rehome.py: path guard (collection root/inside/parent/symlink/traversal), link/copy planning, filer manifest, success, failed verify and qBittorrent rollback leave the collection byte-identical, disabled latch (TODO-376)
 │   ├── test_wtrf_repost.py   # backend/wtrf_repost.py + forum_poster.post_reply: retiree selection (age/tag/progress), match kinds, retire keeps the collection byte-identical, in-place seeds never deleted, private LBs held, reply URL found after WTRF's board redirect (TODO-376)
 │   ├── test_wtrf_board.py    # backend/wtrf_board.py: board listing parse, page walk, the ownership gate and resume/rescan
+│   ├── test_mounts_private_folder.py # GET /api/collection/routes: state of the private-LB folder
 │   ├── test_route_status.py  # Collection route drift: private LBs belong in the private folder
 │   ├── test_wtrf_topics.py   # backend/wtrf_topics.py: topic -> torrent by seed folder, infohash or repost
 │   ├── test_wtrf_seed.py     # backend/wtrf_seed.py: link parsing/canonicalisation, LB-resolution priority, ambiguity refusal, per-tracker overlay roots
@@ -2378,7 +2379,7 @@ Backed by `backend/preservation.py` — one job at a time, process-wide. See "Pr
 | POST | `/api/collection/mounts` | Create a mount. Body: `{label, root_path, notes?}`. Normalises `root_path` to POSIX. Returns `{ok, id}`. |
 | PATCH | `/api/collection/mounts/<id>` | Update mount fields. Body: any subset of `{label, root_path, notes}`. Returns `{ok}`. |
 | DELETE | `/api/collection/mounts/<id>` | Delete mount. Returns 409 if any routes reference it. Returns `{ok}` or `{ok:false, error}`. |
-| GET | `/api/collection/routes` | List all year routes joined with mount label. Returns `{routes:[{year, mount_id, sub_path, label, root_path}]}`. |
+| GET | `/api/collection/routes` | List all year routes joined with mount label. Returns `{routes:[{year, mount_id, sub_path, label, root_path}], private_path, private}`; `private` is the private-LB folder's `{online, free, total, used_pct}`, null when unset (the "Private LBs" row on the Mounts screen). |
 | POST | `/api/collection/routes/bulk` | Upsert routes for a year range. Body: `{year_from, year_to, mount_id, sub_path}`. Returns `{ok, rows_written}`. |
 | DELETE | `/api/collection/routes/<year>` | Remove route for one year. Returns `{ok}`. |
 | GET | `/api/collection/routes/preview/<year>` | Dry-run resolve for a year: returns `{ok, year, mount_label, mount_root, sub_path, dest_parent, mount_online, error, error_code}`. |

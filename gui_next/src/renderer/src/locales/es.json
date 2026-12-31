@@ -1094,7 +1094,16 @@
     "title": "Unidades",
     "subtitle": "Unidades de almacenamiento, enrutamiento por año y modo de archivado para el pipeline de la colección.",
     "freeOfTotal": "{{free}} libres de {{total}}",
-    "usageTooltip": "{{free}} libres de {{total}} ({{pct}}% usado)"
+    "usageTooltip": "{{free}} libres de {{total}} ({{pct}}% usado)",
+    "private": {
+      "label": "LB privados",
+      "hint": "Todos los LB privados se archivan aquí, sea cual sea su año. Cambiarla no mueve las carpetas existentes.",
+      "unset": "Sin definir: se archivan por año como el resto",
+      "offline": "sin conexión",
+      "change": "Cambiar",
+      "cancel": "Cancelar",
+      "save": "Guardar"
+    }
   },
   "themes": {
     "title": "Temas",

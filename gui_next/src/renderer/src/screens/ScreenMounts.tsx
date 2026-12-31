@@ -24,6 +24,14 @@ interface CollectionRoute {
   root_path?: string
 }
 
+// The one folder private LBs are filed into, whatever their year.
+interface PrivateFolder {
+  path: string
+  online?: boolean
+  free?: string
+  total?: string
+}
+
 // ── Integrity Monitor types (TODO-284) ─────────────────────────────────────────
 
 interface IntegritySummaryEntry {
@@ -375,6 +383,46 @@ function Coverage({ routes, mounts }: { routes: CollectionRoute[]; mounts: Colle
   )
 }
 
+function PrivateRow({ folder, onSave }: { folder: PrivateFolder; onSave: (path: string) => Promise<boolean> }) {
+  const { t } = useTranslation()
+  const [draft, setDraft] = useState<string | null>(null)
+  const value = (draft ?? '').trim()
+  const valid = value === '' || /^(\/|[A-Za-z]:[\\/])/.test(value)
+  const save = async () => { if (valid && await onSave(value)) setDraft(null) }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px', borderRadius: 8, background: 'var(--lbb-surface2)', border: '1px solid var(--lbb-border)' }}>
+      {folder.path && <OnlineDot online={folder.online} />}
+      <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--lbb-fg)', flex: '0 0 auto' }}>{t('mounts.private.label')}</span>
+      <Icon name="chevRight" size={14} style={{ color: 'var(--lbb-fg3)', flex: '0 0 auto' }} />
+      {draft === null ? (
+        <>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontFamily: folder.path ? 'var(--lbb-mono)' : undefined, fontSize: 12.5, color: folder.path ? 'var(--lbb-fg)' : 'var(--lbb-fg3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {folder.path || t('mounts.private.unset')}
+            </div>
+            {folder.path && <div style={{ fontSize: 11, color: 'var(--lbb-fg3)', marginTop: 2 }}>{t('mounts.private.hint')}</div>}
+          </div>
+          {folder.path && !folder.online && <Pill tone="bad" soft>{t('mounts.private.offline')}</Pill>}
+          {folder.online && folder.free && folder.free !== '—' && (
+            <span style={{ fontSize: 11, color: 'var(--lbb-fg3)', flex: '0 0 auto', fontVariantNumeric: 'tabular-nums' }}>
+              {t('mounts.freeOfTotal', { free: folder.free, total: folder.total })}
+            </span>
+          )}
+          <Button variant="secondary" size="sm" icon="rename" onClick={() => setDraft(folder.path)}>{t('mounts.private.change')}</Button>
+        </>
+      ) : (
+        <>
+          <Input icon="folder" placeholder="/mnt/drive/LB-Private" value={draft}
+            onChange={e => setDraft(e.target.value)}
+            style={{ flex: 1, minWidth: 0, background: 'var(--lbb-surface)' }} />
+          <Button variant="ghost" size="sm" onClick={() => setDraft(null)}>{t('mounts.private.cancel')}</Button>
+          <Button variant="primary" size="sm" icon="check" disabled={!valid} onClick={save}>{t('mounts.private.save')}</Button>
+        </>
+      )}
+    </div>
+  )
+}
+
 function PreviewTester({ routes, mounts }: { routes: CollectionRoute[]; mounts: CollectionMount[] }) {
   const [year, setYear] = useState('1966')
   const y = parseInt(year)
@@ -411,6 +459,7 @@ function PreviewTester({ routes, mounts }: { routes: CollectionRoute[]; mounts: 
 function CollectionRoutingCard() {
   const [mounts, setMounts] = useState<CollectionMount[]>([])
   const [routes, setRoutes] = useState<CollectionRoute[]>([])
+  const [privateFolder, setPrivateFolder] = useState<PrivateFolder | null>(null)
   const [fileMode, setFileMode] = useState<'move' | 'copy'>('move')
   const [adding, setAdding] = useState(false)
   const [editId, setEditId] = useState<number | null>(null)
@@ -442,6 +491,7 @@ function CollectionRoutingCard() {
       const r = await fetch(`${BASE}/api/collection/routes`)
       const d = await r.json()
       setRoutes(d.routes ?? [])
+      if (r.ok) setPrivateFolder({ path: d.private_path ?? '', ...(d.private ?? {}) })
     } catch { /* silent */ }
   }, [])
 
@@ -525,6 +575,18 @@ function CollectionRoutingCard() {
       }
       loadMounts()
     } catch (e) { showMsg((e as Error).message) }
+  }
+
+  async function savePrivatePath(path: string): Promise<boolean> {
+    try {
+      const r = await fetch(`${BASE}/api/db/settings`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ private_collection_path: path || null }),
+      })
+      if (!r.ok) throw new Error((await r.json()).error ?? r.statusText)
+      await loadRoutes()
+      return true
+    } catch (e) { showMsg((e as Error).message); return false }
   }
 
   async function deleteMount(m: CollectionMount) {
@@ -681,6 +743,11 @@ function CollectionRoutingCard() {
             {mounts.every(m => !routeCountFor(m.id) || expanded.has(m.id)) ? 'Collapse all' : 'Expand all years'}
           </button>
         </div>
+        {privateFolder && (
+          <div style={{ marginBottom: 12 }}>
+            <PrivateRow folder={privateFolder} onSave={savePrivatePath} />
+          </div>
+        )}
         {mounts.length === 0 ? (
           <div style={{ padding: '14px', textAlign: 'center', color: 'var(--lbb-fg3)', fontSize: 12 }}>
             Add a storage mount above to start configuring routes.
