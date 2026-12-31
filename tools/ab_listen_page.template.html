@@ -19,7 +19,7 @@ progress{width:120px;height:6px;accent-color:var(--blue)}
 <p>Press an excerpt to play it, then switch between A and B while it runs. Both play the same moment, at the same volume and speed.</p>
 <p id="blind" hidden>Both are copies of the same tape. Which one sounds better to you? The LB numbers appear after you choose.</p>
 <p class="dim">Keys: <b>X</b> switches A/B, <b>space</b> pauses. <span id="kept">Verdicts are kept in this browser.</span></p>
-<div class="row"><button id="copy">Copy my verdicts</button><span id="count" class="dim"></span></div></header>
+<div class="row"><button id="copy">Copy my verdicts</button><button id="done" hidden></button><span id="count" class="dim"></span></div></header>
 <main id="main"></main><div id="data" hidden>__DATA__</div>
 <script>
 const MODE='__MODE__',PREFER=MODE==='prefer';
@@ -34,10 +34,21 @@ if(PREFER){document.title=document.querySelector('h1').textContent='Which copy s
 const STORE=!PREFER&&location.pathname.startsWith('/listen/'),VERDICTS='/api/listening/verdicts';
 const CODE={'Same tape':'same','Different':'different','Not sure':'unsure'};
 if(STORE)document.getElementById('kept').textContent='Your answers are saved in the app.';
+// Answered pairs leave the page; the button brings them back to look at or change.
+let showDone=false;const doneBtn=document.getElementById('done');
+function tidy(){if(!STORE)return;let head=null,left=0,n=0;
+ for(const e of main.children){if(e.tagName==='H2'){if(head)head.hidden=!left;head=e;left=0;continue}
+  const gone=e.v.sent;if(gone)n++;
+  if(gone&&!showDone&&!e.hidden&&!e.contains(document.activeElement?.closest('input'))){if(cur&&cur.card===e)stop();e.hidden=true}
+  if(!gone||showDone)e.hidden=false;
+  if(!e.hidden)left++}
+ if(head)head.hidden=!left;
+ doneBtn.hidden=!n;doneBtn.textContent=showDone?'Hide answered':`Show answered (${n})`}
+doneBtn.onclick=()=>{showDone=!showDone;tidy()};
 async function store(j,v,state){if(!STORE||(!v.v&&!v.sent))return;state.textContent='Saving…';
  try{const r=await fetch(VERDICTS,{method:v.v?'POST':'DELETE',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({date:j.date,lb_a:j.lb_a,lb_b:j.lb_b,verdict:CODE[v.v],note:v.n||''})});
-  if(!r.ok)throw 0;v.sent=!!v.v;state.textContent=v.v?'Saved':'';save()}
+  if(!r.ok)throw 0;v.sent=!!v.v;state.textContent=v.v?'Saved':'';save();setTimeout(tidy,900)}
  catch{state.textContent='Not saved: is the app running?'}}
 const save=()=>{localStorage.setItem(KEY,JSON.stringify(saved));
  document.getElementById('count').textContent=`${jobs.filter(j=>(saved[id(j)]||{}).v).length} of ${jobs.length} decided`};
@@ -114,12 +125,12 @@ for(const j of jobs){if(!PREFER&&j.group!==group){group=j.group;main.append(el('
  opts.forEach(b=>b.onclick=()=>{v.v=v.v===b.textContent?'':b.textContent;draw();save();store(j,v,state)});draw();
  const state=el('span',{className:'dim'});state.setAttribute('role','status');
  const note=el('input',{value:v.n||'',placeholder:'Note'});note.setAttribute('aria-label','Note');note.oninput=()=>{v.n=note.value;save()};
- note.onchange=()=>{if(v.v)store(j,v,state)};
+ note.onchange=()=>{if(v.v)store(j,v,state)};note.onblur=()=>setTimeout(tidy,900);card.v=v;
  cards[pairKey(j.lb_a,j.lb_b)]={v,note,draw};
  card.append(el('div',{className:'row'},...opts,note,state));main.append(card)}
 async function restoreVerdicts(){try{const r=await fetch(VERDICTS);if(!r.ok)throw 0;
   for(const c of (await r.json()).verdicts){const k=cards[pairKey(c.lb_a,c.lb_b)];if(!k)continue;
-   k.v.v=Object.keys(CODE).find(t=>CODE[t]===c.verdict);k.v.sent=true;k.v.n=k.note.value=c.note;k.draw()}save()}
+   k.v.v=Object.keys(CODE).find(t=>CODE[t]===c.verdict);k.v.sent=true;k.v.n=k.note.value=c.note;k.draw()}save();tidy()}
  catch{document.getElementById('kept').textContent='Answers can’t be saved: start the app and reload.'}}
 if(PREFER)restore();else{save();if(STORE)restoreVerdicts()}
 document.getElementById('copy').onclick=async e=>{const t=jobs.map(j=>[id(j),saved[id(j)]]).filter(([,v])=>v.v||v.n).map(([k,v])=>`${k}: ${v.v||'-'}${v.n?' ('+v.n+')':''}`).join('\n');
