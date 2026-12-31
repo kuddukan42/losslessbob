@@ -76,6 +76,7 @@ PREFER_CORR = 0.8  # surely one tape
 PREFER_TONE_DB = 3.0  # difference in the finished excerpts that is easy to hear
 PREFER_STEREO = 0.3  # difference in left/right correlation, 0-1
 LINED_UP_SEC = 0.05
+COMPARE_SR = 24000
 MATCH_MIN = 0.4  # different tapes of one show reach 0.33 by chance; same tapes 0.6-1.0
 
 
@@ -114,25 +115,28 @@ def find_match(template: np.ndarray, target: np.ndarray, ratios: np.ndarray
     return best
 
 
-def compare_clips(wav_a: Path, wav_b: Path) -> dict:
+def read_stereo(wav: Path) -> np.ndarray:
+    """Decode an excerpt to a (samples, 2) array at COMPARE_SR."""
+    raw = subprocess.run([ab_clips.FFMPEG_BIN, "-v", "error", "-i", str(wav), "-ac", "2",
+                          "-ar", str(COMPARE_SR), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, "f4").reshape(-1, 2)
+
+
+def compare_clips(clip_a: np.ndarray, clip_b: np.ndarray) -> dict:
     """Measure how far apart two finished excerpts are, in time and in sound.
 
     Args:
-        wav_a: Excerpt A, level-matched and speed-corrected.
-        wav_b: Excerpt B.
+        clip_a: Excerpt A as (samples, 2) at COMPARE_SR, level-matched and speed-corrected.
+        clip_b: Excerpt B.
 
     Returns:
         ``lag`` in seconds, ``tone`` (dB per band, A minus B, level removed) and
         ``stereo`` (left/right correlation of A minus that of B).
     """
-    rate, stereo, power = 24000, [], []
-    monos = []
-    for wav in (wav_a, wav_b):
-        raw = subprocess.run([ab_clips.FFMPEG_BIN, "-v", "error", "-i", str(wav), "-ac", "2",
-                              "-ar", str(rate), "-f", "f32le", "-"],
-                             capture_output=True, check=True).stdout
-        x = np.frombuffer(raw, "f4").reshape(-1, 2).astype("f8")
-        left, right = x[:, 0], x[:, 1]
+    rate, stereo, power, monos = COMPARE_SR, [], [], []
+    for clip in (clip_a, clip_b):
+        left, right = clip.astype("f8").T.copy()
         stereo.append(float(left @ right / (np.sqrt((left @ left) * (right @ right)) + 1e-12)))
         # Louder side, so that a copy with one channel inverted does not cancel out.
         mono = max((left + right, left - right), key=lambda y: float(y @ y)) / 2
@@ -213,7 +217,7 @@ def build_pair(job: dict) -> dict:
                     [ab_clips.FFMPEG_BIN, "-v", "error", "-i", str(wav), "-c:a", "libopus",
                      "-b:a", "192k", "-f", "ogg", "-"], capture_output=True, check=True).stdout
                 sounds.append(base64.b64encode(sound).decode())
-            diff = compare_clips(*wavs)
+            diff = compare_clips(*map(read_stereo, wavs))
             if abs(diff["lag"]) > LINED_UP_SEC:  # e.g. a cut inside the excerpt
                 matched = False
             if job.get("prefer") and not matched:

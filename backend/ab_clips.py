@@ -73,8 +73,8 @@ log = logging.getLogger(__name__)
 # ── Module constants ─────────────────────────────────────────────────────────
 AB_CLIPS_DIR = DATA_DIR / "ab_clips"
 
-FFMPEG_BIN = shutil.which("ffmpeg") or "/usr/bin/ffmpeg"
-FFPROBE_BIN = shutil.which("ffprobe") or "/usr/bin/ffprobe"
+FFMPEG_BIN = shutil.which("ffmpeg") or "ffmpeg"
+FFPROBE_BIN = shutil.which("ffprobe") or "ffprobe"
 
 # Clip duration bounds (seconds). A request may omit dur_sec (-> DEFAULT) or
 # pass an out-of-range value, which is clamped rather than rejected.
