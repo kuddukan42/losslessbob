@@ -1,6 +1,6 @@
 TODO-392: Weak TapeMatch pairs: same tape or not, by ear
 Priority: Medium
-Status: Open
+Status: Open — 2026-12-31: 25 of 78 answered: 20 same, 4 different (2337-10411, 10411-15290, 5243-12433, 11369-11388), 1 unsure (5243-7305). Dry run of tools/_verdicts.py + _sync388.py on copies: three families split in two, 13 recordings, no taper credit changes. Waits for tj's OK
 Added: 2026-12-31
 Description: 78 pairs share a family although the music matches below 0.45 over the show (rest of the 86 in data/tapematch/drift/weak.jsonl). Page with 234 excerpts at http://localhost:5174/listen/weak/ since 2026-12-31, answers in listening_verdicts: 34 pairs line up in three places, 24 in one or two, 20 nowhere. Waits for tj's answers; then, after tj's OK and a backup, split the ones heard as different and confirm the ones heard as the same.
 
