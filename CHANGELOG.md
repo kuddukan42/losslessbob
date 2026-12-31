@@ -11,6 +11,8 @@ Posted: WTRF topic 63299 (Up To Me): torrent with the seven good tracks for LB-1
 Posted: WTRF topic 63300 (What Was It You Wanted): request for LB-1430, 1588, 1684, 1746 and 3958, five of the 41 LBs still missing audio (TODO-384)
 Fixed: geocoder: map lookups no longer send a personal contact address, only a neutral client name (backend/geocoder.py)
 Fixed: WTRF login: a connection problem is tried once more, and "login failed" in the post editor says why (backend/forum_poster.py login_error)
+Added: page "Which copy sounds better?" at /listen/: blind A/B of two copies of one tape, 20 shows as a trial; choices go to the new table listening_choices (tools/ab_listen_page.py --prefer, backend/db/listening.py)
+Fixed: listening pages: an excerpt whose two sides turn out not to be lined up (a cut inside it) is no longer shown as matching
 
 [2026-12-30] — All scrapers reviewed, fixed and run
 Data: LB release up to LB-16813 applied: 2,142 checksums and 28 new entries; 31 details and 11 setlists corrected from setlist.fm, 1 setlist from bobdylan.com, 2 bootleg titles, 11 TUIT recordings, 200 WTRF topics; 31 setlists written as "01-Song, 02-Song" stored; backup data/backups/losslessbob_preScrapers_20261230_101433.db

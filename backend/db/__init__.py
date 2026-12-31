@@ -2060,6 +2060,11 @@ from backend.db.library import (  # re-export (TODO-369 S2)
     lookup_checksum_owners,
     search_entries,
 )
+from backend.db.listening import (  # re-export
+    delete_listening_choice,
+    get_listening_choices,
+    set_listening_choice,
+)
 from backend.db.mounts import (  # re-export (TODO-369 S2)
     add_collection_mount,
     delete_collection_mount,

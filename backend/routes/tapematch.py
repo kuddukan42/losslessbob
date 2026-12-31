@@ -672,6 +672,46 @@ def ab_clip_serve(filename: str) -> Response:
         return jsonify({"error": "clip_not_found"}), 404
 
 
+@bp.route("/listen/", defaults={"filename": "index.html"}, methods=["GET"])
+@bp.route("/listen/<path:filename>", methods=["GET"])
+def listen_page(filename: str) -> Response:
+    """Serve the "which copy sounds better" page (tools/ab_listen_page.py --prefer).
+
+    The page comes from the app, not from disk, so that it can save choices.
+    """
+    from werkzeug.exceptions import NotFound
+
+    from backend.paths import DATA_DIR
+    try:
+        return send_from_directory(str(DATA_DIR / "exports" / "ab_prefer"), filename)
+    except NotFound:
+        return jsonify({"error": "not_found"}), 404
+
+
+@bp.route("/api/listening/choices", methods=["GET", "POST", "DELETE"])
+def listening_choices() -> Response:
+    """List, store or forget which copy of a tape sounded better.
+
+    POST body: ``{date, lb_a, lb_b, preferred_lb, note?}``; ``preferred_lb`` null
+    means no audible difference. DELETE body: ``{lb_a, lb_b}``.
+    """
+    if request.method == "GET":
+        return jsonify({"choices": database.get_listening_choices()})
+    body = request.get_json(silent=True) or {}
+    try:
+        lb_a, lb_b = int(body["lb_a"]), int(body["lb_b"])
+        if request.method == "DELETE":
+            database.delete_listening_choice(lb_a, lb_b)
+        else:
+            preferred = body["preferred_lb"]
+            database.set_listening_choice(
+                str(body["date"]), lb_a, lb_b,
+                None if preferred is None else int(preferred), str(body.get("note") or ""))
+    except (KeyError, TypeError, ValueError) as exc:
+        return jsonify({"ok": False, "error": f"bad request: {exc}"}), 400
+    return jsonify({"ok": True})
+
+
 @bp.route("/api/bobtalk/<int:lb>", methods=["GET"])
 def bobtalk_locations(lb: int) -> Response:
     """Return Olof's bobtalk quotes located inside one recording (TODO-303).

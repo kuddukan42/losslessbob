@@ -53,6 +53,7 @@ USER_TABLES = (
     "site_inventory",
     "collection_mounts",
     "collection_routes",
+    "listening_choices",
     "quality_scans",
     "quality_recording_metrics",
     "quality_recording_scores",
@@ -1213,6 +1214,19 @@ CREATE INDEX IF NOT EXISTS idx_show_picks_lb ON show_picks(lb_number);
 -- idx_show_picks_date_iso is created by the concert_date_iso migration below
 -- (not here): on an existing DB this CREATE TABLE is a no-op, so an index on
 -- the new column at this point would run before the ALTER TABLE adds it.
+
+-- listening_choices: the user's own "sounds better" answers from the A/B page
+-- (tools/ab_listen_page.py --prefer). preferred_lb NULL = no audible difference.
+CREATE TABLE IF NOT EXISTS listening_choices (
+    lb_a         INTEGER NOT NULL,
+    lb_b         INTEGER NOT NULL,
+    concert_date TEXT NOT NULL,
+    preferred_lb INTEGER,
+    note         TEXT NOT NULL DEFAULT '',
+    decided_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (lb_a, lb_b),
+    CHECK (lb_a < lb_b)
+);
 
 -- ── Song index (LISTENING §3, TODO-230 — song-centric catalog view) ──────────
 -- song_canonical is USER-tier but curator-editable: a normalised-alias ->

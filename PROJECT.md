@@ -104,7 +104,7 @@ losslessbob/
 │   │   ├── tuit.py           # TUIT tracker mirror tables
 │   │   ├── lb_master.py      # lb_master status/reconcile/overrides, lb_missing, curator flag
 │   │   ├── aliases.py        # lb_alias + folder_lb_link
-│   │   ├── bootlegs.py / site_inventory.py / lb_problems.py / curated.py / archive_uploads.py / mounts.py
+│   │   ├── bootlegs.py / site_inventory.py / lb_problems.py / listening.py / curated.py / archive_uploads.py / mounts.py
 │   │   └── pipeline_cache.py / olof.py / map_data.py / dylan_performances.py
 │   ├── db_queue.py           # DB-09: DatabaseWriteQueue — single writer thread, serialises all writes
 │   ├── db_restore.py         # Staged restore of the main DB, swapped in by run_backend.py before any connection opens
@@ -290,6 +290,7 @@ losslessbob/
 │   ├── test_olof_parser_fixes.py # TODO-342 Phase 1: new Olof columns + migration, tools/olof_reparse_diff.py classifier
 │   ├── test_concert_ranker.py # concert_ranker LB-integration layer
 │   ├── test_concert_ranker_pipeline.py # Synthetic end-to-end concert_ranker pipeline test
+│   ├── test_listening_choices.py # /listen/ page and /api/listening/choices
 │   ├── test_ab_clips.py      # backend/ab_clips.py: aligned A/B listening clip service (LISTENING §2, TODO-231)
 │   ├── test_bobtalk.py       # backend/bobtalk.py: quote parsing, the separation rule, persistence (TODO-303)
 │   ├── test_bobtalk_decodes.py # backend/bobtalk_decodes.py: cache key isolation + failed-decode guards (BUG-314)
@@ -363,7 +364,7 @@ losslessbob/
 │   ├── tape_identity.py      # Shared: decode/features/compare — do two recordings come from the same tape? (aligned band-envelope correlation)
 │   ├── find_unique_tapes.py  # CLI: recordings that differ from every LB copy of their date, strict cutoffs; resumable; → data/exports/unique_tapes/
 │   ├── quality_review_page.py # CLI: builds review.html (+ .template.html) from a compare_folder_quality.py report: suggestions, score charts, verdicts/notes kept in the browser, CSV/JSON export
-│   ├── ab_listen_page.py    # CLI: local A/B listening page (+ .template.html) for LB pairs; excerpts lined up on the waveform, verdicts kept in the browser
+│   ├── ab_listen_page.py    # CLI: local A/B listening page (+ .template.html) for LB pairs; excerpts lined up on the waveform, verdicts kept in the browser; --prefer N: which copy of a tape sounds better, served at /listen/, choices kept in the app
 │   ├── refresh_shn_metrics.py # CLI: re-measure (read-only, resumable) and apply the native-rate quality metrics of SHN recordings (TODO-387)
 │   ├── lb_migrate.py         # CLI: plan (read-only) / copy (--apply) / verify / check (damaged audio) / switch / confirm / rollback, --lb N for a trial, the move of my_collection folders + seed overlays + torrents to one drive; size with/without duplicate overlay audio; → data/exports/lb_migrate/ incl. relink.csv (TODO-378)
 │   ├── lb_migrate_copy.py    # copy + verify steps for lb_migrate.py: one hashed copy per inode, hardlinks recreated, resumable via copy_state.db; old drives only read
@@ -1222,6 +1223,11 @@ failures, so a missing cuBLAS library produces exactly that shape).
 
 `bobtalk_decode_runs` carries the same key minus `window_index`, plus `n_windows`, `audio_sec`,
 `decode_sec`, `device`, `decoded_at`. Index: `idx_bobtalk_dec_lb(lb_number)`.
+
+### `listening_choices` — Which copy of one tape sounded better (USER table)
+Answers from the `/listen/` page, one row per pair: `lb_a` < `lb_b` (PK), `concert_date`,
+`preferred_lb` (NULL = no audible difference), `note`, `decided_at`. Access: `backend/db/listening.py`.
+Stored only; `show_picks` does not read it yet.
 
 ### `show_picks` — Derived per-date "best of" ranking (USER table)
 Recomputed wholesale by `tools/compute_show_picks.py` (scoring in `concert_ranker/picks.py`)
@@ -2127,6 +2133,8 @@ clock reads `verify` runs only, so a manual index scan cannot defer it.
 | GET | `/api/tapematch/rarity` | Source-tape rarity per analysed LB (TODO-335): flat list `[{lb_number, fam_id, concert_date, copies, only_known_copy, unanalysed_on_date}]` from `recording_families` via `backend/rarity.py`. `unanalysed_on_date` = non-compilation entries on the date with no family (a copy may exist unmeasured). Read-only; feeds the Library 'Only copy' badge. Census report: `tools/tapematch/rarity_census.py` -> `docs/RARITY_CENSUS.md`. |
 | POST | `/api/ab_clip` | Aligned A/B listening (LISTENING §2, TODO-231/232/233). Body `{date, lb_a, lb_b, t_sec?, dur_sec?}` (`dur_sec` clamped 5-60, default 20; `t_sec` OPTIONAL — omit it and the backend auto-picks a quiet-vocal start point per the LB curator method via `ab_clips.auto_pick_t_sec`/`pick_start_frame` over a `concert_ranker` TrackCache, returning the chosen value in `t_sec`, TODO-232). Eligible pairs: both sources' `speed_kind ∈ {reference, aligned, constant-speed-offset}` in observations.db `sources` (latest common run) from a run on/after the 2026-07-06 confidence gate (`is_run_eligible`, TODO-233). Maps `t_sec` to each source's local offset via `trim_head + t*factor` (factor from `speed_ppm`); a constant-speed-offset source is resampled to reference speed (`asetrate`/`aresample`) and both clips are RMS level-matched to -20 dBFS (TODO-232). Extracts WAV clips (16-bit/44.1k/stereo, may span track boundaries) from `my_collection.disk_path` via `backend/ab_clips.py`, caches in `data/ab_clips/` (LRU-pruned to 40). Returns `{date, lb_a, lb_b, t_sec, dur_sec, clip_a, clip_b}` (`/api/ab_clip/<name>` URLs). 400 `bad_request`/`t_out_of_range`, 404 `pair_not_found`/`folder_missing`, 409 `not_eligible`/`locked`. |
 | GET | `/api/ab_clip/<name>` | Serves one cached A/B WAV clip from `data/ab_clips/`. 404 `clip_not_found` if pruned/absent. |
+| GET | `/listen/` | "Which copy sounds better?" page and its clips, from `data/exports/ab_prefer/` (built by `tools/ab_listen_page.py --prefer N`). Served by the app so that it can save choices. |
+| GET, POST, DELETE | `/api/listening/choices` | The user's choices from that page (`listening_choices`). GET `{choices: [{concert_date, lb_a, lb_b, preferred_lb, note, decided_at}]}`; POST `{date, lb_a, lb_b, preferred_lb, note?}` (`preferred_lb` null = no audible difference, replaces an earlier choice); DELETE `{lb_a, lb_b}`. |
 | GET | `/api/bobtalk/<int:lb>` | Located Olof bobtalk quotes for one recording (TODO-303). Joins `bobtalk_locations` back to `olof_events.bobtalk` at read time, so each quote's text comes from Olof's block and is never stored twice. Low-confidence matches are EXCLUDED unless `?all=1` — an unresolved match must degrade to "no play button", not to one that jumps to the wrong moment. Returns `{lb, event_id, quotes: [{quote_index, text, t_start, dice, runner_up, confident, model}]}`; an empty list is normal for a recording that has not been through the locate pass. |
 | POST | `/api/bobtalk/clip` | Cuts the audio for one located quote on demand. Body `{lb, t_start, dur_sec?}`. Resolves tracks through tapematch's `ingest.list_tracks` ordering (rglob, directories first, natural sort) because a stored `t_start` is an offset into that exact concatenation and plain glob would miss `d1/`-style disc layouts. Reuses the A/B clip cache and its range-capable `/api/ab_clip/<name>` serving route. |
 

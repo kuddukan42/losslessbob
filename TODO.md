@@ -1,3 +1,9 @@
+TODO-391: Listening page: which copy of the same tape sounds better
+Priority: Medium
+Status: Open
+Added: 2026-12-30
+Description: Trial of 20 shows, OK by tj on 2026-12-30: tools/ab_listen_page.py --prefer 20 -> http://localhost:5174/listen/, choices in listening_choices. A blind A/B: LB numbers, ratings and the app's own favourite show only after the choice. Candidates are pairs with whole-show corr >= 0.8 whose stored quality metrics differ most; kept only if the finished excerpts differ by 3 dB in a band or 0.3 in left/right correlation. About 100 of 1,375 tape groups differ by 3 dB or more, so the whole job is some 100 shows. After tj's answers: compare them with show_picks, then decide whether a choice should count in the recommendation (concert_ranker/picks.py) and whether to build the other 80.
+
 TODO-390: LB-12265 (1991-06-26 Stockholm): collection folder has no audio
 Priority: Medium
 Status: Open — 2026-12-29: no other copy on DYLAN1-3 or in the MEDIA8 inventory (folder names searched). DYLAN3 'No LB/G Files/x1991-06-26 Stockholm (my cassette)very close to LB' is another transfer (2 untracked WAVs, 117 min against 18 tracks, 92 min). The set came from Dime, 05/2016; LB calls LB-8873 and LB-13624 the same recording, both owned. Waits for a copy from tj's contacts

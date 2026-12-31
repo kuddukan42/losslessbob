@@ -49,3 +49,24 @@ def test_quote_needs_the_exact_number() -> None:
     assert "same recording as LB-0881 based" in page.quote(text, 881)
     assert page.quote(text, 88) == ""
     assert page.quote(None, 881) == ""
+
+
+def _wav(path: Path, left: np.ndarray, right: np.ndarray) -> Path:
+    from scipy.io import wavfile
+    wavfile.write(path, 24000, np.stack([left, right], 1).astype("f4"))
+    return path
+
+
+def test_compare_clips_measures_tone_stereo_and_delay(tmp_path) -> None:
+    rng = np.random.default_rng(5)
+    x, other = rng.standard_normal((2, 24000 * 6)) * 0.1
+    dull = np.convolve(x, np.ones(6) / 6, "same")
+    a = _wav(tmp_path / "a.wav", x, x)
+    same = page.compare_clips(a, a)
+    assert same["lag"] == 0 and same["stereo"] == 0 and set(same["tone"].values()) == {0.0}
+    diff = page.compare_clips(a, _wav(tmp_path / "b.wav", dull, dull))
+    assert diff["tone"]["treble"] > 3 and abs(diff["lag"]) < 0.001
+    wide = page.compare_clips(a, _wav(tmp_path / "c.wav", x, other))
+    assert wide["stereo"] > 0.9
+    late = page.compare_clips(a, _wav(tmp_path / "d.wav", np.roll(x, 12000), np.roll(x, 12000)))
+    assert abs(abs(late["lag"]) - 0.5) < 0.01

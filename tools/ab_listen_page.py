@@ -9,14 +9,20 @@ copied as text. The collection is only read.
 Usage:
   .venv/bin/python3 tools/ab_listen_page.py            # false-merge census + TODO-234
   .venv/bin/python3 tools/ab_listen_page.py 1978-06-20:6548:1234 ...
+  .venv/bin/python3 tools/ab_listen_page.py --prefer 20
+      # the 20 shows whose copies of one tape sound most different: which is better?
+      # Open http://localhost:5174/listen/ so the app stores the choices.
 """
 from __future__ import annotations
 
 import argparse
 import base64
+import collections
 import html
+import itertools
 import json
 import logging
+import os
 import re
 import shutil
 import sqlite3
@@ -27,8 +33,12 @@ from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
 
-import numpy as np
-from scipy import fft
+# One core per worker: numpy would otherwise start a thread per core in each.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
+import numpy as np  # noqa: E402
+from scipy import fft  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tools" / "tapematch")]
@@ -43,6 +53,7 @@ log = logging.getLogger("ab_listen")
 OBS_DB = ROOT / "tools" / "tapematch" / "observations.db"
 QUEUE = DATA_DIR / "tapematch" / "false_merge_queue.json"
 OUT_DIR = DATA_DIR / "exports" / "ab_listen"
+PREFER_DIR = DATA_DIR / "exports" / "ab_prefer"  # served by the app at /listen/
 TEMPLATE = Path(__file__).with_suffix(".template.html")
 AUDIO_EXTS = {".flac", ".shn", ".wav", ".ape", ".wv", ".m4a", ".mp3"}
 # TODO-234: two dates left open for a listen (SERIES_CONFLICT_REVIEW.md).
@@ -57,6 +68,14 @@ TEMPLATE_SEC = 3.0
 # Tried in order: (seconds searched each way, speed ratios). Most pairs need only the first.
 SEARCHES = ((400, 1 + np.arange(-0.0009, 0.00091, 0.0003)),
             (120, 1 + np.arange(-0.045, 0.04501, 0.0003)))
+# What the ear notices between two copies of one tape: tone (dB) and stereo width.
+TONE_KEYS = ("bass_ratio_db", "mud_ratio_db", "presence_ratio_db", "harsh_ratio_db")
+BANDS = {"bass": (60, 250), "low mids": (250, 1000), "mids": (1000, 4000),
+         "treble": (4000, 10000)}
+PREFER_CORR = 0.8  # surely one tape
+PREFER_TONE_DB = 3.0  # difference in the finished excerpts that is easy to hear
+PREFER_STEREO = 0.3  # difference in left/right correlation, 0-1
+LINED_UP_SEC = 0.05
 MATCH_MIN = 0.4  # different tapes of one show reach 0.33 by chance; same tapes 0.6-1.0
 
 
@@ -93,6 +112,46 @@ def find_match(template: np.ndarray, target: np.ndarray, ratios: np.ndarray
         if corr[k] > best[0]:
             best = (float(corr[k]), float(ratio), k + n / 2)
     return best
+
+
+def compare_clips(wav_a: Path, wav_b: Path) -> dict:
+    """Measure how far apart two finished excerpts are, in time and in sound.
+
+    Args:
+        wav_a: Excerpt A, level-matched and speed-corrected.
+        wav_b: Excerpt B.
+
+    Returns:
+        ``lag`` in seconds, ``tone`` (dB per band, A minus B, level removed) and
+        ``stereo`` (left/right correlation of A minus that of B).
+    """
+    rate, stereo, power = 24000, [], []
+    monos = []
+    for wav in (wav_a, wav_b):
+        raw = subprocess.run([ab_clips.FFMPEG_BIN, "-v", "error", "-i", str(wav), "-ac", "2",
+                              "-ar", str(rate), "-f", "f32le", "-"],
+                             capture_output=True, check=True).stdout
+        x = np.frombuffer(raw, "f4").reshape(-1, 2).astype("f8")
+        left, right = x[:, 0], x[:, 1]
+        stereo.append(float(left @ right / (np.sqrt((left @ left) * (right @ right)) + 1e-12)))
+        # Louder side, so that a copy with one channel inverted does not cancel out.
+        mono = max((left + right, left - right), key=lambda y: float(y @ y)) / 2
+        monos.append(mono)
+        n = 4096
+        frames = mono[:len(mono) // n * n].reshape(-1, n) * np.hanning(n)
+        power.append((np.abs(np.fft.rfft(frames, axis=1)) ** 2).mean(0))
+    freq = np.fft.rfftfreq(4096, 1 / rate)
+    levels = [[10 * np.log10(p[(freq >= lo) & (freq < hi)].sum() + 1e-12)
+               for lo, hi in BANDS.values()] for p in power]
+    total = [10 * np.log10(p[(freq >= 60) & (freq < 10000)].sum() + 1e-12) for p in power]
+    n = min(map(len, monos))
+    a, b = (np.diff(m[:n]) for m in monos)
+    corr = np.abs(fft.irfft(fft.rfft(a, 2 * n) * fft.rfft(b, 2 * n).conj(), 2 * n))
+    k = int(corr.argmax())
+    return {"lag": (k if k < n else k - 2 * n) / rate,
+            "tone": {band: round(float(la - total[0] - (lb - total[1])), 1)
+                     for band, la, lb in zip(BANDS, *levels, strict=True)},
+            "stereo": round(stereo[0] - stereo[1], 2)}
 
 
 class Recording:
@@ -143,9 +202,10 @@ def build_pair(job: dict) -> dict:
             # A ratio r reads A r times faster, so B plays 1/r as many seconds.
             factor = 1 / ratio if matched else 1.0
             where = b0 + centre / ALIGN_SR if matched else guess
-            sounds = []
+            sounds, wavs = [], []
             for rec, mid, speed in ((a, at, 1.0), (b, where, factor)):
-                raw, wav = tmp / "raw.wav", tmp / "out.wav"
+                raw, wav = tmp / "raw.wav", tmp / f"out{len(wavs)}.wav"
+                wavs.append(wav)
                 rec.cut(mid - CLIP_SEC * speed / 2, CLIP_SEC * speed, raw)
                 gain = ab_clips.compute_gain_db(*ab_clips._measure_rms_dbfs(str(raw)))
                 ab_clips._finalize_clip(str(raw), str(wav), speed, gain)
@@ -153,11 +213,17 @@ def build_pair(job: dict) -> dict:
                     [ab_clips.FFMPEG_BIN, "-v", "error", "-i", str(wav), "-c:a", "libopus",
                      "-b:a", "192k", "-f", "ogg", "-"], capture_output=True, check=True).stdout
                 sounds.append(base64.b64encode(sound).decode())
+            diff = compare_clips(*wavs)
+            if abs(diff["lag"]) > LINED_UP_SEC:  # e.g. a cut inside the excerpt
+                matched = False
+            if job.get("prefer") and not matched:
+                continue
             # A script, because a page opened from disk may not fetch() audio, and only
             # decoded audio lets A and B run on one clock.
             name = f"{job['date']}_{job['lb_a']}-{job['lb_b']}_{int(pos * 100)}.js"
-            (OUT_DIR / name).write_text(f"clip({json.dumps(name)},{json.dumps(sounds)})")
-            job["clips"].append({"src": name, "at": round(at),
+            (Path(job["out"]) / name).write_text(f"clip({json.dumps(name)},{json.dumps(sounds)})")
+            job["clips"].append({"src": name, "at": round(at), "tone": diff["tone"],
+                                 "stereo": diff["stereo"],
                                  "match": round(corr, 2) if matched else None,
                                  "speed": round((factor - 1) * 100, 2) if matched else None})
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError,
@@ -200,14 +266,85 @@ def load_jobs(pairs: list[tuple[str, int, int, str]]) -> list[dict]:
     return jobs
 
 
+def difference(job: dict) -> tuple[float, float]:
+    """Return the median tone (dB, strongest band) and stereo difference of a pair."""
+    clips = job.get("clips") or []
+    if not clips:
+        return 0.0, 0.0
+    tone = max(abs(float(np.median([c["tone"][b] for c in clips]))) for b in BANDS)
+    return tone, abs(float(np.median([c["stereo"] for c in clips])))
+
+
+def prefer_pairs(limit: int) -> list[tuple[str, int, int, str]]:
+    """Choose shows where two owned copies of one tape differ most in sound.
+
+    Uses the stored quality measurements; no audio is read. One pair per show,
+    sides swapped on every other date so that A is no hint.
+
+    Args:
+        limit: How many shows to return.
+    """
+    obs = sqlite3.connect(f"file:{OBS_DB}?mode=ro", uri=True)
+    app = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    metrics = {}
+    for lb, raw in app.execute("SELECT m.lb_number, m.metric_json FROM quality_recording_metrics"
+                               " m JOIN my_collection c USING(lb_number) ORDER BY m.scan_id"):
+        metrics[lb] = json.loads(raw).get("metrics") or {}
+    corr = {(min(a, b), max(a, b)): c for a, b, c in obs.execute(
+        "SELECT lb_a, lb_b, corr FROM latest_pairs WHERE corr >= ?", (PREFER_CORR,))}
+    try:
+        done = {r[0] for r in app.execute("SELECT concert_date FROM listening_choices")}
+    except sqlite3.OperationalError:  # table comes with the next app start
+        done = set()
+    families = collections.defaultdict(list)
+    for lb, fam, date in app.execute("SELECT lb_number, fam_id, concert_date FROM "
+                                     "recording_families"):
+        if lb in metrics and date not in done:
+            families[date, fam].append(lb)
+    best: dict[str, tuple] = {}
+    for (date, _), lbs in families.items():
+        for a, b in itertools.combinations(sorted(lbs), 2):
+            x, y = metrics[a], metrics[b]
+            if (a, b) not in corr or any(m.get(k) is None for m in (x, y) for k in TONE_KEYS):
+                continue
+            score = (max(abs(x[k] - y[k]) for k in TONE_KEYS)
+                     + 8 * abs((x.get("lr_corr") or 0) - (y.get("lr_corr") or 0)))
+            best[date] = max(best.get(date, (0,)), (score, a, b))
+    top = sorted(best.items(), key=lambda kv: -kv[1][0])[:limit]
+    return [(d, *((b, a) if i % 2 else (a, b)), "Which copy sounds better?")
+            for i, (d, (_, a, b)) in enumerate(top)]
+
+
+def channel_match(lb: int) -> float | None:
+    """Return the measured left/right correlation of a recording; below 0 they cancel."""
+    app = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    row = app.execute("SELECT metric_json FROM quality_recording_metrics WHERE lb_number=? "
+                      "ORDER BY scan_id DESC LIMIT 1", (lb,)).fetchone()
+    return json.loads(row[0])["metrics"].get("lr_corr") if row else None
+
+
+def app_choice(job: dict) -> int | None:
+    """Return the LB of the pair that the app ranks higher today, if it ranks both."""
+    app = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    ranks = app.execute("SELECT lb_number FROM show_picks WHERE lb_number IN (?,?) AND "
+                        "concert_date_iso=? ORDER BY pick_rank",
+                        (job["lb_a"], job["lb_b"], job["date"])).fetchall()
+    return ranks[0][0] if len({r[0] for r in ranks}) == 2 else None
+
+
 def main() -> int:
     """Build the clips and the page."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("pairs", nargs="*", metavar="DATE:LB:LB")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--prefer", type=int, metavar="N",
+                    help="page for choosing the better-sounding copy, N shows")
     args = ap.parse_args()
-    if args.pairs:
+    out = PREFER_DIR if args.prefer else OUT_DIR
+    if args.prefer:
+        pairs = prefer_pairs(args.prefer * 2)  # spare ones: some differ less than measured
+    elif args.pairs:
         split = [p.split(":") for p in args.pairs]
         pairs = [(d, int(a), int(b), "Chosen pairs") for d, a, b in split]
     else:
@@ -215,16 +352,32 @@ def main() -> int:
         pairs = [(r["concert_date"], r["lb_a"], r["lb_b"],
                   "LB says different, the audio matches (TODO-336)") for r in queue]
         pairs += [(*p, "Same tape or not? Two open dates (TODO-234)") for p in SERIES_PAIRS]
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    todo = [{**j, "out": str(out), "prefer": bool(args.prefer)} for j in load_jobs(pairs)]
     with ProcessPoolExecutor(args.workers, mp_context=get_context("fork")) as pool:
         jobs = []
-        for job in pool.map(build_pair, load_jobs(pairs)):
+        for job in pool.map(build_pair, todo):
             log.info("%s LB-%s / LB-%s: %s", job["date"], job["lb_a"], job["lb_b"],
                      job.get("error") or [(c["match"], c["speed"]) for c in job["clips"]])
-            jobs.append({k: v for k, v in job.items() if not k.startswith("rec_")})
+            tone, stereo = difference(job)
+            if args.prefer:
+                log.info("   tone %.1f dB, stereo %.2f", tone, stereo)
+                if len(job["clips"]) < 2 or (tone < PREFER_TONE_DB and stereo < PREFER_STEREO):
+                    continue
+                job["app"] = app_choice(job)
+                job["lr_a"], job["lr_b"] = (channel_match(job[s]) for s in ("lb_a", "lb_b"))
+            jobs.append({k: v for k, v in job.items()
+                         if k not in ("out", "prefer") and not k.startswith("rec_")})
+    if args.prefer:
+        jobs = jobs[:args.prefer]
+        wanted = {c["src"] for j in jobs for c in j["clips"]}
+        for old in out.glob("*.js"):
+            if old.name not in wanted:
+                old.unlink()
     data = html.escape(json.dumps(jobs), quote=False)
-    page = OUT_DIR / "index.html"
-    page.write_text(TEMPLATE.read_text().replace("__DATA__", data))
+    page = out / "index.html"
+    page.write_text(TEMPLATE.read_text().replace("__MODE__", "prefer" if args.prefer else "same")
+                    .replace("__DATA__", data))
     log.info("%s", page)
     return 0
 

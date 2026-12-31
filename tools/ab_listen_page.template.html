@@ -17,15 +17,20 @@ progress{width:120px;height:6px;accent-color:var(--blue)}
 </style></head><body>
 <header><h1>A/B listening</h1>
 <p>Press an excerpt to play it, then switch between A and B while it runs. Both play the same moment, at the same volume and speed.</p>
-<p class="dim">Keys: <b>X</b> switches A/B, <b>space</b> pauses. Verdicts are kept in this browser.</p>
+<p id="blind" hidden>Both are copies of the same tape. Which one sounds better to you? The LB numbers appear after you choose.</p>
+<p class="dim">Keys: <b>X</b> switches A/B, <b>space</b> pauses. <span id="kept">Verdicts are kept in this browser.</span></p>
 <div class="row"><button id="copy">Copy my verdicts</button><span id="count" class="dim"></span></div></header>
 <main id="main"></main><div id="data" hidden>__DATA__</div>
 <script>
-const jobs=JSON.parse(document.getElementById('data').textContent),KEY='ab-listen-verdicts';
+const MODE='__MODE__',PREFER=MODE==='prefer';
+const jobs=JSON.parse(document.getElementById('data').textContent),KEY=PREFER?'ab-prefer':'ab-listen-verdicts';
 const saved=JSON.parse(localStorage.getItem(KEY)||'{}'),main=document.getElementById('main');
 let cur=null;
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 const id=j=>`${j.date} LB-${j.lb_a} / LB-${j.lb_b}`;
+if(PREFER){document.title=document.querySelector('h1').textContent='Which copy sounds better?';
+ document.getElementById('blind').hidden=false;document.getElementById('copy').hidden=true;
+ document.getElementById('kept').textContent='Your choices are saved in the app.'}
 const save=()=>{localStorage.setItem(KEY,JSON.stringify(saved));
  document.getElementById('count').textContent=`${jobs.filter(j=>(saved[id(j)]||{}).v).length} of ${jobs.length} decided`};
 let ctx=null;const waiting={},sounds={};
@@ -45,10 +50,46 @@ async function play(card,c,btn){ctx=ctx||new AudioContext();const same=cur&&cur.
  cur={card,btn,src,gain,t,len:two[0].duration};src[0].onended=stop;btn.setAttribute('aria-pressed','true');tick()}
 function tick(){if(!cur)return;cur.card.bar.value=(ctx.currentTime-cur.t)/cur.len;requestAnimationFrame(tick)}
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+function player(card,j){card.ab=['a','b'].map(s=>el('button',{textContent:s.toUpperCase(),onclick:()=>side(card,s)}));
+ card.bar=el('progress',{max:1,value:0});
+ card.append(el('div',{className:'row'},...j.clips.map(c=>{const b=el('button',{textContent:'▶ '+mmss(c.at)});
+  b.onclick=()=>play(card,c,b);return b})),el('div',{className:'row'},'Listening to',...card.ab,card.bar));side(card,'a')}
+const API='/api/listening/choices',cards={};
+const pairKey=(a,b)=>`${Math.min(a,b)}-${Math.max(a,b)}`;
+function describe(j){const mid=f=>{const v=j.clips.map(f).sort((a,b)=>a-b),h=v.length>>1;return v.length%2?v[h]:(v[h-1]+v[h])/2},out=[];
+ for(const band of Object.keys(j.clips[0].tone)){const d=mid(c=>c.tone[band]);
+  if(Math.abs(d)>=1.5)out.push(`${d>0?'A':'B'} has ${Math.abs(d).toFixed(0)} dB more ${band}`)}
+ const w=mid(c=>c.stereo),off=['a','b'].filter(s=>j['lr_'+s]<-.15);
+ for(const s of off)out.push(`left and right partly cancel each other in ${s.toUpperCase()}`);
+ if(!off.length&&Math.abs(w)>=.15)out.push(`${w>0?'B':'A'} has the wider stereo`);
+ return out.length?`Measured: ${out.join(', ')}.`:''}
+function preferCard(card,j){player(card,j);const v={};
+ const note=el('input',{placeholder:'Note'});note.setAttribute('aria-label','Note');
+ const reveal=el('div',{hidden:true}),state=el('span',{className:'dim'});state.setAttribute('role','status');
+ const opts=[['A sounds better',j.lb_a],['B sounds better',j.lb_b],['No difference',null]].map(([t,lb])=>{
+  const b=el('button',{textContent:t});b.lb=lb;b.onclick=()=>send(v.done&&v.lb===lb?undefined:lb);return b});
+ const draw=()=>{opts.forEach(b=>b.setAttribute('aria-pressed',String(!!v.done&&v.lb===b.lb)));reveal.hidden=!v.done;
+  document.getElementById('count').textContent=`${Object.values(cards).filter(c=>c.v.done).length} of ${jobs.length} decided`};
+ async function send(lb){const gone=lb===undefined;state.textContent='Saving…';
+  try{const r=await fetch(API,{method:gone?'DELETE':'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({date:j.date,lb_a:j.lb_a,lb_b:j.lb_b,preferred_lb:gone?null:lb,note:note.value})});
+   if(!r.ok)throw 0;v.done=!gone;v.lb=lb;state.textContent=gone?'':'Saved';draw()}
+  catch{state.textContent='Not saved: is the app running?'}}
+ note.onchange=()=>{if(v.done)send(v.lb)};
+ for(const s of['a','b'])reveal.append(el('p',{},el('b',{textContent:`${s.toUpperCase()}: LB-${j['lb_'+s]} `}),
+  el('small',{textContent:j['info_'+s]+(j.app===j['lb_'+s]?' · ranked higher by the app today':'')})));
+ reveal.append(el('small',{textContent:describe(j)}));
+ card.append(el('div',{className:'row'},...opts,note,state),reveal);
+ cards[pairKey(j.lb_a,j.lb_b)]={v,note,draw};draw()}
+async function restore(){try{const r=await fetch(API);if(!r.ok)throw 0;
+  for(const c of (await r.json()).choices){const k=cards[pairKey(c.lb_a,c.lb_b)];if(!k)continue;
+   k.v.done=true;k.v.lb=c.preferred_lb;k.note.value=c.note;k.draw()}}
+ catch{document.getElementById('kept').textContent='Choices can’t be saved: start the app, then open http://localhost:5174/listen/ and reload.'}}
 let group='';
-for(const j of jobs){if(j.group!==group){group=j.group;main.append(el('h2',{textContent:group}))}
+for(const j of jobs){if(!PREFER&&j.group!==group){group=j.group;main.append(el('h2',{textContent:group}))}
  const card=el('article'),v=saved[id(j)]||(saved[id(j)]={});card.side='a';
  card.append(el('h3',{textContent:`${j.date} ${j.place||''}`}));
+ if(PREFER){preferCard(card,j);main.append(card);continue}
  for(const s of['a','b'])card.append(el('p',{},el('b',{textContent:`${s.toUpperCase()}: LB-${j['lb_'+s]} `}),el('small',{textContent:j['info_'+s]})));
  if(j.error)card.append(el('p',{textContent:'No excerpts: '+j.error}));
  else{card.ab=['a','b'].map(s=>el('button',{textContent:s.toUpperCase(),onclick:()=>side(card,s)}));
@@ -65,7 +106,7 @@ for(const j of jobs){if(j.group!==group){group=j.group;main.append(el('h2',{text
  opts.forEach(b=>b.onclick=()=>{v.v=v.v===b.textContent?'':b.textContent;draw();save()});draw();
  const note=el('input',{value:v.n||'',placeholder:'Note'});note.setAttribute('aria-label','Note');note.oninput=()=>{v.n=note.value;save()};
  card.append(el('div',{className:'row'},...opts,note));main.append(card)}
-save();
+if(PREFER)restore();else save();
 document.getElementById('copy').onclick=async e=>{const t=jobs.map(j=>[id(j),saved[id(j)]]).filter(([,v])=>v.v||v.n).map(([k,v])=>`${k}: ${v.v||'-'}${v.n?' ('+v.n+')':''}`).join('\n');
  try{await navigator.clipboard.writeText(t)}catch{prompt('Copy this:',t)}e.target.textContent='Copied'};
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!cur)return;
