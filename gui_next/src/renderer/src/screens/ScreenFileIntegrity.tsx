@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Pill, Card, Banner, SectionHead } from '../components'
+import { CollectionCheckCard } from '../components/CollectionCheckCard'
 import { Icon } from '../components/Icon'
 import { BASE } from '../lib/api'
 import { lbLabel } from '../lib/lbUrl'
@@ -418,6 +419,8 @@ export function ScreenFileIntegrity() {
             : 'Inventoried files are no longer on disk. Check the drive, then re-index.'}
         </Banner>
       )}
+
+      <CollectionCheckCard />
 
       {/* Collection roll-up */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>

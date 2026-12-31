@@ -456,3 +456,28 @@ def file_integrity_rebaseline() -> Response:
         return jsonify({"error": str(e)}), 400
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+# ── Quick collection check (names, sizes, dates; tools/collection_check.py) ──
+
+@bp.route("/api/collection-check", methods=["GET"])
+def collection_check_latest() -> Response:
+    """Return the last quick check's run row and every open problem."""
+    try:
+        from backend import collection_check
+        return jsonify(collection_check.latest())
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@bp.route("/api/collection-check/accept", methods=["POST"])
+def collection_check_accept() -> Response:
+    """Take files as right in their present state. Body: {rels: [str]}."""
+    try:
+        from backend import collection_check
+        rels = (request.get_json(silent=True) or {}).get("rels")
+        if not isinstance(rels, list) or not rels:
+            return jsonify({"error": "rels is required"}), 400
+        return jsonify({"accepted": collection_check.accept([str(r) for r in rels])})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500

@@ -138,6 +138,7 @@ losslessbob/
 │   ├── scheduler.py          # Watchdog file watcher, auto-import, scheduled integrity scans
 │   ├── integrity_monitor.py  # TODO-284: lbdir-based collection integrity scan engine
 │   ├── file_integrity.py     # TODO-267: per-file xxh3+sha256 bit-rot inventory (index/verify/rolling)
+│   ├── collection_check.py   # daily quick check: missing/changed/new files by name, size, date (own record, data/collection_check.db)
 │   ├── disk_scanner.py       # TODO-250: os.scandir walk for audio folders outside the collection
 │   ├── sox_utils.py          # SoX/ffmpeg tool detection + spectrogram generation
 │   ├── startup_log.py        # Startup timing logger → data/logs/startup.log
@@ -380,6 +381,7 @@ losslessbob/
 │   ├── lb_migrate_menu.py    # phone-width curses menu for lb_migrate.py: run/watch/stop steps, logs, problem lists; --tmux, --status (TODO-378)
 │   ├── lb_migrate_switch.py  # switch / confirm / rollback steps for lb_migrate.py: edits app DB paths + qBittorrent torrents.db save paths (both closed), journal in switch.db (TODO-378)
 │   ├── audit_media8.py       # read-only audit of MEDIA8 against the lbdirs and LB's MD5s, from the MD5s stored by the lbmove; writes data/exports/media8_audit/
+│   ├── collection_check.py   # daily quick check of LB-Public/LB-Private by name, size and date (12:30, lb-collection-check.timer); desktop notification + problems.csv; --accept PATH
 │   ├── wanted_audio.py       # tracks on wanted_audio.csv that have arrived leave the list, their 'Local Problems' notes are updated (--apply; daily after lb-wtrf)
 │   ├── fill_info_files.py    # places missing lbdir-listed info files in collection folders from MD5-exact sources; torrents' files are never changed; dry run by default
 │   ├── restore_lbdir_paths.py # gives collection files the names and folders their LB's own lbdir lists; torrents follow via qBittorrent renameFile; --apply, --undo (dry run by default)
@@ -2417,6 +2419,8 @@ Per-**file** across a whole mount (distinct from the per-LB, lbdir-driven routes
 | GET | `/api/file-integrity/problems` | Files flagged non-ok, rot-first. Query `limit` (default 200), `status`. |
 | GET | `/api/file-integrity/history` | Recent scan runs. Query `mount_id`, `limit`. |
 | POST | `/api/file-integrity/rebaseline` | Body: `{mount_id, rel_paths:[...]}`. Accept current content as the new baseline — the only path that clears a sticky `rot` flag. |
+| GET | `/api/collection-check` | Last daily quick check (`run`) and every open problem (`problems`), from `data/collection_check.db`. |
+| POST | `/api/collection-check/accept` | Body: `{rels:[...]}`. Take these files as right in their present state. |
 
 ### Disk Scanner (TODO-250)
 One-shot discovery of audio folders **outside** the collection, backed by `backend/disk_scanner.py`.

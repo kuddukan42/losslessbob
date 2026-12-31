@@ -15,6 +15,8 @@ Changed: live drives, with tj's OK: 115 folders of DYLAN3/NFT whose audio is in 
 Removed: live drives, with tj's OK: the TUIT Seeds and WTRF Seeds folders on DYLAN1, 2 and 3 (about 1.4 TB; all audio matched on MEDIA8 first, 17 small files kept in data/exports/dylan_seed_leftovers); LB-3727's WTRF seed runs from MEDIA8
 Added: tools/wanted_audio.py: tracks on the wanted-audio list that have arrived leave it and their "Local Problems" notes are updated; runs after the daily WTRF job (tests/test_wanted_audio.py)
 Fixed: wanted_audio.csv: LB-12265 added, five LBs fixed on 2026-12-27 and three "not needed" taken off; 196 tracks in 32 LBs (TODO-384)
+Added: daily quick check of the collection: backend/collection_check.py + tools/collection_check.py compare names, sizes and dates of LB-Public and LB-Private with their own record (data/collection_check.db) and read only files that moved; missing and changed files raise a desktop notification every day until they are back or accepted; also when the drive is offline (tests/test_collection_check.py)
+Added: "Daily quick check" on the File Integrity screen (CollectionCheckCard.tsx), GET /api/collection-check, POST /api/collection-check/accept
 
 [2026-12-31] — TapeMatch: same tapes found among pairs LB says nothing about
 Changed: TapeMatch sync also joins pairs LB says nothing about when the music matches at 0.65 or more and the applause fits (config.yaml drift_links.join_silent, TODO-388); never two different confirmed tapers. 11,109 pairs measured, 299 pass; of 1,899 pairs by different confirmed tapers 4 pass, all with matching applause
