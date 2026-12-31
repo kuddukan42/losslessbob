@@ -24,7 +24,7 @@ Added: live collection: LB-1430 (25 tracks) and LB-1588 (19 tracks), which had n
 Changed: LB-1631 marked not needed (only the cut Saving Grace is missing); wanted audio is 288 tracks in 36 LBs; WTRF topic 63300 now asks only for LB-3958, with a thank-you reply
 Posted: LB-11187, 14849, 14857, 14884 and 14923 added to WTRF request 63300 (with LB-3958); none is on WTRF complete: topics 62774 and 62778 lack the same tracks, 50248 holds LB-11155's 16-bit files
 Changed: WTRF topic 63300: table has a "Current post" column linking topics 50248, 62774 and 62778; their torrents downloaded again and checked: unchanged, same gaps
-Changed: live qBittorrent: torrents of LB-11187, 14849 and 14857 stopped and tagged "problems" (tj); the stopped LB-137, 246, 599, 710 and 738 torrents tagged too; files untouched
+Changed: live qBittorrent: torrents of LB-11187, 14849, 14857, 13015, 14855 and 14883 stopped and tagged "problems" (tj); the stopped LB-137, 246, 599, 710 and 738 torrents tagged too; files untouched
 Fixed: geocoder: map lookups no longer send a personal contact address, only a neutral client name (backend/geocoder.py)
 Fixed: WTRF login: a connection problem is tried once more, and "login failed" in the post editor says why (backend/forum_poster.py login_error)
 Added: page "Which copy sounds better?" at /listen/: blind A/B of two copies of one tape, 20 shows as a trial; choices go to the new table listening_choices (tools/ab_listen_page.py --prefer, backend/db/listening.py)
