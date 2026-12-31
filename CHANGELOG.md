@@ -10,6 +10,11 @@ Fixed: Collection "Misrouted" filter flagged all 856 dated private LBs in LB-Pri
 Added: "Private LBs" row on the Mounts screen: shows and changes the folder private LBs are filed into (private_collection_path), with online state and free space; 6 languages — ScreenMounts.tsx, backend/routes/mounts.py
 Fixed: Collection screen counted LB-13823 and LB-14841 (no page on the LB site, held in the private folder) as Missing; they now show as Private — ScreenCollection.tsx, backend/db/collection.py
 Added: the WTRF walk seeds a torrent up to 21 days old even when 1-3 pieces are missing (audio complete, a text file differs); the next run removes it with its overlay if the swarm did not complete it. tools/wtrf_seed_board.py --short-max-age, --fill-short N — backend/wtrf_short.py (TODO-393)
+Changed: LB-13823 and LB-14841 set to Private by hand, like LB-2686 and LB-10369 (0 Missing left); backup data/backups/losslessbob_prePrivate2_20261231_144642.db
+Changed: live drives, with tj's OK: 115 folders of DYLAN3/NFT whose audio is in the collection moved to "NFT Duplicate Candidate", 32 of DYLAN3/Vinyl to "Vinyl Duplicate Candidate" (lists in data/exports/nft_duplicates_moved.csv, vinyl_duplicates_moved.csv)
+Removed: live drives, with tj's OK: the TUIT Seeds and WTRF Seeds folders on DYLAN1, 2 and 3 (about 1.4 TB; all audio matched on MEDIA8 first, 17 small files kept in data/exports/dylan_seed_leftovers); LB-3727's WTRF seed runs from MEDIA8
+Added: tools/wanted_audio.py: tracks on the wanted-audio list that have arrived leave it and their "Local Problems" notes are updated; runs after the daily WTRF job (tests/test_wanted_audio.py)
+Fixed: wanted_audio.csv: LB-12265 added, five LBs fixed on 2026-12-27 and three "not needed" taken off; 196 tracks in 32 LBs (TODO-384)
 
 [2026-12-31] — TapeMatch: same tapes found among pairs LB says nothing about
 Changed: TapeMatch sync also joins pairs LB says nothing about when the music matches at 0.65 or more and the applause fits (config.yaml drift_links.join_silent, TODO-388); never two different confirmed tapers. 11,109 pairs measured, 299 pass; of 1,899 pairs by different confirmed tapers 4 pass, all with matching applause

@@ -380,6 +380,7 @@ losslessbob/
 │   ├── lb_migrate_menu.py    # phone-width curses menu for lb_migrate.py: run/watch/stop steps, logs, problem lists; --tmux, --status (TODO-378)
 │   ├── lb_migrate_switch.py  # switch / confirm / rollback steps for lb_migrate.py: edits app DB paths + qBittorrent torrents.db save paths (both closed), journal in switch.db (TODO-378)
 │   ├── audit_media8.py       # read-only audit of MEDIA8 against the lbdirs and LB's MD5s, from the MD5s stored by the lbmove; writes data/exports/media8_audit/
+│   ├── wanted_audio.py       # tracks on wanted_audio.csv that have arrived leave the list, their 'Local Problems' notes are updated (--apply; daily after lb-wtrf)
 │   ├── fill_info_files.py    # places missing lbdir-listed info files in collection folders from MD5-exact sources; torrents' files are never changed; dry run by default
 │   ├── restore_lbdir_paths.py # gives collection files the names and folders their LB's own lbdir lists; torrents follow via qBittorrent renameFile; --apply, --undo (dry run by default)
 │   ├── lbmove.sh             # launches lb_migrate_menu.py --tmux from any folder; passes its arguments on (TODO-378)
