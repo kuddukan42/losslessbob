@@ -6,6 +6,8 @@ Found: disputed taper credits (TODO-339): all 135 unmeasured pairs behind the 79
 Changed: taper credits: CB and LTD are one person (tj), so CB's credits are stored under LTD (backend/taper_attribution.py SAME_PERSON). LB's bare "cb" still gives way to another taper stated for the same tape (TODO-339)
 Data: live database: 14 disputed taper credits confirmed by the audio (four changed: LB-1234 ltf, 12998 and 15144 net taper a, 15087 net taper m) and 91 CB credits moved; disputes 82 -> 46, credits 8,445 -> 8,444 (LB-16074 had only a disputed guess); backup data/backups/losslessbob_preCbLtd_20261231_104832.db
 Added: tools/ab_listen_page.py --name: a "same tape or not" page inside the app at /listen/NAME/, answers stored in listening_verdicts (/api/listening/verdicts); tries up to seven places per show until three excerpts line up
+Changed: listening page: answered pairs disappear, "Show answered" brings them back; the address works without the final slash (TODO-392)
+Data: live databases: tj's first 25 answers applied (20 same, 4 different, 1 unsure): the families of 1993-02-12, 1997-12-11 and 2014-04-01 split in two, no taper credit changed; backups data/backups/losslessbob_preVerdicts392_20261231_122800.db and observations_preVerdicts392_20261231_122800.db (TODO-392)
 
 [2026-12-30] — TUIT and WTRF jobs caught up, timers back on
 Data: first runs since 2026-12-22: 11 TUIT recordings stored, 51 WTRF topics tried, 31 torrents added, all at 100%; no file in LB-Public or LB-Private changed (437,805 compared); backup data/backups/losslessbob_pre_catchup_20261230_100634.db
