@@ -224,6 +224,40 @@ def _write(fn) -> None:
     get_write_queue().execute(fn)
 
 
+def remove_seed(infohash: str, content: Path, protected: Protected) -> dict:
+    """Take one torrent out of qBittorrent and delete its overlay folder.
+
+    Args:
+        infohash: The torrent to remove.
+        content: Its seed folder; deleted only when it is an overlay no other
+            torrent uses (the collection's data is never touched).
+        protected: Collection folders and mount roots (see overlay_rehome).
+
+    Returns:
+        Dict with ``ok``, ``leftover`` (paths kept, with the reason) and ``error``.
+    """
+    out = {"ok": False, "leftover": [], "error": ""}
+    try:
+        sharers = shared_with(content, infohash, qbt_torrents())
+    except Exception as exc:  # noqa: BLE001 — unknown sharing means do not delete
+        out["error"] = f"could not list qBittorrent torrents: {exc}"
+        return out
+    removed = qbittorrent.remove_torrent(infohash, **tracker_seed._qbt_connection())
+    if not removed.get("ok"):
+        out["error"] = f"qBittorrent remove failed: {removed.get('error')}"
+        return out
+    if sharers:
+        out["leftover"] = [f"{content}: kept, also used by torrent(s) {', '.join(sharers)}"]
+    elif content.is_dir() and is_overlay_dir(content):
+        try:
+            guard_path(content, protected)
+            out["leftover"] = _remove_tree(content, protected, allow_shared=True)
+        except GuardError as exc:
+            out["leftover"] = [str(exc)]
+    out["ok"] = True
+    return out
+
+
 def retire(r: Retiree, protected: Protected) -> dict:
     """Remove one torrent from qBittorrent, delete its overlay, queue the repost.
 
@@ -234,26 +268,9 @@ def retire(r: Retiree, protected: Protected) -> dict:
     Returns:
         Dict with ``ok``, ``leftover`` (overlay paths refused) and ``error``.
     """
-    out = {"ok": False, "leftover": [], "error": ""}
-    content = Path(r.content)
-    try:
-        sharers = shared_with(content, r.infohash, qbt_torrents())
-    except Exception as exc:  # noqa: BLE001 — unknown sharing means do not delete
-        out["error"] = f"could not list qBittorrent torrents: {exc}"
+    out = remove_seed(r.infohash, Path(r.content), protected)
+    if not out["ok"]:
         return out
-    removed = qbittorrent.remove_torrent(r.infohash, **tracker_seed._qbt_connection())
-    if not removed.get("ok"):
-        out["error"] = f"qBittorrent remove failed: {removed.get('error')}"
-        return out
-
-    if sharers:
-        out["leftover"] = [f"{content}: kept, also used by torrent(s) {', '.join(sharers)}"]
-    elif content.is_dir() and is_overlay_dir(content):
-        try:
-            guard_path(content, protected)
-            out["leftover"] = _remove_tree(content, protected, allow_shared=True)
-        except GuardError as exc:
-            out["leftover"] = [str(exc)]
 
     status = "queued" if r.match != "suspect" else "review"
     reason = f"retired {time.strftime('%Y-%m-%d')}: {r.shortfall} at {r.progress:.1%}"
@@ -268,7 +285,6 @@ def retire(r: Retiree, protected: Protected) -> dict:
             c.execute("UPDATE wtrf_downloads SET status='retired', error=? "
                       "WHERE seed_folder=? AND topic_url=?", (reason, r.content, r.topic_url))
     _write(run)
-    out["ok"] = True
     return out
 
 

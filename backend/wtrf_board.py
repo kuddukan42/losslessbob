@@ -34,8 +34,7 @@ import logging
 import re
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import requests
@@ -55,6 +54,7 @@ from backend.wtrf_seed import (
     resolve_link,
     seed_one,
 )
+from backend.wtrf_short import MAX_PIECES, added_fields, is_fresh
 
 logger = logging.getLogger(__name__)
 
@@ -304,6 +304,7 @@ def seed_board(
     rescan: bool = False,
     include_missing: bool = False,
     session: requests.Session | None = None,
+    short_max_age_days: float | None = None,
 ) -> Iterator[dict]:
     """Crawl the board and seed every post the collection can already supply.
 
@@ -334,6 +335,8 @@ def seed_board(
             collection — the fetch behaviour of ``wtrf_fetch_missing.py``.
             Off by default: the point of the walk is seeding what is held.
         session: An authenticated session to reuse; one is opened if omitted.
+        short_max_age_days: Seed a torrent up to this old even when its overlay
+            lacks a piece or two (see :mod:`backend.wtrf_short`); None never.
 
     Yields:
         Event dicts. Per-topic events carry ``event="topic"``, ``topic_id``,
@@ -445,7 +448,11 @@ def seed_board(
                 continue
 
             resolved, path, link_dirs = outcome
-            result = seed_one(resolved["lb_number"], str(path), opts, link_dirs)
+            policy = opts
+            if short_max_age_days and is_fresh(path, short_max_age_days):
+                policy = replace(opts, allow_partial_overlay=True,
+                                 max_short_pieces=MAX_PIECES)
+            result = seed_one(resolved["lb_number"], str(path), policy, link_dirs)
             event.update({"reason": result["reason"], "folder": result["folder"],
                           "overlay": result["overlay"],
                           "torrent_path": str(path)})
@@ -457,10 +464,8 @@ def seed_board(
                 event["status"] = "qbt_added"
                 download_id = _record(resolved, target, str(path), "downloaded",
                                       "", result["folder"], via="board_walk")
-                database.update_wtrf_download(download_id, {
-                    "status": "qbt_added",
-                    "qbt_added_at": datetime.now(UTC).isoformat(),
-                })
+                database.update_wtrf_download(
+                    download_id, added_fields(bool(result.get("short"))))
             elif result.get("disk_full"):
                 # Every later overlay would hit the same wall: record this one
                 # for retry and stop, rather than queue more half-built seeds.

@@ -40,6 +40,7 @@ import argparse
 import logging
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import requests
@@ -58,6 +59,13 @@ from backend.wtrf_board import (  # noqa: E402
     board_page_url,
     parse_board_page,
     seed_board,
+)
+from backend.wtrf_short import (  # noqa: E402
+    MAX_AGE_DAYS,
+    MAX_PIECES,
+    candidates,
+    seed_short,
+    sweep,
 )
 
 logger = logging.getLogger("wtrf_seed_board")
@@ -113,6 +121,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--save-path", default=str(DATA_DIR / "downloads" / "wtrf"),
                    help="Directory for downloaded .torrent files "
                         "(default: data/downloads/wtrf/).")
+    p.add_argument("--fill-short", type=int, default=None, metavar="N",
+                   help="No walk: seed the N youngest torrents that were refused "
+                        "for a few missing pieces, up to --short-max-age days old.")
     p.add_argument("--dry-run", action="store_true",
                    help="Resolve each post and report, but download nothing "
                         "and seed nothing.")
@@ -149,6 +160,11 @@ def _build_parser() -> argparse.ArgumentParser:
     seeding.add_argument("--no-allow-partial-overlay",
                          dest="allow_partial_overlay", action="store_false",
                          help=argparse.SUPPRESS)  # the default now; kept for old scripts
+    seeding.add_argument("--short-max-age", type=float, default=MAX_AGE_DAYS, metavar="DAYS",
+                         help=f"Seed a torrent made at most DAYS ago even when up "
+                              f"to {MAX_PIECES} pieces are missing; the next run "
+                              f"removes it if the swarm did not complete it "
+                              f"(default: {MAX_AGE_DAYS:g}; 0 = never).")
     seeding.add_argument("--paused", action="store_true",
                          help="Add each torrent to qBittorrent stopped.")
     return p
@@ -228,6 +244,37 @@ def _find_resume_page(session: requests.Session, board_id: int,
     return start
 
 
+def _fill_short(args: argparse.Namespace) -> int:
+    """Seed torrents an earlier run refused for a few missing pieces.
+
+    Args:
+        args: Parsed CLI arguments.
+
+    Returns:
+        Process exit code.
+    """
+    rows = candidates(args.short_max_age)
+    logger.info("%d refused torrent(s) up to %g days old lack at most %d pieces",
+                len(rows), args.short_max_age, MAX_PIECES)
+    opts = replace(_seed_options(args), allow_partial_overlay=True,
+                   max_short_pieces=MAX_PIECES)
+    seeded = 0
+    for row in rows[:args.fill_short]:
+        if args.dry_run:
+            logger.info("LB-%05d %4.1f days %s", row["lb_number"], row["age"],
+                        row["topic_url"])
+            continue
+        result = seed_short(row, opts)
+        seeded += result["ok"]
+        logger.info("LB-%05d %4.1f days %s | %s", row["lb_number"], row["age"],
+                    "seeded" if result["ok"] else "refused",
+                    result["error"] or result["reason"])
+        if result["disk_full"]:
+            return 1
+    logger.info("done: %d seeded", seeded)
+    return 0
+
+
 def main() -> int:
     """Run the board walk.
 
@@ -240,6 +287,15 @@ def main() -> int:
         format="%(asctime)s %(levelname)s %(message)s",
     )
     database.init_db()
+
+    if args.fill_short is not None:
+        return _fill_short(args)
+    if not args.dry_run:
+        try:
+            logger.info("short seeds: %(done)d completed, %(removed)d removed, "
+                        "%(waiting)d waiting, %(failed)d failed", sweep())
+        except Exception:  # the walk is still worth doing
+            logger.exception("short seeds: could not be checked")
 
     dest = Path(args.save_path)
     dest.mkdir(parents=True, exist_ok=True)
@@ -280,6 +336,7 @@ def main() -> int:
         rescan=args.rescan,
         include_missing=args.include_missing,
         session=session,
+        short_max_age_days=args.short_max_age or None,
     ):
         if event["event"] == "start":
             span = (f"pages {args.start_page}-{args.start_page + pages - 1}"

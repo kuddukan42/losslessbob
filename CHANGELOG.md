@@ -9,6 +9,7 @@ Added: TUIT /recordings/8086 to 8095, with tj's OK: LB-1555, 4894, 713, 4901, 11
 Fixed: Collection "Misrouted" filter flagged all 856 dated private LBs in LB-Private; the check now knows the private folder (private LBs belong there, public ones do not) — backend/db/collection.py, tests/test_route_status.py
 Added: "Private LBs" row on the Mounts screen: shows and changes the folder private LBs are filed into (private_collection_path), with online state and free space; 6 languages — ScreenMounts.tsx, backend/routes/mounts.py
 Fixed: Collection screen counted LB-13823 and LB-14841 (no page on the LB site, held in the private folder) as Missing; they now show as Private — ScreenCollection.tsx, backend/db/collection.py
+Added: the WTRF walk seeds a torrent up to 21 days old even when 1-3 pieces are missing (audio complete, a text file differs); the next run removes it with its overlay if the swarm did not complete it. tools/wtrf_seed_board.py --short-max-age, --fill-short N — backend/wtrf_short.py (TODO-393)
 
 [2026-12-31] — TapeMatch: same tapes found among pairs LB says nothing about
 Changed: TapeMatch sync also joins pairs LB says nothing about when the music matches at 0.65 or more and the applause fits (config.yaml drift_links.join_silent, TODO-388); never two different confirmed tapers. 11,109 pairs measured, 299 pass; of 1,899 pairs by different confirmed tapers 4 pass, all with matching applause

@@ -181,6 +181,7 @@ losslessbob/
 │   ├── wtrf_discovery.py     # TODO-135: finds existing WTRF topics per LB (subject/attachment LB parse) from the board archive or a paced board crawl → scraped_topics/scraped_topic_lbs via the write queue
 │   ├── wtrf_review.py        # TODO-193: curator review of wtrf_downloads rows — list/filter, confirm (resume or add in qBt), reject
 │   ├── qbt_seeding.py        # TODO-330: paced bulk seeding — announce preflight, add paused, batched release thread, per-torrent tracker status
+│   ├── wtrf_short.py         # Short seeds of fresh WTRF posts (1-3 pieces missing, torrent <= 21 days old): mark, and remove at the next walk if the swarm did not complete them
 │   ├── wtrf_topics.py        # Which forum topics have their torrent in qBittorrent (for the WTRF skin)
 │   ├── wtrf_seed.py          # Pasted WTRF topic links → first post → LB number + .torrent attachment → tracker_seed. Also seeds from bare LB numbers (a plain-text round-up paste keeps no hrefs) via the board search; content, not prose, picks between several nominated LBs
 │   ├── ab_clips.py           # Aligned A/B listening clip service (LISTENING §2, TODO-231/232/233)
@@ -254,6 +255,7 @@ losslessbob/
 │   ├── test_wtrf_board.py    # backend/wtrf_board.py: board listing parse, page walk, the ownership gate and resume/rescan
 │   ├── test_mounts_private_folder.py # GET /api/collection/routes: state of the private-LB folder
 │   ├── test_route_status.py  # Collection route drift: private LBs belong in the private folder
+│   ├── test_wtrf_short.py    # backend/wtrf_short.py: age limit, candidates, cleanup of unfinished seeds
 │   ├── test_wtrf_topics.py   # backend/wtrf_topics.py: topic -> torrent by seed folder, infohash or repost
 │   ├── test_wtrf_seed.py     # backend/wtrf_seed.py: link parsing/canonicalisation, LB-resolution priority, ambiguity refusal, per-tracker overlay roots
 │   ├── test_tuit_db.py       # backend/db.py: tuit_recordings/tuit_downloads accessors + get_folders_for_lb (TODO-314)

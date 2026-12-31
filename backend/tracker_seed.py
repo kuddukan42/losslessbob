@@ -86,6 +86,8 @@ class SeedOptions:
         allow_partial_overlay: Accept an overlay that still hashes short
             (default). The remainder downloads into the overlay, never the
             collection.
+        max_short_pieces: With ``allow_partial_overlay``, refuse an overlay
+            short by more pieces than this (None: no limit).
         paused: Add the torrent to qBittorrent in a stopped state.
         allow_private: Seed a recording whose ``lb_status`` is 'private'. Set
             only on the WTRF paths, and only because every one of them starts
@@ -101,6 +103,7 @@ class SeedOptions:
     refetch_sidecars: bool = False
     max_fetch_mb: float = 25.0
     allow_partial_overlay: bool = True
+    max_short_pieces: int | None = None
     paused: bool = False
     allow_private: bool = False
 
@@ -353,11 +356,15 @@ def _build_seed_overlay(
                 )
 
     if not result.complete:
-        if not opts.allow_partial_overlay:
+        short = result.piece_count - result.good_pieces
+        too_short = opts.max_short_pieces is not None and short > opts.max_short_pieces
+        if not opts.allow_partial_overlay or too_short:
             return None, (
                 f"overlay still {result.summary()} — qBittorrent would download "
                 f"the rest into it; allow a partial overlay to accept"
             )
+        if details is not None:
+            details["short"] = True
         return str(plan.target_dir), (
             f"overlay {result.summary()}; remainder will download into the "
             f"overlay, not the collection"
@@ -807,7 +814,8 @@ def seed_torrent(
         ``rechecked`` (bool, whether a repaired overlay was re-hashed by
         qBittorrent), ``error`` (str, a qBittorrent failure) and
         ``disk_full`` (bool, refused only because the overlay drive is full —
-        worth retrying once space is freed) — ``reason`` is always populated
+        worth retrying once space is freed) and ``short`` (bool, seeded from an
+        overlay the swarm still has to complete) — ``reason`` is always populated
         and is the line worth showing a user.
     """
     details: dict = {}
@@ -828,4 +836,5 @@ def seed_torrent(
                 "disk_full": False}
     rechecked = recheck_repaired_seed(folder, details, qbt)
     return {"ok": True, "folder": folder, "reason": reason, "overlay": is_overlay,
-            "rechecked": rechecked, "error": "", "disk_full": False}
+            "rechecked": rechecked, "error": "", "disk_full": False,
+            "short": bool(details.get("short"))}
