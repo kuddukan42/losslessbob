@@ -3,6 +3,7 @@ Added: tuit_recordings.removed_at (backend/db): when a recording was found gone 
 Added: tools/tuit_sync.py --check-removed [--every-days N]: reads the whole listing; a recording is only marked when its own page is gone too, and nothing is marked if the listing is incomplete or the site is in trouble. tools/tuit.sh runs it about once a week after the nightly sync
 Added: tools/tuit_export.py: data/exports/tuit/on_tuit.csv, removed.csv and gaps.csv (public LBs in the collection that TUIT lacks, shows with nothing there first)
 Fixed: backend/tuit_scraper.py fetch_browse_page(): TUIT repeats its last page when asked for one past it, so --crawl never saw the end; such a page now comes back empty
+Data: live database: first full check: 7,474 recordings on TUIT, 249 of ours gone (162 of those LBs are there as another recording), 15 stored that we lacked; gaps.csv has 8,490 LBs. Backup data/backups/losslessbob_preTuitRemoved_20261231_131109.db
 Fixed: Collection "Misrouted" filter flagged all 856 dated private LBs in LB-Private; the check now knows the private folder (private LBs belong there, public ones do not) — backend/db/collection.py, tests/test_route_status.py
 
 [2026-12-31] — TapeMatch: same tapes found among pairs LB says nothing about
