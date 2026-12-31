@@ -13,6 +13,8 @@ Fixed: geocoder: map lookups no longer send a personal contact address, only a n
 Fixed: WTRF login: a connection problem is tried once more, and "login failed" in the post editor says why (backend/forum_poster.py login_error)
 Added: page "Which copy sounds better?" at /listen/: blind A/B of two copies of one tape, 20 shows as a trial; choices go to the new table listening_choices (tools/ab_listen_page.py --prefer, backend/db/listening.py)
 Fixed: listening pages: an excerpt whose two sides turn out not to be lined up (a cut inside it) is no longer shown as matching
+Fixed: LB links and taper credits taken from sentences that say the opposite ('different than', 'from Master Tape' in another sentence, 'these are different recordings', 'All recorded by CB') (BUG-425); not yet applied to the live credits
+Found: WTRF topic 59004 (1987 tour, 'CB master') checked on the audio, 83 pairs: right about LTE, LTB, LTJ and NTF; wrong about Nuremberg LB-755, which is LTB's tape
 
 [2026-12-30] — All scrapers reviewed, fixed and run
 Data: LB release up to LB-16813 applied: 2,142 checksums and 28 new entries; 31 details and 11 setlists corrected from setlist.fm, 1 setlist from bobdylan.com, 2 bootleg titles, 11 TUIT recordings, 200 WTRF topics; 31 setlists written as "01-Song, 02-Song" stored; backup data/backups/losslessbob_preScrapers_20261230_101433.db

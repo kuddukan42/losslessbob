@@ -301,7 +301,8 @@ def mention_has_taper_context(description: str, canonical_taper: str) -> bool:
         pattern = re.compile(
             _TAPER_CONTEXT_PREFIX + r'\b' + re.escape(key) + r'\b', re.IGNORECASE
         )
-        if pattern.search(window):
+        if any(not _QUOTED_SET_RE.search(window[:m.end()][:-len(key)])
+               for m in pattern.finditer(window)):
             return True
     return False
 
@@ -353,7 +354,9 @@ def explicit_credit(description: str, canonical_taper: str) -> bool:
     window = (description or "")[:600]
     for key in _ALIAS_KEYS_BY_CANONICAL.get(canonical_taper, ()):
         alias = r'\b' + re.escape(key) + r'\b'
-        if (re.search(_BOUND_CREDIT_PREFIX + alias, window, re.IGNORECASE)
+        # "All recorded by CB" is an uploader's word about a whole set of discs (LB-08431).
+        if (any(not _QUOTED_SET_RE.search(window[:m.start()])
+                for m in re.finditer(_BOUND_CREDIT_PREFIX + alias, window, re.IGNORECASE))
                 or re.search(_SOURCE_CREDIT_PREFIX + alias + _NOT_GEAR, window, re.IGNORECASE)):
             return True
         for m in re.finditer(r'\ban?\s+' + alias + r'\s+recording\b', window, re.IGNORECASE):

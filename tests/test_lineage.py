@@ -237,3 +237,45 @@ def test_same_recording_verdict_survives_a_denial_of_some_tracks():
         "different recording than LB-3589 based on different crowd at end of d1t3"
     )
     assert refs["same_as_lb"] == [3589]
+
+
+def test_different_than_is_not_same_as():
+    """LB-5477: "same recording as A and B and different than C" links only A and B."""
+    refs = extract_lb_references(
+        "Taper: LTB; same recording as pinkrobert LB-5165 and LB-5246 and different than "
+        "cb LB-0152 based on crowd at begin of d1t1")
+    assert refs["same_as_lb"] == [5165, 5246]
+
+
+def test_uploader_who_cannot_say_is_no_same_as():
+    """LB-10681: "I can't state if this one comes from the same as" claims nothing."""
+    refs = extract_lb_references(
+        "I can't stated if this one comes from the same as described in LB-2371., Anyway; "
+        "same recording as LB-0598 based on same clapping wavs")
+    assert refs["same_as_lb"] == [598]
+
+
+def test_three_way_comparison_of_different_recordings_links_nothing():
+    """LB-6040: every entry named behind the verdict is a different recording."""
+    refs = extract_lb_references(
+        "CD-R Audio from Master Tape > EAC > flac; in 3-way comparison these are different "
+        "recordings based on different crowd at end of d1t8; LB-0152 is warmest; then LTB "
+        "LB-5477 which has slightly more hiss")
+    assert refs["same_as_lb"] == [] and refs["derived_from_lb"] == []
+
+
+def test_match_named_after_the_comparison_stays_same_as():
+    """LB-7414: "this is a sort of close eac match to LB-11641" is a verdict of its own."""
+    refs = extract_lb_references(
+        "in 3-way comparison these are different recordings; LB-0271 is hollow; "
+        "excellent sound; this is a sort of close eac match on d1t2 to ebr LB-11641")
+    assert refs["same_as_lb"] == [11641]
+
+
+def test_from_master_in_another_sentence_is_no_derived_from():
+    """LB-6045: "from Master Tape" describes this entry's own tape, not LB-0163."""
+    refs = extract_lb_references(
+        "Sony WM 6 > CD-R Audio from Master Tape > EAC > flac; warmer sound than LB-0163")
+    assert refs["derived_from_lb"] == []
+    refs = extract_lb_references("this is a copy of LB-0163 with other levels")
+    assert refs["derived_from_lb"] == [163]

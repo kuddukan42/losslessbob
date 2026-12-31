@@ -507,13 +507,19 @@ _BETTER_RE = re.compile(
     re.IGNORECASE,
 )
 _DIFF_RE = re.compile(
-    r'different\s+(?:recording|source|tape|from)|'
+    r'different\s+(?:recording|source|tape|from|than)|'
     r'not\s+the\s+same|'
     # Golden review 3 (LB-14054): "Alternate to LB-2470/..." names a different
     # recording, even when it goes on to say the others share one source.
     r'\balternat(?:e|ive)\s+(?:recording\s+|source\s+|version\s+)?to\b',
     re.IGNORECASE,
 )
+# LB's verdict over several entries at once: "in 3-way comparison these are different
+# recordings based on ...; LB-0152 is warmest; then LTB LB-5477". Every entry named behind
+# it is one of the compared recordings.
+_ALL_DIFFERENT_RE = re.compile(
+    r'\b\d-way\s+comparison,?\s+(?:these|they|all)\s+(?:\w+\s+)?are\s+(?:all\s+)?different\s+'
+    r'recordings\b', re.IGNORECASE)
 _LB_REF_RE = re.compile(r'\bLB-0*(\d+)\b', re.IGNORECASE)
 # Sentence boundary for binding a same/different phrase to the LB refs it talks
 # about. LB descriptions join fields with ", ", so commas are NOT boundaries.
@@ -1833,6 +1839,8 @@ def extract_lb_references(description: str) -> dict:
     LB-1297 ... mentioned on LB-7126" from the uploader does not link LB-7126 when
     LB goes on to say "different recording than LB-7126". Only a direct "same
     recording as LB-n" elsewhere keeps the link (tapes that share some tracks).
+    "In 3-way comparison these are different recordings" refuses every entry named
+    behind it, as same_as and as derived_from.
     """
     mentions: list[list] = []
     same_as: list[int] = []
@@ -1843,6 +1851,13 @@ def extract_lb_references(description: str) -> dict:
 
     refs = list(_LB_REF_RE.finditer(description))
     bounds = [0] + [b.end() for b in _REF_SENTENCE_SPLIT_RE.finditer(description)]
+    verdict = _ALL_DIFFERENT_RE.search(description)
+    if verdict:
+        for r in refs:
+            lo = max(b for b in bounds if b <= r.start())
+            # "...; this is a sort of close eac match to LB-11641" is a verdict of its own.
+            if r.start() > verdict.end() and not _SAME_RE.search(description, lo, r.start()):
+                denied.add(int(r.group(1)))
 
     def _sentence(pos: int) -> tuple[int, int]:
         lo = max(b for b in bounds if b <= pos)
@@ -1888,7 +1903,7 @@ def extract_lb_references(description: str) -> dict:
         clause = re.split(r'[()\n;,]|\.\s', clause)[-1]
         negated = bool(re.search(
             r"\b(?:none|no|not|never|neither|nor|unlike|without|"
-            r"(?:is|was|does|did|has)n'?t)\b",
+            r"cannot|(?:is|was|does|did|has|ca)n'?t)\b",
             clause, re.IGNORECASE,
         ))
         # Golden review 3: "Alternate to LB-a/LB-b" negates same_as *and* derived_from;
@@ -1905,12 +1920,17 @@ def extract_lb_references(description: str) -> dict:
         if same_count > 0 and same_count >= diff_count and not negated and not diff_led:
             if lb_num not in same_as:
                 same_as.append(lb_num)
-        if _DERIVED_RE.search(ctx) and not alternate and lb_num not in derived_from:
+        # "CD-R from Master Tape > flac; different recording than LB-0163": the phrase is
+        # about this entry's own tape, so it has to stand in the reference's sentence.
+        own_hi = _sentence(m.start())[1]
+        if (_DERIVED_RE.search(description, max(own_lo, ctx_start), min(own_hi, ctx_end))
+                and not alternate and lb_num not in derived_from):
             derived_from.append(lb_num)
         if _BETTER_RE.search(ctx) and lb_num not in better_than:
             better_than.append(lb_num)
 
     same_as = [n for n in same_as if n not in denied or n in led_same]
+    derived_from = [n for n in derived_from if n not in denied or n in led_same]
     return {
         "mentions_lb": mentions,
         "same_as_lb": same_as,

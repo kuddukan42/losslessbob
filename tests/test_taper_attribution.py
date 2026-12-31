@@ -1175,3 +1175,12 @@ def test_credits_over_lb_links_do_not_depend_on_families():
             1: "ltf", 4: "romeo", 2: "ltf", 3: "ltf"}
     finally:
         db.close_connection(db_path)
+
+
+def test_all_recorded_by_is_no_credit():
+    """LB-8431: "All recorded by CB" is an uploader's word about a whole set of discs."""
+    from backend.taper_attribution import explicit_credit
+
+    text = "DVD DATA DISC # 3, All recorded by CB, except 8th Oct"
+    assert not explicit_credit(text, "cb")
+    assert explicit_credit("recorded by CB", "cb")

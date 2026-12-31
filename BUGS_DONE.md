@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-425: LB links and taper credits read from sentences that say the opposite
+Status: Fixed
+File(s): backend/db/taper.py,backend/taper_attribution.py
+Reported: 2026-12-30
+Fixed: 2026-12-30
+Root cause: 'same recording as A and different than B' linked B too; 'from Master Tape' anywhere within 200 characters of an LB number counted as 'derived from' that LB (every LTD master of 1987); 'in 3-way comparison these are different recordings' and 'I can't state if' were not read; 'All recorded by CB', an uploader's word about a set of discs, counted as a credit
+Fix: Each wording handled; a 'from master' or 'copy of' phrase must stand in the reference's own sentence. 160 false derived-from links and 18 false same-as links go; on a copy of the live database about 80 credits change and disputes drop from 105 to 80. Live data needs a forced lineage parse and a recompute
+
 BUG-424: TapeMatch families join recordings by different known tapers
 Status: Fixed
 File(s): backend/tapematch_sync.py,tools/tapematch/tapematch
