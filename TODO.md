@@ -1,3 +1,9 @@
+TODO-392: Weak TapeMatch pairs: same tape or not, by ear
+Priority: Medium
+Status: Open
+Added: 2026-12-31
+Description: 78 pairs share a family although the music matches below 0.45 over the show (rest of the 86 in data/tapematch/drift/weak.jsonl). Page with 234 excerpts at http://localhost:5174/listen/weak/ since 2026-12-31, answers in listening_verdicts: 34 pairs line up in three places, 24 in one or two, 20 nowhere. Waits for tj's answers; then, after tj's OK and a backup, split the ones heard as different and confirm the ones heard as the same.
+
 TODO-391: Listening page: which copy of the same tape sounds better
 Priority: Medium
 Status: Open — 2026-12-31: 10 of 20 shows answered; the app's pick score agrees with tj on 6, the scanned quality score on 7. Disagree: 1984-06-03 (tj 6753), 1999-06-25 (3193), 2012-09-04 (10710), 2024-03-09 (15980). Too few to change the picks; compare again when the other 10 are in
