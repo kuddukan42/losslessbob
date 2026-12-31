@@ -252,6 +252,7 @@ losslessbob/
 │   ├── test_overlay_rehome.py # backend/overlay_rehome.py: path guard (collection root/inside/parent/symlink/traversal), link/copy planning, filer manifest, success, failed verify and qBittorrent rollback leave the collection byte-identical, disabled latch (TODO-376)
 │   ├── test_wtrf_repost.py   # backend/wtrf_repost.py + forum_poster.post_reply: retiree selection (age/tag/progress), match kinds, retire keeps the collection byte-identical, in-place seeds never deleted, private LBs held, reply URL found after WTRF's board redirect (TODO-376)
 │   ├── test_wtrf_board.py    # backend/wtrf_board.py: board listing parse, page walk, the ownership gate and resume/rescan
+│   ├── test_route_status.py  # Collection route drift: private LBs belong in the private folder
 │   ├── test_wtrf_topics.py   # backend/wtrf_topics.py: topic -> torrent by seed folder, infohash or repost
 │   ├── test_wtrf_seed.py     # backend/wtrf_seed.py: link parsing/canonicalisation, LB-resolution priority, ambiguity refusal, per-tracker overlay roots
 │   ├── test_tuit_db.py       # backend/db.py: tuit_recordings/tuit_downloads accessors + get_folders_for_lb (TODO-314)

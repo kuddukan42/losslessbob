@@ -8,6 +8,10 @@ from backend.db.library import _year_from_date_str
 from backend.db.pipeline_cache import _norm_folder
 from backend.db_queue import get_write_queue
 
+# Label shown for the private-LB folder (meta ``private_collection_path``), which
+# is filed by status and has no row in collection_mounts.
+PRIVATE_LABEL = "Private LBs"
+
 
 def _mount_label_for_path(disk_path: str, mounts: list[dict]) -> "str | None":
     """Return the label of the mount whose root_path best (longest) matches disk_path.
@@ -62,6 +66,10 @@ def get_collection(db_path=None):
                 "JOIN collection_mounts m ON m.id = r.mount_id"
             ).fetchall()
         }
+        private = conn.execute(
+            "SELECT value FROM meta WHERE key = 'private_collection_path'"
+        ).fetchone()
+    private_root = ((private["value"] if private else "") or "").strip().rstrip("/")
 
     # Build bidirectional map: lb -> [all linked lbs in either direction]
     linked: dict[int, list[int]] = {}
@@ -74,7 +82,8 @@ def get_collection(db_path=None):
     for r in rows:
         d = dict(r)
         d["linked_lbs"] = sorted(linked.get(d["lb_number"], []))
-        d.update(_route_status(d["disk_path"], d.get("date_str"), mounts, routes_by_year))
+        d.update(_route_status(d["disk_path"], d.get("date_str"), mounts, routes_by_year,
+                               private_root, d.get("lb_status")))
         result.append(d)
     return result
 
@@ -84,18 +93,24 @@ def _route_status(
     date_str: "str | None",
     mounts: list[dict],
     routes_by_year: dict[int, str],
+    private_root: str = "",
+    lb_status: "str | None" = None,
 ) -> dict:
     """Classify a folder's disk_path against its year's expected mount routing (TODO-166).
 
     Compares where the folder actually lives (the mount whose root_path is a
     prefix of disk_path) against where its show-year is configured to route
     (collection_routes). Surfaces folders that drifted to a nonstandard location.
+    With a private folder configured, a private LB belongs there whatever its
+    year (as filer.py files it), and a public one does not.
 
     Args:
         disk_path: Absolute folder path from my_collection.
         date_str: The entry's date_str, used to derive the show year.
         mounts: collection_mounts rows (id/label/root_path).
         routes_by_year: year -> expected mount label, from collection_routes.
+        private_root: The configured private-LB folder, or "" if unset.
+        lb_status: The entry's lb_master status.
 
     Returns:
         Dict with:
@@ -113,6 +128,20 @@ def _route_status(
     year = _year_from_date_str(date_str or "")
     actual = _mount_label_for_path(disk_path, mounts) if disk_path else None
     expected = routes_by_year.get(year)
+    if private_root:
+        in_private = _mount_label_for_path(
+            disk_path or "", [{"label": PRIVATE_LABEL, "root_path": private_root}])
+        if in_private:
+            actual = PRIVATE_LABEL
+        # "missing" LBs have no public page either; a copy in the private folder is fine.
+        if lb_status == "private" or (in_private and lb_status == "missing"):
+            return {
+                "route_status": ("ok" if in_private else
+                                 "wrong_mount" if actual else "no_mount"),
+                "route_actual_mount": actual,
+                "route_expected_mount": PRIVATE_LABEL,
+                "route_year": year or None,
+            }
     if not year:
         status = "no_date"
     elif expected is None:

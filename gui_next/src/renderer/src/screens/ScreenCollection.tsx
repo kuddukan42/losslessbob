@@ -178,10 +178,10 @@ function isMisrouted(r: CollectionRow): boolean {
 
 function misroutedReason(r: CollectionRow): string {
   if (r.routeStatus === 'wrong_mount') {
-    return `Filed under "${r.routeActualMount}" but this year routes to "${r.routeExpectedMount}"`
+    return `Filed under "${r.routeActualMount}" but belongs in "${r.routeExpectedMount}"`
   }
   if (r.routeStatus === 'no_mount') {
-    return `Not under any configured mount (this year routes to "${r.routeExpectedMount}")`
+    return `Not under any configured mount (belongs in "${r.routeExpectedMount}")`
   }
   return ''
 }
