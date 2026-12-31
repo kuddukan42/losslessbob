@@ -122,7 +122,7 @@ _progress: dict = {
 _lock = threading.Lock()
 
 _NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
-_USER_AGENT = "LosslessBob-Geocoder/1.0 (tjjenkin42@gmail.com)"
+_USER_AGENT = "LosslessBob-Geocoder/1.0 (no-contact)"
 
 
 def stop() -> None:
