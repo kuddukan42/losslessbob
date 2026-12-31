@@ -16,6 +16,7 @@ Changed: live qBittorrent: WTRF's LB-11815 torrent (topic 53188) seeds again, st
 Posted: WTRF topic 63299 (Up To Me): torrent with the seven good tracks for LB-137, 246, 599, 710 and 738, linked to the five original posts; seeds from MEDIA8/WTRF Seeds (hardlinks), torrent in data/torrents. The request, topic 63298, was deleted by tj
 Posted: WTRF topic 63300 (What Was It You Wanted): request for LB-1430, 1588, 1684, 1746 and 3958, five of the 41 LBs still missing audio (TODO-384)
 Fixed: WTRF topic 63300 and the LB-1684 folder: the track we have is the complete Forever Young, the short original is the missing one; post corrected, track renamed to LB's d1t03_COMPLETE name, problem note and copy_state updated (backup data/backups/copy_state_pre_lb1684_20261231_101845.db)
+Changed: WTRF topic 63300 now asks only for LB-1430, 1588 and 3958; LB-1684 and 1746 lack only a faulty original that LB also lists fixed, so both are marked not needed in wanted_audio.csv and their problem notes (333 tracks in 39 LBs still wanted)
 Fixed: geocoder: map lookups no longer send a personal contact address, only a neutral client name (backend/geocoder.py)
 Fixed: WTRF login: a connection problem is tried once more, and "login failed" in the post editor says why (backend/forum_poster.py login_error)
 Added: page "Which copy sounds better?" at /listen/: blind A/B of two copies of one tape, 20 shows as a trial; choices go to the new table listening_choices (tools/ab_listen_page.py --prefer, backend/db/listening.py)
