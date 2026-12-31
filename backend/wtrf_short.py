@@ -10,6 +10,7 @@ torrent and its overlay again if it did not complete in the meantime.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import time
 from datetime import UTC, datetime
@@ -132,6 +133,13 @@ def sweep(grace_hours: float = GRACE_HOURS, db_path=None) -> dict:
         elif torrent.get("state", "").startswith(("checking", "moving")):
             counts["waiting"] += 1
             continue
+        elif os.path.normpath(torrent.get("save_path") or "") != os.path.dirname(
+                os.path.normpath(row["seed_folder"])):
+            # The client had it before, from another folder: not ours to remove.
+            logger.warning("LB-%05d: already in qBittorrent from %s, left alone",
+                           row["lb_number"], torrent.get("save_path"))
+            fields = {"error": "already in qBittorrent from another folder"}
+            counts["failed"] += 1
         elif torrent.get("progress", 0) >= 1:
             fields = {"error": None}
             counts["done"] += 1

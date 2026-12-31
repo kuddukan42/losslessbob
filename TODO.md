@@ -1,7 +1,7 @@
 TODO-393: Seed the 83 recent WTRF topics that lack only 1-3 pieces
 Priority: Low
-Status: Open
-Added: 2026-12-31
+Status: In Progress — 2026-12-31 tj OK: 82 torrents added (up to 38 days old), 81 at 100% within minutes; LB-11174 waits for one piece, LB-3726 refused (no folder matches). The nightly walk now takes torrents up to 21 days old short by 1-3 pieces and removes unfinished ones at the next run (backend/wtrf_short.py). Left: check the first cleanup on 2027-01-01 12:46
+
 Description: Measured 2026-12-31: 106 WTRF topics are not_seeded because the overlay hashes 1-3 pieces short (a text file differs or is missing, audio complete); 83 of them are recent (topic id 62900 and up). The walk refuses short overlays on purpose since TODO-376 (old swarms never finish them). For fresh topics the missing pieces should come from the swarm in seconds: run tools/wtrf_seed_board.py with --allow-partial-overlay for those topics only, a first few, check each reaches 100%, retire any that does not. Waits for tj's OK; then maybe allow it in the nightly walk for posts younger than two weeks.
 
 TODO-392: Weak TapeMatch pairs: same tape or not, by ear

@@ -61,6 +61,7 @@ def _torrent(folder, days):
 
 def _in_client(rig, progress, state="stalledDL"):
     rig["torrents"].append({"hash": "AA" * 20, "progress": progress, "state": state,
+                            "save_path": str(rig["overlay"].parent),
                             "content_path": str(rig["overlay"])})
 
 
@@ -106,6 +107,14 @@ def test_sweep_waits(rig, hours, state):
     rig["add"]("qbt_added", ws.added_fields(True)["error"], hours=hours)
     _in_client(rig, 0.4, state)
     assert ws.sweep()["waiting"] == 1
+    assert rig["overlay"].exists() and not rig["removed"]
+
+
+def test_sweep_keeps_a_torrent_seeded_from_elsewhere(rig):
+    rig["add"]("qbt_added", ws.added_fields(True)["error"], hours=30)
+    _in_client(rig, 0)
+    rig["torrents"][0]["save_path"] = "/elsewhere"
+    assert ws.sweep()["failed"] == 1
     assert rig["overlay"].exists() and not rig["removed"]
 
 
