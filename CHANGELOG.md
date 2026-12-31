@@ -8,6 +8,7 @@ Data: live database: 14 disputed taper credits confirmed by the audio (four chan
 Added: tools/ab_listen_page.py --name: a "same tape or not" page inside the app at /listen/NAME/, answers stored in listening_verdicts (/api/listening/verdicts); tries up to seven places per show until three excerpts line up
 Changed: listening page: answered pairs disappear, "Show answered" brings them back; the address works without the final slash (TODO-392)
 Data: live databases: tj's first 25 answers applied (20 same, 4 different, 1 unsure): the families of 1993-02-12, 1997-12-11 and 2014-04-01 split in two, no taper credit changed; backups data/backups/losslessbob_preVerdicts392_20261231_122800.db and observations_preVerdicts392_20261231_122800.db (TODO-392)
+Added: GET /api/wtrf/topic_torrents (backend/wtrf_topics.py): which forum topics have their torrent in qBittorrent, 8,844 today; the WTRF skin 0.9.0 uses it to flag topics without an LB number
 
 [2026-12-30] — TUIT and WTRF jobs caught up, timers back on
 Data: first runs since 2026-12-22: 11 TUIT recordings stored, 51 WTRF topics tried, 31 torrents added, all at 100%; no file in LB-Public or LB-Private changed (437,805 compared); backup data/backups/losslessbob_pre_catchup_20261230_100634.db

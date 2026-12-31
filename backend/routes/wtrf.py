@@ -607,6 +607,21 @@ def wtrf_downloads_list() -> Response:
         return jsonify({"error": str(exc)}), 500
 
 
+@bp.route("/api/wtrf/topic_torrents", methods=["GET"])
+def wtrf_topic_torrents() -> Response:
+    """Topics whose torrent is in qBittorrent, for the forum skin's seeding flag.
+
+    Returns:
+        ``{"topics": {topic_id: {lb, state, seeding}}}``.
+    """
+    from backend import wtrf_repost, wtrf_topics
+    try:
+        return jsonify({"topics": wtrf_topics.topic_torrents(wtrf_repost.qbt_torrents())})
+    except Exception as exc:
+        _log.warning("wtrf topic_torrents: %s", exc)
+        return jsonify({"error": str(exc)}), 502
+
+
 # ── WTRF fetch review (TODO-193) — keep these three routes together ───────
 @bp.route("/api/wtrf/review", methods=["GET"])
 def wtrf_review_list() -> Response:

@@ -181,6 +181,7 @@ losslessbob/
 │   ├── wtrf_discovery.py     # TODO-135: finds existing WTRF topics per LB (subject/attachment LB parse) from the board archive or a paced board crawl → scraped_topics/scraped_topic_lbs via the write queue
 │   ├── wtrf_review.py        # TODO-193: curator review of wtrf_downloads rows — list/filter, confirm (resume or add in qBt), reject
 │   ├── qbt_seeding.py        # TODO-330: paced bulk seeding — announce preflight, add paused, batched release thread, per-torrent tracker status
+│   ├── wtrf_topics.py        # Which forum topics have their torrent in qBittorrent (for the WTRF skin)
 │   ├── wtrf_seed.py          # Pasted WTRF topic links → first post → LB number + .torrent attachment → tracker_seed. Also seeds from bare LB numbers (a plain-text round-up paste keeps no hrefs) via the board search; content, not prose, picks between several nominated LBs
 │   ├── ab_clips.py           # Aligned A/B listening clip service (LISTENING §2, TODO-231/232/233)
 │   ├── bobtalk.py            # Locates Olof's curated bobtalk quotes in our audio; scoring, confidence, persistence (TODO-303)
@@ -251,6 +252,7 @@ losslessbob/
 │   ├── test_overlay_rehome.py # backend/overlay_rehome.py: path guard (collection root/inside/parent/symlink/traversal), link/copy planning, filer manifest, success, failed verify and qBittorrent rollback leave the collection byte-identical, disabled latch (TODO-376)
 │   ├── test_wtrf_repost.py   # backend/wtrf_repost.py + forum_poster.post_reply: retiree selection (age/tag/progress), match kinds, retire keeps the collection byte-identical, in-place seeds never deleted, private LBs held, reply URL found after WTRF's board redirect (TODO-376)
 │   ├── test_wtrf_board.py    # backend/wtrf_board.py: board listing parse, page walk, the ownership gate and resume/rescan
+│   ├── test_wtrf_topics.py   # backend/wtrf_topics.py: topic -> torrent by seed folder, infohash or repost
 │   ├── test_wtrf_seed.py     # backend/wtrf_seed.py: link parsing/canonicalisation, LB-resolution priority, ambiguity refusal, per-tracker overlay roots
 │   ├── test_tuit_db.py       # backend/db.py: tuit_recordings/tuit_downloads accessors + get_folders_for_lb (TODO-314)
 │   ├── test_tuit_upload.py   # backend/tuit_upload.py, tuit_api.py, tuit_media.py: field maps, folder scan, catalogue check, blockers, reply handling, clip + spectrogram (TODO-343)
@@ -2481,6 +2483,7 @@ The latter two are always read-only (`_DBEDIT_READONLY_DBS` in `app.py`) — wri
 | Method | Route | Description |
 |--------|-------|-------------|
 | POST | `/api/wtrf/fetch_torrent` | Search WTRF for a torrent matching a single LB entry and download it. |
+| GET | `/api/wtrf/topic_torrents` | Forum topics whose torrent is in qBittorrent (`backend/wtrf_topics.py`), for the WTRF skin's seeding flag on topics without an LB number. `{topics: {topic_id: {lb, state, seeding}}}`; 502 when qBittorrent is unreachable. |
 | GET | `/api/wtrf/downloads` | List `wtrf_downloads` records, optionally filtered by `lb_number`. |
 | GET | `/api/wtrf/review?filter=` | Latest wtrf_downloads row per LB with parsed signals and tied candidates, filter tabs + counts (TODO-193). |
 | POST | `/api/wtrf/review/<int:download_id>/confirm` | Resume a paused qBt add, or download the chosen topic's torrent and add it. |
