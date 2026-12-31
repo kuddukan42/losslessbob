@@ -1,6 +1,6 @@
 TODO-391: Listening page: which copy of the same tape sounds better
 Priority: Medium
-Status: Open
+Status: Open — 2026-12-31: 10 of 20 shows answered; the app's pick score agrees with tj on 6, the scanned quality score on 7. Disagree: 1984-06-03 (tj 6753), 1999-06-25 (3193), 2012-09-04 (10710), 2024-03-09 (15980). Too few to change the picks; compare again when the other 10 are in
 Added: 2026-12-30
 Description: Trial of 20 shows, OK by tj on 2026-12-30: tools/ab_listen_page.py --prefer 20 -> http://localhost:5174/listen/, choices in listening_choices. A blind A/B: LB numbers, ratings and the app's own favourite show only after the choice. Candidates are pairs with whole-show corr >= 0.8 whose stored quality metrics differ most; kept only if the finished excerpts differ by 3 dB in a band or 0.3 in left/right correlation. About 100 of 1,375 tape groups differ by 3 dB or more, so the whole job is some 100 shows. After tj's answers: compare them with show_picks, then decide whether a choice should count in the recommendation (concert_ranker/picks.py) and whether to build the other 80.
 
