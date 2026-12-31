@@ -1,3 +1,9 @@
+TODO-393: Seed the 83 recent WTRF topics that lack only 1-3 pieces
+Priority: Low
+Status: Open
+Added: 2026-12-31
+Description: Measured 2026-12-31: 106 WTRF topics are not_seeded because the overlay hashes 1-3 pieces short (a text file differs or is missing, audio complete); 83 of them are recent (topic id 62900 and up). The walk refuses short overlays on purpose since TODO-376 (old swarms never finish them). For fresh topics the missing pieces should come from the swarm in seconds: run tools/wtrf_seed_board.py with --allow-partial-overlay for those topics only, a first few, check each reaches 100%, retire any that does not. Waits for tj's OK; then maybe allow it in the nightly walk for posts younger than two weeks.
+
 TODO-392: Weak TapeMatch pairs: same tape or not, by ear
 Priority: Medium
 Status: Open — 2026-12-31: 25 of 78 answered: 20 same, 4 different (2337-10411, 10411-15290, 5243-12433, 11369-11388), 1 unsure (5243-7305). Dry run of tools/_verdicts.py + _sync388.py on copies: three families split in two, 13 recordings, no taper credit changes. APPLIED with tj's OK 2026-12-31 (pairs.human_judgment; backups *_preVerdicts392_20261231_122800.db). Left: the other 53 pairs
