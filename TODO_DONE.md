@@ -2,6 +2,20 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-136: Post editor form for existing WTRF posts
+Priority: Low
+Status: Done
+Added: 2026-06-10
+Closed: 2026-12-30
+Description: Add a UI form to edit the subject and body of a WTRF forum topic that was
+previously posted through the app (or discovered via TODO-135 scraper). The backend
+already has the topic_url stored in forum_posts; use SMF's edit-post endpoint (POST to
+index.php?action=post2 with the existing msg ID and sa=useredit or equivalent). The GUI
+should surface this as an "Edit post…" action on the forum post history entry for an LB
+entry — pre-populate subject/body from a scrape of the existing topic, allow editing in a
+textarea, then submit. Depends on TODO-135 for posts not originally made through this app.
+Live edit of a WTRF post through the app confirmed working by tj on 2026-12-30.
+
 TODO-389: tapematch: run the 184 dates that have no result
 Priority: High
 Status: Done
