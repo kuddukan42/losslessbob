@@ -19,6 +19,7 @@ Fixed: WTRF topic 63300 and the LB-1684 folder: the track we have is the complet
 Changed: WTRF topic 63300 now asks only for LB-1430, 1588 and 3958; LB-1684 and 1746 lack only a faulty original that LB also lists fixed, so both are marked not needed in wanted_audio.csv and their problem notes (333 tracks in 39 LBs still wanted)
 Added: live collection: LB-1430 (25 tracks) and LB-1588 (19 tracks), which had no audio, filled from strophob's WTRF torrents (topics 63310, 63311); all match LB's MD5s and decode; both torrents seed from MEDIA8/WTRF Seeds (hardlinks, files locked); 48 rows added to copy_state (backup data/backups/copy_state_pre_strophob_20261231_103403.db)
 Changed: LB-1631 marked not needed (only the cut Saving Grace is missing); wanted audio is 288 tracks in 36 LBs; WTRF topic 63300 now asks only for LB-3958, with a thank-you reply
+Posted: LB-11187, 14849, 14857, 14884 and 14923 added to WTRF request 63300 (with LB-3958); none is on WTRF complete: topics 62774 and 62778 lack the same tracks, 50248 holds LB-11155's 16-bit files
 Fixed: geocoder: map lookups no longer send a personal contact address, only a neutral client name (backend/geocoder.py)
 Fixed: WTRF login: a connection problem is tried once more, and "login failed" in the post editor says why (backend/forum_poster.py login_error)
 Added: page "Which copy sounds better?" at /listen/: blind A/B of two copies of one tape, 20 shows as a trial; choices go to the new table listening_choices (tools/ab_listen_page.py --prefer, backend/db/listening.py)
