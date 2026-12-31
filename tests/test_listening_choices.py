@@ -74,3 +74,4 @@ def test_named_page_is_served(client, tmp_path):
     folder.mkdir(parents=True)
     (folder / "index.html").write_text("weak")
     assert client.get("/listen/weak/").data == b"weak"
+    assert client.get("/listen/weak").headers["Location"] == "/listen/weak/"

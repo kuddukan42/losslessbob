@@ -12,6 +12,7 @@ from flask import (
     Blueprint,
     Response,
     jsonify,
+    redirect,
     request,
     send_from_directory,
 )
@@ -682,6 +683,8 @@ def listen_page(filename: str) -> Response:
     from werkzeug.exceptions import NotFound
 
     from backend.paths import DATA_DIR
+    if re.fullmatch(r"[a-z0-9-]+", filename):  # a page's name: its clips need the "/"
+        return redirect(f"/listen/{filename}/")
     if filename.endswith("/"):  # /listen/<name>/, from --name
         filename += "index.html"
     try:
