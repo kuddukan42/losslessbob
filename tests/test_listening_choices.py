@@ -55,3 +55,22 @@ def test_page_is_served_and_stays_in_its_folder(client, tmp_path):
     (tmp_path / "exports" / "secret.txt").write_text("no")
     assert client.get("/listen/").data == b"hello"
     assert client.get("/listen/../secret.txt").status_code == 404
+
+
+def test_verdict_is_stored_replaced_and_taken_back(client):
+    url = "/api/listening/verdicts"
+    assert client.post(url, json={**PAIR, "verdict": "same", "note": "claps"}).status_code == 200
+    client.post(url, json={**PAIR, "lb_a": 3431, "lb_b": 3455, "verdict": "different"})
+    (row,) = client.get(url).get_json()["verdicts"]
+    assert (row["lb_a"], row["lb_b"], row["verdict"], row["note"]) == (3431, 3455, "different", "")
+    assert client.post(url, json={**PAIR, "verdict": "maybe"}).status_code == 400
+    assert client.post(url, json=PAIR).status_code == 400
+    assert client.delete(url, json=PAIR).status_code == 200
+    assert client.get(url).get_json()["verdicts"] == [] == _choices(client)
+
+
+def test_named_page_is_served(client, tmp_path):
+    folder = tmp_path / "exports" / "ab_prefer" / "weak"
+    folder.mkdir(parents=True)
+    (folder / "index.html").write_text("weak")
+    assert client.get("/listen/weak/").data == b"weak"

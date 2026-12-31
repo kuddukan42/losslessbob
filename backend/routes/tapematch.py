@@ -682,6 +682,8 @@ def listen_page(filename: str) -> Response:
     from werkzeug.exceptions import NotFound
 
     from backend.paths import DATA_DIR
+    if filename.endswith("/"):  # /listen/<name>/, from --name
+        filename += "index.html"
     try:
         return send_from_directory(str(DATA_DIR / "exports" / "ab_prefer"), filename)
     except NotFound:
@@ -707,6 +709,28 @@ def listening_choices() -> Response:
             database.set_listening_choice(
                 str(body["date"]), lb_a, lb_b,
                 None if preferred is None else int(preferred), str(body.get("note") or ""))
+    except (KeyError, TypeError, ValueError) as exc:
+        return jsonify({"ok": False, "error": f"bad request: {exc}"}), 400
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/listening/verdicts", methods=["GET", "POST", "DELETE"])
+def listening_verdicts() -> Response:
+    """List, store or forget whether two recordings are the same tape.
+
+    POST body: ``{date, lb_a, lb_b, verdict, note?}``, verdict one of ``same``,
+    ``different``, ``unsure``. DELETE body: ``{lb_a, lb_b}``.
+    """
+    if request.method == "GET":
+        return jsonify({"verdicts": database.get_listening_verdicts()})
+    body = request.get_json(silent=True) or {}
+    try:
+        lb_a, lb_b = int(body["lb_a"]), int(body["lb_b"])
+        if request.method == "DELETE":
+            database.delete_listening_verdict(lb_a, lb_b)
+        else:
+            database.set_listening_verdict(
+                str(body["date"]), lb_a, lb_b, body["verdict"], str(body.get("note") or ""))
     except (KeyError, TypeError, ValueError) as exc:
         return jsonify({"ok": False, "error": f"bad request: {exc}"}), 400
     return jsonify({"ok": True})

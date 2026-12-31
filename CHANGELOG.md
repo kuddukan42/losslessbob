@@ -3,6 +3,9 @@ Changed: TapeMatch sync also joins pairs LB says nothing about when the music ma
 Fixed: TapeMatch sync: the families step takes 8 seconds instead of minutes; it read config.yaml again several times per date (backend/tapematch_sync.py)
 Data: live databases: scores imported and synced, 9,741 -> 9,472 recording families, none split; taper credits 8,407 -> 8,445, disputes 79 -> 82; backups data/backups/losslessbob_preSilent388_20261231_045008.db and observations_preSilent388_20261231_045008.db
 Found: disputed taper credits (TODO-339): all 135 unmeasured pairs behind the 79 disputes compared; CB's 1986 tapes are LTD's masters, 14 other disputes are decided by the audio, 45 are not
+Changed: taper credits: CB and LTD are one person (tj), so CB's credits are stored under LTD (backend/taper_attribution.py SAME_PERSON). LB's bare "cb" still gives way to another taper stated for the same tape (TODO-339)
+Data: live database: 14 disputed taper credits confirmed by the audio (four changed: LB-1234 ltf, 12998 and 15144 net taper a, 15087 net taper m) and 91 CB credits moved; disputes 82 -> 46, credits 8,445 -> 8,444 (LB-16074 had only a disputed guess); backup data/backups/losslessbob_preCbLtd_20261231_104832.db
+Added: tools/ab_listen_page.py --name: a "same tape or not" page inside the app at /listen/NAME/, answers stored in listening_verdicts (/api/listening/verdicts); tries up to seven places per show until three excerpts line up
 
 [2026-12-30] — TUIT and WTRF jobs caught up, timers back on
 Data: first runs since 2026-12-22: 11 TUIT recordings stored, 51 WTRF topics tried, 31 torrents added, all at 100%; no file in LB-Public or LB-Private changed (437,805 compared); backup data/backups/losslessbob_pre_catchup_20261230_100634.db

@@ -31,6 +31,14 @@ const id=j=>`${j.date} LB-${j.lb_a} / LB-${j.lb_b}`;
 if(PREFER){document.title=document.querySelector('h1').textContent='Which copy sounds better?';
  document.getElementById('blind').hidden=false;document.getElementById('copy').hidden=true;
  document.getElementById('kept').textContent='Your choices are saved in the app.'}
+const STORE=!PREFER&&location.pathname.startsWith('/listen/'),VERDICTS='/api/listening/verdicts';
+const CODE={'Same tape':'same','Different':'different','Not sure':'unsure'};
+if(STORE)document.getElementById('kept').textContent='Your answers are saved in the app.';
+async function store(j,v,state){if(!STORE||(!v.v&&!v.sent))return;state.textContent='Saving…';
+ try{const r=await fetch(VERDICTS,{method:v.v?'POST':'DELETE',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({date:j.date,lb_a:j.lb_a,lb_b:j.lb_b,verdict:CODE[v.v],note:v.n||''})});
+  if(!r.ok)throw 0;v.sent=!!v.v;state.textContent=v.v?'Saved':'';save()}
+ catch{state.textContent='Not saved: is the app running?'}}
 const save=()=>{localStorage.setItem(KEY,JSON.stringify(saved));
  document.getElementById('count').textContent=`${jobs.filter(j=>(saved[id(j)]||{}).v).length} of ${jobs.length} decided`};
 let ctx=null;const waiting={},sounds={};
@@ -103,10 +111,17 @@ for(const j of jobs){if(!PREFER&&j.group!==group){group=j.group;main.append(el('
  card.append(el('small',{textContent:`Measured: whole-show match ${j.corr==null?'unknown':j.corr.toFixed(2)}, excerpts ${m.length?m.join(', '):'none'}${sp.length?`, B speed differs by ${sp.map(x=>x+'%').join(', ')} (corrected here)`:''}. 1 = identical audio.`}));
  const opts=['Same tape','Different','Not sure'].map(t=>el('button',{textContent:t}));
  const draw=()=>opts.forEach(b=>b.setAttribute('aria-pressed',String(v.v===b.textContent)));
- opts.forEach(b=>b.onclick=()=>{v.v=v.v===b.textContent?'':b.textContent;draw();save()});draw();
+ opts.forEach(b=>b.onclick=()=>{v.v=v.v===b.textContent?'':b.textContent;draw();save();store(j,v,state)});draw();
+ const state=el('span',{className:'dim'});state.setAttribute('role','status');
  const note=el('input',{value:v.n||'',placeholder:'Note'});note.setAttribute('aria-label','Note');note.oninput=()=>{v.n=note.value;save()};
- card.append(el('div',{className:'row'},...opts,note));main.append(card)}
-if(PREFER)restore();else save();
+ note.onchange=()=>{if(v.v)store(j,v,state)};
+ cards[pairKey(j.lb_a,j.lb_b)]={v,note,draw};
+ card.append(el('div',{className:'row'},...opts,note,state));main.append(card)}
+async function restoreVerdicts(){try{const r=await fetch(VERDICTS);if(!r.ok)throw 0;
+  for(const c of (await r.json()).verdicts){const k=cards[pairKey(c.lb_a,c.lb_b)];if(!k)continue;
+   k.v.v=Object.keys(CODE).find(t=>CODE[t]===c.verdict);k.v.sent=true;k.v.n=k.note.value=c.note;k.draw()}save()}
+ catch{document.getElementById('kept').textContent='Answers can’t be saved: start the app and reload.'}}
+if(PREFER)restore();else{save();if(STORE)restoreVerdicts()}
 document.getElementById('copy').onclick=async e=>{const t=jobs.map(j=>[id(j),saved[id(j)]]).filter(([,v])=>v.v||v.n).map(([k,v])=>`${k}: ${v.v||'-'}${v.n?' ('+v.n+')':''}`).join('\n');
  try{await navigator.clipboard.writeText(t)}catch{prompt('Copy this:',t)}e.target.textContent='Copied'};
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!cur)return;

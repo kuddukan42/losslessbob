@@ -12,6 +12,8 @@ Usage:
   .venv/bin/python3 tools/ab_listen_page.py --prefer 20
       # the 20 shows whose copies of one tape sound most different: which is better?
       # Open http://localhost:5174/listen/ so the app stores the choices.
+  .venv/bin/python3 tools/ab_listen_page.py --name weak --workers 1 1978-06-20:6548:1234 ...
+      # same tape or not, at http://localhost:5174/listen/weak/; verdicts stored in the app
 """
 from __future__ import annotations
 
@@ -62,6 +64,7 @@ SERIES_PAIRS = (
     ("1995-03-16", 1618, 5768), ("1995-03-16", 556, 5768), ("1995-03-16", 556, 1618),
 )
 POSITIONS = (0.2, 0.5, 0.8)
+SPARE_POSITIONS = (0.35, 0.65, 0.1, 0.9)  # --name: tried until three excerpts line up
 CLIP_SEC = 24
 ALIGN_SR = 4000
 TEMPLATE_SEC = 3.0
@@ -188,10 +191,12 @@ class Recording:
 def build_pair(job: dict) -> dict:
     """Cut the excerpts of one pair and return the job with its clips added."""
     tmp = Path(tempfile.mkdtemp(prefix="ab_listen_", dir=audio_tmp_dir()))
-    job["clips"] = []
+    job["clips"], loose = [], []
     try:
         a, b = (Recording(*job[side]) for side in ("rec_a", "rec_b"))
-        for pos in POSITIONS:
+        for pos in (*POSITIONS, *(SPARE_POSITIONS if job.get("spare") else ())):
+            if len(job["clips"]) == len(POSITIONS):
+                break
             # By elapsed time: one recording may simply hold more songs.
             into_show = pos * min(a.perf, b.perf)
             at, guess = a.head + into_show, b.head + into_show
@@ -226,10 +231,15 @@ def build_pair(job: dict) -> dict:
             # decoded audio lets A and B run on one clock.
             name = f"{job['date']}_{job['lb_a']}-{job['lb_b']}_{int(pos * 100)}.js"
             (Path(job["out"]) / name).write_text(f"clip({json.dumps(name)},{json.dumps(sounds)})")
-            job["clips"].append({"src": name, "at": round(at), "tone": diff["tone"],
-                                 "stereo": diff["stereo"],
-                                 "match": round(corr, 2) if matched else None,
-                                 "speed": round((factor - 1) * 100, 2) if matched else None})
+            into = loose if job.get("spare") and not matched else job["clips"]
+            into.append({"src": name, "at": round(at), "tone": diff["tone"],
+                         "stereo": diff["stereo"],
+                         "match": round(corr, 2) if matched else None,
+                         "speed": round((factor - 1) * 100, 2) if matched else None})
+        for clip in loose[max(0, len(POSITIONS) - len(job["clips"])):]:
+            (Path(job["out"]) / clip["src"]).unlink()
+        job["clips"] += loose[:max(0, len(POSITIONS) - len(job["clips"]))]
+        job["clips"].sort(key=lambda c: c["at"])
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError,
             ab_clips.AbClipError) as exc:
         job["error"] = f"{type(exc).__name__}: {exc}"[:300]
@@ -344,20 +354,25 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--prefer", type=int, metavar="N",
                     help="page for choosing the better-sounding copy, N shows")
+    ap.add_argument("--name", help="page for DATE:LB:LB pairs in the app, at /listen/NAME/")
+    ap.add_argument("--title", default="Chosen pairs", help="heading above those pairs")
     args = ap.parse_args()
-    out = PREFER_DIR if args.prefer else OUT_DIR
+    if args.name and (not args.pairs or args.prefer or not re.fullmatch(r"[a-z0-9-]+", args.name)):
+        ap.error("--name needs DATE:LB:LB pairs and a name of a-z, 0-9 and -")
+    out = PREFER_DIR / args.name if args.name else PREFER_DIR if args.prefer else OUT_DIR
     if args.prefer:
         pairs = prefer_pairs(args.prefer * 2)  # spare ones: some differ less than measured
     elif args.pairs:
         split = [p.split(":") for p in args.pairs]
-        pairs = [(d, int(a), int(b), "Chosen pairs") for d, a, b in split]
+        pairs = [(d, int(a), int(b), args.title) for d, a, b in split]
     else:
         queue = json.loads(QUEUE.read_text())["queues"]["lb_error_candidate"]
         pairs = [(r["concert_date"], r["lb_a"], r["lb_b"],
                   "LB says different, the audio matches (TODO-336)") for r in queue]
         pairs += [(*p, "Same tape or not? Two open dates (TODO-234)") for p in SERIES_PAIRS]
     out.mkdir(parents=True, exist_ok=True)
-    todo = [{**j, "out": str(out), "prefer": bool(args.prefer)} for j in load_jobs(pairs)]
+    todo = [{**j, "out": str(out), "prefer": bool(args.prefer),
+             "spare": bool(args.name)} for j in load_jobs(pairs)]
     with ProcessPoolExecutor(args.workers, mp_context=get_context("fork")) as pool:
         jobs = []
         for job in pool.map(build_pair, todo):
@@ -371,7 +386,7 @@ def main() -> int:
                 job["app"] = app_choice(job)
                 job["lr_a"], job["lr_b"] = (channel_match(job[s]) for s in ("lb_a", "lb_b"))
             jobs.append({k: v for k, v in job.items()
-                         if k not in ("out", "prefer") and not k.startswith("rec_")})
+                         if k not in ("out", "prefer", "spare") and not k.startswith("rec_")})
     if args.prefer:
         jobs = jobs[:args.prefer]
         wanted = {c["src"] for j in jobs for c in j["clips"]}

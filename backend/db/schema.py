@@ -54,6 +54,7 @@ USER_TABLES = (
     "collection_mounts",
     "collection_routes",
     "listening_choices",
+    "listening_verdicts",
     "quality_scans",
     "quality_recording_metrics",
     "quality_recording_scores",
@@ -1222,6 +1223,19 @@ CREATE TABLE IF NOT EXISTS listening_choices (
     lb_b         INTEGER NOT NULL,
     concert_date TEXT NOT NULL,
     preferred_lb INTEGER,
+    note         TEXT NOT NULL DEFAULT '',
+    decided_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (lb_a, lb_b),
+    CHECK (lb_a < lb_b)
+);
+
+-- listening_verdicts: the user's own "same tape or not" answers from the A/B page
+-- (tools/ab_listen_page.py --name). Nothing reads them into the families by itself.
+CREATE TABLE IF NOT EXISTS listening_verdicts (
+    lb_a         INTEGER NOT NULL,
+    lb_b         INTEGER NOT NULL,
+    concert_date TEXT NOT NULL,
+    verdict      TEXT NOT NULL CHECK (verdict IN ('same', 'different', 'unsure')),
     note         TEXT NOT NULL DEFAULT '',
     decided_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (lb_a, lb_b),

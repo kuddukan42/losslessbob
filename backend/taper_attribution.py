@@ -108,6 +108,10 @@ _FIRST_NAMES = frozenset({"steve", "jonathan", "elliot", "sebastian", "alejandro
 # recording unless the text states it (TODO-339).
 SOURCE_HANDLES = frozenset({"cb", "jf", "pl", "mk", "gs", "sm"})
 
+# Two names of one person (tj, 2026-12-31): credits are stored under the second. Not an
+# alias, because LB's bare "cb" stays a label that yields to another series taper.
+SAME_PERSON = {"cb": "ltd"}
+
 # "lta 48k", "LTA remaster" and "transfer by lta" name the person who made that transfer
 # (some 85 entries, most of them "taper: unknown"). LTA the taper counts only when stated.
 _TRANSFER_HANDLES = frozenset({"lta"})
@@ -971,11 +975,13 @@ def _propagate_strong(
         # name that only labels a tape ("cb master", "Holy Grail recording", "JT series").
         # On the same recording the label gives way.
         strong = [(lb, t) for lb, t in confirmed if attrs[lb].get("stated")
-                  or attrs[lb]["confirmed_at"] or _SERIES_CODE_RE.match(t)]
+                  or attrs[lb]["confirmed_at"]
+                  or (_SERIES_CODE_RE.match(t) and not attrs[lb].get("label"))]
         if strong and len(strong) < len(confirmed) and len({t for _, t in confirmed}) > 1:
             keep = {t for _, t in strong}
             for lb, taper in confirmed:
-                if (lb, taper) not in strong and taper not in keep:
+                if (lb, taper) not in strong and (
+                        taper not in keep or (attrs[lb].get("label") and len(keep) > 1)):
                     del attrs[lb]
             confirmed = [(lb, t) for lb, t in confirmed if lb in attrs]
         confirmed_tapers = {t for _, t in confirmed}
@@ -1280,6 +1286,10 @@ def _compute_layers01(
     attrs = _layer0_seed(lineage_rows, _db._TAPER_UNIVERSE)
     rejects, unresolved = _apply_confirmations(attrs, confirmations)
     _apply_rejects(attrs, rejects)
+    for row in attrs.values():
+        if row["taper"] in SAME_PERSON:
+            row["taper"], row["label"] = SAME_PERSON[row["taper"]], True
+    rejects = {lb: SAME_PERSON.get(taper, taper) for lb, taper in rejects.items()}
 
     on_edges = {lb for members in fam_members.values() for lb in members}
     on_edges.update(same_as_adj, derived_from_adj)
@@ -1468,7 +1478,7 @@ def _resolve_taper(conn: sqlite3.Connection, lb: int, taper: str | None) -> str:
                 f"LB-{lb} has no existing attribution and no taper was supplied"
             )
         resolved = existing["taper_normalised"]
-    return resolved
+    return SAME_PERSON.get(resolved, resolved)
 
 
 def confirm(lb: int, taper: str | None = None, db_path: str | None = None,

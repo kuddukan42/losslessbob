@@ -79,6 +79,15 @@ def test_a_tape_label_gives_way_to_a_statement():
     assert attrs[1]["taper"] == "ltd" and attrs[1]["tier"] == "propagated"
 
 
+def test_cb_label_under_ltds_name_still_yields_to_the_nearest_statement():
+    attrs = {lb: taper_attribution._row(t, "confirmed", [])
+             for lb, t in ((1, "ltd"), (2, "net taper b"), (9, "ltd"))}
+    attrs[1]["label"] = True                           # "cb master"; CB is LTD
+    links = {1: [2], 2: [1, 3], 3: [2, 4], 4: [3, 9], 9: [4]}
+    taper_attribution._propagate_strong(attrs, {}, {}, links, {})
+    assert attrs[1]["taper"] == "net taper b" and attrs[9]["taper"] == "ltd"
+
+
 def test_two_statements_stand_and_the_nearest_is_copied():
     attrs = _fill({1: ("ltd", True), 5: ("ltj", True)}, [(1, 2), (2, 3), (3, 4), (4, 5)])
     assert attrs[1]["taper"] == "ltd" and attrs[5]["taper"] == "ltj"

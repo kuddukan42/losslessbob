@@ -2062,8 +2062,11 @@ from backend.db.library import (  # re-export (TODO-369 S2)
 )
 from backend.db.listening import (  # re-export
     delete_listening_choice,
+    delete_listening_verdict,
     get_listening_choices,
+    get_listening_verdicts,
     set_listening_choice,
+    set_listening_verdict,
 )
 from backend.db.mounts import (  # re-export (TODO-369 S2)
     add_collection_mount,
