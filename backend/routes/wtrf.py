@@ -454,7 +454,9 @@ def _wtrf_edit_session(topic_url: str):
         return None, (jsonify({"ok": False, "error": "WTRF credentials not set"}), 400)
     session = forum_poster._get_session(user, pw)
     if session is None:
-        return None, (jsonify({"ok": False, "error": "WTRF login failed"}), 502)
+        reason = forum_poster.login_error()
+        msg = f"WTRF login failed: {reason}" if reason else "WTRF login failed"
+        return None, (jsonify({"ok": False, "error": msg}), 502)
     return session, None
 
 

@@ -10,6 +10,7 @@ Changed: live qBittorrent: WTRF's LB-11815 torrent (topic 53188) seeds again, st
 Posted: WTRF topic 63299 (Up To Me): torrent with the seven good tracks for LB-137, 246, 599, 710 and 738, linked to the five original posts; seeds from MEDIA8/WTRF Seeds (hardlinks), torrent in data/torrents. The request, topic 63298, was deleted by tj
 Posted: WTRF topic 63300 (What Was It You Wanted): request for LB-1430, 1588, 1684, 1746 and 3958, five of the 41 LBs still missing audio (TODO-384)
 Fixed: geocoder: map lookups no longer send a personal contact address, only a neutral client name (backend/geocoder.py)
+Fixed: WTRF login: a connection problem is tried once more, and "login failed" in the post editor says why (backend/forum_poster.py login_error)
 
 [2026-12-30] — All scrapers reviewed, fixed and run
 Data: LB release up to LB-16813 applied: 2,142 checksums and 28 new entries; 31 details and 11 setlists corrected from setlist.fm, 1 setlist from bobdylan.com, 2 bootleg titles, 11 TUIT recordings, 200 WTRF topics; 31 setlists written as "01-Song, 02-Song" stored; backup data/backups/losslessbob_preScrapers_20261230_101433.db

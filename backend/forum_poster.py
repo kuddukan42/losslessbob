@@ -5,6 +5,8 @@ exist before posting is enabled.  Login uses an HTTP session via requests +
 BeautifulSoup to scrape the hidden SMF form fields required for each post.
 """
 import logging
+import threading
+import time
 from pathlib import Path
 
 import requests
@@ -115,8 +117,21 @@ def _find_newest_topic(board_resp: requests.Response, subject: str | None = None
 # Login
 # ---------------------------------------------------------------------------
 
+_LOGIN_TRIES = 2
+_LOGIN_RETRY_WAIT = 2.0
+_login_state = threading.local()
+
+
+def login_error() -> str:
+    """Why this thread's last ``_get_session`` call returned None ('' if it worked)."""
+    return getattr(_login_state, "error", "")
+
+
 def _get_session(username: str, password: str) -> requests.Session | None:
     """Log in and return an authenticated requests.Session.
+
+    A connection problem (timeout, dropped connection, 5xx) is tried once more;
+    a refused login is not. ``login_error()`` gives the reason after a None.
 
     Args:
         username: Forum username.
@@ -125,52 +140,75 @@ def _get_session(username: str, password: str) -> requests.Session | None:
     Returns:
         Authenticated Session, or None if login failed.
     """
+    _login_state.error = ""
+    for attempt in range(1, _LOGIN_TRIES + 1):
+        try:
+            session, error = _login_once(username, password)
+        except requests.RequestException as exc:
+            logger.warning("WTRF login attempt %d: %s", attempt, exc)
+            _login_state.error = f"the forum did not answer ({type(exc).__name__})"
+            if attempt < _LOGIN_TRIES:
+                time.sleep(_LOGIN_RETRY_WAIT)
+            continue
+        except Exception as exc:
+            logger.error("WTRF login error: %s", exc)
+            _login_state.error = str(exc)
+            return None
+        _login_state.error = error
+        if session is None:
+            logger.warning("WTRF login failed for user %s (%s)", username, error)
+        return session
+    return None
+
+
+def _login_once(username: str, password: str) -> tuple[requests.Session | None, str]:
+    """One login attempt.
+
+    Returns:
+        ``(session, "")``, or ``(None, reason)`` when the forum refused it.
+
+    Raises:
+        requests.RequestException: The forum could not be reached or answered 5xx.
+    """
     session = requests.Session()
     session.headers["User-Agent"] = (
         "Mozilla/5.0 (X11; Linux x86_64; rv:126.0) Gecko/20100101 Firefox/126.0"
     )
-    try:
-        login_page = session.get(f"{FORUM_BASE}/index.php?action=login", timeout=15)
-        soup = BeautifulSoup(login_page.text, "lxml")
+    login_page = session.get(f"{FORUM_BASE}/index.php?action=login", timeout=15)
+    if login_page.status_code >= 500:
+        login_page.raise_for_status()
+    soup = BeautifulSoup(login_page.text, "lxml")
 
-        payload = {
-            "user": username,
-            "passwrd": password,
-            "cookieneverexp": "0",
-            "cookielength": "-1",
-        }
-        login_form = soup.find("form", attrs={"action": lambda v: v and "login2" in v})
-        if login_form:
-            for inp in login_form.find_all("input", {"type": "hidden"}):
-                name = inp.get("name")
-                if name:
-                    payload[name] = inp.get("value", "")
+    payload = {
+        "user": username,
+        "passwrd": password,
+        "cookieneverexp": "0",
+        "cookielength": "-1",
+    }
+    login_form = soup.find("form", attrs={"action": lambda v: v and "login2" in v})
+    if login_form:
+        for inp in login_form.find_all("input", {"type": "hidden"}):
+            name = inp.get("name")
+            if name:
+                payload[name] = inp.get("value", "")
 
-        r = session.post(_LOGIN_URL, data=payload, timeout=15)
+    r = session.post(_LOGIN_URL, data=payload, timeout=15)
+    if r.status_code >= 500:
+        r.raise_for_status()
 
-        # This forum returns HTTP 200 with an empty body on successful login;
-        # the final URL stays at login2.  Detect failure by absence of the
-        # SMF auth cookie rather than by redirect destination.
-        smf_cookies = [k for k in session.cookies.keys() if k.lower().startswith("smfcookie")]
-        if not smf_cookies:
-            # Fallback: also accept a redirect away from the login page as success.
-            login_page_url = f"{FORUM_BASE}/index.php?action=login"
-            if r.url.startswith(login_page_url) and "login2" not in r.url:
-                logger.warning("WTRF login failed for user %s (redirected back to login)", username)
-                return None
-            if "incorrect password" in r.text.lower():
-                logger.warning("WTRF login failed for user %s (incorrect password in body)", username)
-                return None
-            if not smf_cookies:
-                logger.warning("WTRF login failed for user %s (no SMF auth cookie set)", username)
-                return None
-
+    # This forum returns HTTP 200 with an empty body on successful login;
+    # the final URL stays at login2.  Detect failure by absence of the
+    # SMF auth cookie rather than by redirect destination.
+    smf_cookies = [k for k in session.cookies.keys() if k.lower().startswith("smfcookie")]
+    if smf_cookies:
         logger.debug("_get_session: login OK for %s, cookies: %s", username, smf_cookies)
-        return session
-
-    except Exception as exc:
-        logger.error("WTRF login error: %s", exc)
-        return None
+        return session, ""
+    if "incorrect password" in r.text.lower():
+        return None, "incorrect password"
+    if r.url.startswith(f"{FORUM_BASE}/index.php?action=login") and "login2" not in r.url:
+        return None, "sent back to the login page"
+    detail = _extract_smf_error(BeautifulSoup(r.text, "lxml")) if r.text.strip() else ""
+    return None, detail or "the forum set no login cookie"
 
 
 # ---------------------------------------------------------------------------
