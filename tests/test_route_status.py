@@ -25,6 +25,7 @@ PRIVATE = "/m/LB-Private"
 def test_private_folder(path, status, private_root, want, expected):
     got = _route_status(path, "4/12/97", MOUNTS, ROUTES, private_root, status)
     assert (got["route_status"], got["route_expected_mount"]) == (want, expected)
+    assert got["in_private_folder"] is (private_root != "" and "LB-Private" in path)
 
 
 def test_private_without_a_date():

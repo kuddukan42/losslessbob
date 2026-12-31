@@ -2448,7 +2448,10 @@ export function ScreenCollection(): React.JSX.Element {
       return {
         lbNumber:    `LB-${String(lb).padStart(5, '0')}`,
         lbNumberInt: lb,
-        status:      STATUS_MAP[c.lb_status] ?? 'New',
+        // An LB without a web page is "missing" on the site; a copy filed with the
+        // private recordings is one of them.
+        status:      c.lb_status === 'missing' && c.in_private_folder
+          ? 'Private' : STATUS_MAP[c.lb_status] ?? 'New',
         date:        c.date_str ?? '',
         location:    c.location ?? '',
         folder:      c.folder_name ?? '',

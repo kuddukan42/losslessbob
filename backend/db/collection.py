@@ -124,10 +124,12 @@ def _route_status(
             route_actual_mount: label the disk_path resolves to (or None).
             route_expected_mount: label the year should route to (or None).
             route_year: the derived show year (or None).
+            in_private_folder: whether the folder is under private_root.
     """
     year = _year_from_date_str(date_str or "")
     actual = _mount_label_for_path(disk_path, mounts) if disk_path else None
     expected = routes_by_year.get(year)
+    in_private = None
     if private_root:
         in_private = _mount_label_for_path(
             disk_path or "", [{"label": PRIVATE_LABEL, "root_path": private_root}])
@@ -141,6 +143,7 @@ def _route_status(
                 "route_actual_mount": actual,
                 "route_expected_mount": PRIVATE_LABEL,
                 "route_year": year or None,
+                "in_private_folder": bool(in_private),
             }
     if not year:
         status = "no_date"
@@ -157,6 +160,7 @@ def _route_status(
         "route_actual_mount": actual,
         "route_expected_mount": expected,
         "route_year": year or None,
+        "in_private_folder": bool(in_private),
     }
 
 
