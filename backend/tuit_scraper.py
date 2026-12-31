@@ -306,6 +306,12 @@ def browse_total(html: str) -> int | None:
     return _int_or_none(m.group(1)) if m else None
 
 
+def browse_pages(html: str) -> tuple[int, int] | None:
+    """Return (page shown, last page) from the listing's 'Page 3 of 70' line."""
+    m = re.search(r"Page\s+(\d+)\s+of\s+(\d+)", html or "")
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
 def fetch_browse_page(
     session: requests.Session,
     page: int = 1,
@@ -324,14 +330,44 @@ def fetch_browse_page(
 
     Returns:
         (rows, total_recordings, raw_html). ``rows`` is empty when the fetch
-        failed.
+        failed, and past the last page, where the site repeats that page.
     """
     params = {"sort": sort, "page": str(page)}
     params.update(extra or {})
     resp = _get(session, f"/browse?{urlencode(params)}", delay)
     if resp is None:
         return [], None, ""
-    return parse_browse(resp.text), browse_total(resp.text), resp.text
+    shown = browse_pages(resp.text)
+    rows = [] if shown and shown[0] < page else parse_browse(resp.text)
+    return rows, browse_total(resp.text), resp.text
+
+
+def recording_exists(
+    session: requests.Session, rec_id: int, delay: float = DEFAULT_DELAY
+) -> bool | None:
+    """Ask the site whether a recording still has a page.
+
+    Args:
+        session: Authenticated session.
+        rec_id: Site recording id.
+        delay: Seconds to sleep before the request.
+
+    Returns:
+        True or False for a clear answer (200 or 404/410), None for anything
+        else: an outage or an expired login says nothing about the recording.
+    """
+    time.sleep(delay)
+    try:
+        resp = session.get(f"{BASE_URL}/recordings/{rec_id}", timeout=30,
+                           headers={"Referer": BASE_URL})
+    except requests.RequestException as exc:
+        logger.warning("TUIT: recording %s: %s", rec_id, exc)
+        return None
+    if resp.status_code in (404, 410):
+        return False
+    if resp.status_code == 200 and recording_id_from_url(resp.url) == rec_id:
+        return True
+    return None
 
 
 # ──────────────────────────────────────────────────────────────────────────────

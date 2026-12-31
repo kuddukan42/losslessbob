@@ -64,10 +64,53 @@ def upsert_tuit_recording(row: dict, db_path=None) -> int:
             f"INSERT INTO tuit_recordings ({', '.join(cols)}) "
             f"VALUES ({placeholders}) "
             f"ON CONFLICT(rec_id) DO UPDATE SET {updates}, "
-            f"last_seen_at=CURRENT_TIMESTAMP",
+            f"last_seen_at=CURRENT_TIMESTAMP, removed_at=NULL",
             values,
         )
         return rec_id
+
+    return get_write_queue().execute(_run)
+
+
+def mark_tuit_seen(rec_ids: list[int], db_path=None) -> int:
+    """Record that recordings are on TUIT now, clearing any removal date.
+
+    Args:
+        rec_ids: Site recording ids found in the listing or by their own page.
+        db_path: Optional DB path override.
+
+    Returns:
+        How many had been marked removed and are back.
+    """
+    ids = [(int(i),) for i in rec_ids]
+
+    def _run(c):
+        back = sum(c.execute(
+            "SELECT COUNT(*) FROM tuit_recordings WHERE rec_id=? AND removed_at IS NOT NULL",
+            i).fetchone()[0] for i in ids)
+        c.executemany("UPDATE tuit_recordings SET last_seen_at=CURRENT_TIMESTAMP, "
+                      "removed_at=NULL WHERE rec_id=?", ids)
+        return back
+
+    return get_write_queue().execute(_run)
+
+
+def mark_tuit_removed(rec_ids: list[int], db_path=None) -> int:
+    """Date recordings that are gone from TUIT; the rows themselves are kept.
+
+    Args:
+        rec_ids: Site recording ids whose page no longer exists.
+        db_path: Optional DB path override.
+
+    Returns:
+        How many were newly marked; an earlier removal date is never moved.
+    """
+    ids = [(int(i),) for i in rec_ids]
+
+    def _run(c):
+        return sum(c.execute(
+            "UPDATE tuit_recordings SET removed_at=CURRENT_TIMESTAMP "
+            "WHERE rec_id=? AND removed_at IS NULL", i).rowcount for i in ids)
 
     return get_write_queue().execute(_run)
 
@@ -247,7 +290,8 @@ def tuit_has_recording(
     already, so a recording we are about to post can be checked against what
     the tracker holds without another request. An infohash match is exact; an
     LB-number match only means *a* version of that entry circulates, which is
-    still worth showing a curator before a second copy goes up.
+    still worth showing a curator before a second copy goes up. Recordings the
+    tracker has removed do not count.
 
     Args:
         lb_number: LB number to look for.
@@ -261,14 +305,15 @@ def tuit_has_recording(
     with get_connection(db_path) as conn:
         if info_hash:
             row = conn.execute(
-                "SELECT * FROM tuit_recordings WHERE lower(info_hash)=lower(?)",
+                "SELECT * FROM tuit_recordings WHERE lower(info_hash)=lower(?) "
+                "AND removed_at IS NULL",
                 (info_hash,),
             ).fetchone()
             if row:
                 return dict(row)
         if lb_number is not None:
             row = conn.execute(
-                "SELECT * FROM tuit_recordings WHERE lb_number=? "
+                "SELECT * FROM tuit_recordings WHERE lb_number=? AND removed_at IS NULL "
                 "ORDER BY rec_id LIMIT 1",
                 (lb_number,),
             ).fetchone()
@@ -707,6 +752,8 @@ def get_tuit_retry_rec_ids(
            AND d.status IN ({', '.join('?' for _ in statuses)})
            AND NOT EXISTS (SELECT 1 FROM tuit_downloads
                             WHERE rec_id = d.rec_id AND status = 'qbt_added')
+           AND NOT EXISTS (SELECT 1 FROM tuit_recordings
+                            WHERE rec_id = d.rec_id AND removed_at IS NOT NULL)
            AND (? = 0 OR (SELECT COUNT(*) FROM tuit_downloads
                            WHERE rec_id = d.rec_id) < ?)
          ORDER BY d.attempted_at, d.id

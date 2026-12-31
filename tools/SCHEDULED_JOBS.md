@@ -19,6 +19,11 @@ dropped the output and nothing reported the failure.
 | Units | `~/.config/systemd/user/lb-wtrf.{service,timer}`, `lb-tuit.{service,timer}`, `lb-weekly.{service,timer}` |
 | Schedule | `lb-wtrf` daily 12:46, `lb-tuit` daily 01:30, `lb-weekly` Sundays 04:00 (`WTRF_CAL` / `TUIT_CAL` / `WEEKLY_CAL` in the script) |
 
+After the nightly sync, `tuit.sh` also runs `tuit_sync.py --check-removed --every-days 6.5`: about
+once a week it reads TUIT's whole listing (about 4 minutes, plus 3 seconds per unlisted recording),
+dates taken-down recordings and rewrites `data/exports/tuit/*.csv`. The date of the last complete
+check is in `data/tuit_removed_state.json`; delete that file to run it again the same night.
+
 At run time systemd decrypts the credential into a private tmpfs, exposed to that service
 only as `$CREDENTIALS_DIRECTORY/lb-creds` (mode 0400). The unit sets
 `LB_CREDENTIALS_FILE=%d/lb-creds`, so the existing env-file loader in

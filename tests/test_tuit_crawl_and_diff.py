@@ -97,7 +97,7 @@ def _db():
     CREATE TABLE my_collection(lb_number INT);
     CREATE TABLE checksums(lb_number INT, filename TEXT, checksum TEXT, chk_type TEXT);
     CREATE TABLE tuit_recordings(rec_id INT, lb_number INT, info_hash TEXT, date_str TEXT,
-        venue TEXT, source_type TEXT, format TEXT, files_json TEXT);
+        venue TEXT, source_type TEXT, format TEXT, files_json TEXT, removed_at TEXT);
     """)
     c.executemany("INSERT INTO lb_master VALUES (?,?)",
                   [(1, "public"), (2, "public"), (3, "public"), (4, "public"), (5, "public")])
@@ -115,7 +115,7 @@ def _db():
         (14, 4, "h", "d", "v", "s", "f", _files("t01.flac")),                         # db_extra
         (15, 5, "h", "d", "v", "s", "f", _files("song one.flac")),                    # match
     ]
-    c.executemany("INSERT INTO tuit_recordings VALUES (?,?,?,?,?,?,?,?)", rec)
+    c.executemany("INSERT INTO tuit_recordings VALUES (?,?,?,?,?,?,?,?,NULL)", rec)
     c.commit()
     return c
 

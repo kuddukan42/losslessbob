@@ -391,6 +391,11 @@ def init_db(db_path=None):
             conn.execute("UPDATE tuit_songs SET scraped_at=NULL, n_listed=NULL")
             conn.executescript(SCHEMA_SQL)  # recreate it with the new key
 
+        # Migration: tuit_recordings.removed_at — recordings TUIT has taken down.
+        _tr_cols = [r[1] for r in conn.execute("PRAGMA table_info(tuit_recordings)").fetchall()]
+        if _tr_cols and "removed_at" not in _tr_cols:
+            conn.execute("ALTER TABLE tuit_recordings ADD COLUMN removed_at TIMESTAMP")
+
         # Migration: add source to tuit_venues — the /venue register's paginated
         # listing is unstable (no tiebreak on its sort), so it both repeats and
         # drops rows; venues recovered from tuit_shows are marked 'shows'.
@@ -2227,6 +2232,8 @@ from backend.db.tuit import (  # re-export (TODO-369 S2)
     get_tuit_songs,
     get_tuit_uploads,
     get_tuit_venues,
+    mark_tuit_removed,
+    mark_tuit_seen,
     prune_tuit_rows,
     tuit_has_recording,
     update_tuit_download,

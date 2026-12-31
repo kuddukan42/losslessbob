@@ -255,6 +255,7 @@ losslessbob/
 │   ├── test_wtrf_topics.py   # backend/wtrf_topics.py: topic -> torrent by seed folder, infohash or repost
 │   ├── test_wtrf_seed.py     # backend/wtrf_seed.py: link parsing/canonicalisation, LB-resolution priority, ambiguity refusal, per-tracker overlay roots
 │   ├── test_tuit_db.py       # backend/db.py: tuit_recordings/tuit_downloads accessors + get_folders_for_lb (TODO-314)
+│   ├── test_tuit_removed.py  # tuit_recordings.removed_at, tuit_sync.py --check-removed, tuit_export.py lists
 │   ├── test_tuit_upload.py   # backend/tuit_upload.py, tuit_api.py, tuit_media.py: field maps, folder scan, catalogue check, blockers, reply handling, clip + spectrogram (TODO-343)
 │   ├── test_checksum_utils_site_recovery.py # find_site_recoverable_files: MD5 + filename-fallback matching against data/site/files/
 │   ├── test_db_writes.py     # 114-test battery: all DB write functions, constraint violations, rollback, thread safety
@@ -352,7 +353,8 @@ losslessbob/
 │   ├── SCHEDULED_JOBS.md     # how wtrf.sh/tuit.sh run unattended: timers, systemd-creds, setup, ops
 │   ├── wtrf.sh               # wrapper: wtrf_seed_board.py --delay 10; --limit 5000 unless --pages/--limit given (walks to the board's last page)
 │   ├── wtrf_seed_board.py    # CLI: crawl the WTRF board and seed what is held (--start-page/--pages walk back in time, --limit, --rescan, --include-missing, --dry-run)
-│   ├── tuit_sync.py          # CLI: sync TUIT recordings into tuit_recordings; --fetch-torrents / --seed adds to qBittorrent pointed at the existing collection (TODO-314); --sync-tours / --sync-venues fill tuit_shows + tuit_venues; --sync-songs fills tuit_songs + tuit_song_performances
+│   ├── tuit_sync.py          # CLI: sync TUIT recordings into tuit_recordings; --fetch-torrents / --seed adds to qBittorrent pointed at the existing collection (TODO-314); --sync-tours / --sync-venues fill tuit_shows + tuit_venues; --sync-songs fills tuit_songs + tuit_song_performances; --check-removed [--every-days N] reads the whole listing and dates removed recordings (weekly, from tuit.sh)
+│   ├── tuit_export.py        # CLI: data/exports/tuit/{on_tuit,removed,gaps}.csv — what is on TUIT, what was taken down, which public LBs we hold that TUIT lacks
 │   ├── overlay_rehome.py     # CLI: move seed overlays to the drive their LB now lives on. Dry run by default (every link/copy/delete with full paths); --apply one overlay at a time, stops at the first error; --lb N, --brief, --limit. Log: data/logs/overlay_rehome.log (TODO-376)
 │   ├── wtrf_retire.py        # CLI: retire incomplete WTRF torrents older than --min-age-days (30); dry run lists them + writes data/logs/wtrf_retire_<ts>.csv; --apply [--limit N] (TODO-376)
 │   ├── wtrf_reseed.py        # CLI: seeds retired WTRF torrents again when our files complete them 100% (backend/wtrf_repost.py reseed); IDS.txt [--limit N]; dry run by default, --apply backs up the DB first; row becomes 'reseeded' (TODO-376)
@@ -615,6 +617,7 @@ kept so the mirror can be diffed against `lb_master` later without a re-crawl (T
 | torrent_url | TEXT | `/show/<id>/download` (personalised — embeds the member passkey) |
 | first_seen_at | TIMESTAMP | Preserved across refreshes |
 | last_seen_at | TIMESTAMP | Bumped on every upsert |
+| removed_at | TIMESTAMP | When the recording was found gone from TUIT (`tuit_sync.py --check-removed`); NULL = still there. The row is kept |
 
 Indexes: `idx_tuit_rec_lb(lb_number)`, `idx_tuit_rec_hash(info_hash)`, `idx_tuit_rec_date(date_str)`,
 `idx_tuit_rec_seen(added_at DESC)`.

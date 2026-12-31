@@ -1517,7 +1517,8 @@ CREATE TABLE IF NOT EXISTS tuit_recordings (
     preview_url     TEXT,
     torrent_url     TEXT,
     first_seen_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    last_seen_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    last_seen_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    removed_at      TIMESTAMP              -- found gone from the site; NULL = still there
 );
 CREATE INDEX IF NOT EXISTS idx_tuit_rec_lb   ON tuit_recordings(lb_number);
 CREATE INDEX IF NOT EXISTS idx_tuit_rec_hash ON tuit_recordings(info_hash);

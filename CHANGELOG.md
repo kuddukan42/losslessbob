@@ -1,3 +1,9 @@
+[2026-12-31] — TUIT: recordings taken down are dated, and lists of what is there and what is missing
+Added: tuit_recordings.removed_at (backend/db): when a recording was found gone from TUIT; the row is kept, a recording that comes back is cleared. The uploader's duplicate check and the retry queue skip removed recordings
+Added: tools/tuit_sync.py --check-removed [--every-days N]: reads the whole listing; a recording is only marked when its own page is gone too, and nothing is marked if the listing is incomplete or the site is in trouble. tools/tuit.sh runs it about once a week after the nightly sync
+Added: tools/tuit_export.py: data/exports/tuit/on_tuit.csv, removed.csv and gaps.csv (public LBs in the collection that TUIT lacks, shows with nothing there first)
+Fixed: backend/tuit_scraper.py fetch_browse_page(): TUIT repeats its last page when asked for one past it, so --crawl never saw the end; such a page now comes back empty
+
 [2026-12-31] — TapeMatch: same tapes found among pairs LB says nothing about
 Changed: TapeMatch sync also joins pairs LB says nothing about when the music matches at 0.65 or more and the applause fits (config.yaml drift_links.join_silent, TODO-388); never two different confirmed tapers. 11,109 pairs measured, 299 pass; of 1,899 pairs by different confirmed tapers 4 pass, all with matching applause
 Fixed: TapeMatch sync: the families step takes 8 seconds instead of minutes; it read config.yaml again several times per date (backend/tapematch_sync.py)

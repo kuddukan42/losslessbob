@@ -73,6 +73,9 @@ logger = logging.getLogger("tuit_sync")
 DEFAULT_TORRENT_DIR = _project_root / "data" / "downloads" / "tuit"
 DEFAULT_HTML_DIR = _project_root / "data" / "downloads" / "tuit" / "html"
 DEFAULT_CRAWL_STATE = _project_root / "data" / "tuit_crawl_state.json"
+DEFAULT_REMOVED_STATE = _project_root / "data" / "tuit_removed_state.json"
+#: Share of the site's own total the listing walk must find to be trusted.
+MIN_LISTING_SHARE = 0.95
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -153,6 +156,18 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--crawl-state", default=str(DEFAULT_CRAWL_STATE),
                    help="With --crawl: cursor file (default data/"
                         "tuit_crawl_state.json).")
+    p.add_argument("--check-removed", action="store_true",
+                   help="Read the whole /browse listing and date the stored "
+                        "recordings TUIT has taken down (removed_at), each "
+                        "confirmed by its own page being gone. Also stores "
+                        "listed recordings we lack (up to --max-details) and "
+                        "rewrites the spreadsheets of tools/tuit_export.py.")
+    p.add_argument("--every-days", type=float, default=0,
+                   help="With --check-removed: do nothing when the last "
+                        "complete check is younger than this (default 0).")
+    p.add_argument("--removed-state", default=str(DEFAULT_REMOVED_STATE),
+                   help="With --check-removed: file holding the date of the "
+                        "last complete check.")
     p.add_argument("--rescan", action="store_true",
                    help="Include recordings that already have a tuit_downloads "
                         "attempt (default: --pages/--limit skip them so re-runs "
@@ -661,6 +676,93 @@ def _crawl(session, args) -> int:
     return rc
 
 
+def _check_is_due(args) -> bool:
+    """Whether the last complete removal check is at least --every-days old."""
+    last = load_crawl_state(args.removed_state).get("last_complete_at")
+    if not args.every_days or not last:
+        return True
+    age = datetime.now(UTC) - datetime.fromisoformat(last)
+    return age.total_seconds() >= args.every_days * 86400
+
+
+def _read_listing(session, delay: float) -> dict[int, object] | None:
+    """Read every /browse page.
+
+    Args:
+        session: Authenticated TUIT session.
+        delay: Seconds between requests.
+
+    Returns:
+        BrowseRow by recording id, or None when the listing was not read whole.
+    """
+    listed: dict[int, object] = {}
+    page, last, total = 1, 1, None
+    while page <= last:
+        rows, total, html = tuit_scraper.fetch_browse_page(session, page=page, delay=delay)
+        shown = tuit_scraper.browse_pages(html)
+        if not rows or not shown or not total:
+            logger.warning("  page %d: listing not readable - check abandoned", page)
+            return None
+        last = shown[1]
+        listed.update((r.rec_id, r) for r in rows if r.rec_id)
+        page += 1
+    logger.info("TUIT listing: %d page(s), %d of %d recordings", last, len(listed), total)
+    if len(listed) < MIN_LISTING_SHARE * total:
+        logger.warning("  too few recordings found - check abandoned")
+        return None
+    return listed
+
+
+def _check_removed(session, args) -> int:
+    """Date the stored recordings that are gone from TUIT.
+
+    The listing can repeat and drop rows between pages, so being unlisted only
+    makes a recording a candidate; its own page must answer "not found" too.
+    Nothing is marked unless a recording that is listed still answers "found".
+
+    Args:
+        session: Authenticated TUIT session.
+        args: Parsed CLI arguments.
+
+    Returns:
+        Process exit code (1 when the check could not be completed).
+    """
+    listed = _read_listing(session, args.delay)
+    if listed is None:
+        return 1
+    with database.get_connection() as conn:
+        stored = {r["rec_id"]: r["removed_at"] for r in conn.execute(
+            "SELECT rec_id, removed_at FROM tuit_recordings")}
+    candidates = sorted(i for i, gone in stored.items() if i not in listed and not gone)
+    if candidates and not tuit_scraper.recording_exists(
+            session, next(iter(listed)), delay=args.delay):
+        logger.warning("  a listed recording did not answer - check abandoned")
+        return 1
+    logger.info("%d stored recording(s) are not listed; asking for each", len(candidates))
+    answers = {i: tuit_scraper.recording_exists(session, i, delay=args.delay)
+               for i in candidates}
+    gone = [i for i, a in answers.items() if a is False]
+    unclear = sum(a is None for a in answers.values())
+    new = [i for i in listed if i not in stored]
+
+    marked = back = added = 0
+    if not args.dry_run:
+        back = database.mark_tuit_seen(
+            [i for i in listed if i in stored] + [i for i, a in answers.items() if a])
+        marked = database.mark_tuit_removed(gone)
+        added = sum(_sync_one(session, i, listed[i], args) != "failed"
+                    for i in new[:args.max_details])
+        if not unclear:
+            save_crawl_state(args.removed_state,
+                             {"last_complete_at": datetime.now(UTC).isoformat()})
+        from tools import tuit_export
+        tuit_export.export()
+    print(f"removal check: {len(listed)} listed, {len(gone)} gone ({marked} newly marked), "
+          f"{back} back, {len(new)} not stored yet ({added} added), {unclear} unclear"
+          + (" [dry run]" if args.dry_run else ""))
+    return 1 if unclear else 0
+
+
 def _sync_one(session, rec_id: int, row, args) -> str:
     """Fetch, store and optionally seed a single recording.
 
@@ -895,6 +997,10 @@ def main() -> int:
     if args.check_overlays:
         return _check_overlays()
 
+    if args.check_removed and not _check_is_due(args):
+        print("removal check: not due yet")
+        return 0
+
     session = tuit_scraper.get_session(
         args.username, args.password, delay=args.delay
     )
@@ -904,6 +1010,9 @@ def main() -> int:
 
     if args.sync_tours or args.sync_venues or args.sync_songs:
         return _sync_history(session, args)
+
+    if args.check_removed:
+        return _check_removed(session, args)
 
     if args.crawl:
         return _crawl(session, args)

@@ -68,7 +68,9 @@ every torrent already in qBittorrent.
 `sort=alpha`). "No tape" means not on this tracker — see
 [Setlist-Sources](Setlist-Sources.md). `tools/tuit_sync.py` drives it:
 `--fetch-torrents --seed --overlay`, `--sync-tours/-venues/-songs`, `--rss`
-(passkey in keyring `SERVICE_TUIT_RSS`, `--set-rss-key`), `--retry-unseeded`;
+(passkey in keyring `SERVICE_TUIT_RSS`, `--set-rss-key`), `--retry-unseeded`,
+`--check-removed` (weekly from `tuit.sh`: dates taken-down recordings in
+`removed_at`, then `tuit_export.py` writes `data/exports/tuit/*.csv`);
 hourly `data/tuit/cron_rss.sh` (gitignored). `tuit_upload.py` posts
 through the tracker's uploader API (`tuit_api.py`, `/api/v1/*`, same passkey),
 sending what its Windows app sends, with a clip and spectrogram from

@@ -143,7 +143,7 @@ def compute_diff(conn: sqlite3.Connection) -> dict:
     missing, unlinked, no_checksums, filename = [], [], [], []
     recs = conn.execute(
         "SELECT rec_id, lb_number, info_hash, date_str, venue, source_type, format, "
-        "files_json FROM tuit_recordings ORDER BY rec_id"
+        "files_json FROM tuit_recordings WHERE removed_at IS NULL ORDER BY rec_id"
     ).fetchall()
     for r in recs:
         base = {"rec_id": r["rec_id"], "lb_number": r["lb_number"],
