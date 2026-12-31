@@ -8,6 +8,7 @@ Removed: live qBittorrent: TUIT torrent of LB-11815 (rec 1559, same audio with o
 Found: none of the other 41 wanted LBs has a track that was overwritten in Aug-Oct, so none is known to be recoverable from Backblaze; WTRF's own LB-11815 torrent (topic 53188) fits the restored files, 1,211 of 1,211 pieces
 Changed: live qBittorrent: WTRF's LB-11815 torrent (topic 53188) seeds again, straight from the collection folder; backup data/backups/losslessbob_preReseed_20261230_163406.db
 Posted: WTRF topic 63299 (Up To Me): torrent with the seven good tracks for LB-137, 246, 599, 710 and 738, linked to the five original posts; seeds from MEDIA8/WTRF Seeds (hardlinks), torrent in data/torrents. The request, topic 63298, was deleted by tj
+Posted: WTRF topic 63300 (What Was It You Wanted): request for LB-1430, 1588, 1684, 1746 and 3958, five of the 41 LBs still missing audio (TODO-384)
 Fixed: geocoder: map lookups no longer send a personal contact address, only a neutral client name (backend/geocoder.py)
 
 [2026-12-30] — All scrapers reviewed, fixed and run
