@@ -921,7 +921,7 @@ def test_drift_link_joins_families_and_their_pairs():
 def test_drift_link_needs_lb_and_both_bars():
     pairs = [(10, 20, None), (20, 30, 0), (30, 40, 1)]
     fams, _ = _sync_with_drift(
-        [(10, 20, 0.9, 1.0), (20, 30, 0.9, 1.0), (30, 40, 0.44, 1.0)], pairs)
+        [(10, 20, 0.6, 1.0), (20, 30, 0.9, 1.0), (30, 40, 0.44, 1.0)], pairs)
     assert fams == set()
 
 

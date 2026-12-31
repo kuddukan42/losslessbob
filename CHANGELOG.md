@@ -1,3 +1,9 @@
+[2026-12-31] — TapeMatch: same tapes found among pairs LB says nothing about
+Changed: TapeMatch sync also joins pairs LB says nothing about when the music matches at 0.65 or more and the applause fits (config.yaml drift_links.join_silent, TODO-388); never two different confirmed tapers. 11,109 pairs measured, 299 pass; of 1,899 pairs by different confirmed tapers 4 pass, all with matching applause
+Fixed: TapeMatch sync: the families step takes 8 seconds instead of minutes; it read config.yaml again several times per date (backend/tapematch_sync.py)
+Data: live databases: scores imported and synced, 9,741 -> 9,472 recording families, none split; taper credits 8,407 -> 8,445, disputes 79 -> 82; backups data/backups/losslessbob_preSilent388_20261231_045008.db and observations_preSilent388_20261231_045008.db
+Found: disputed taper credits (TODO-339): all 135 unmeasured pairs behind the 79 disputes compared; CB's 1986 tapes are LTD's masters, 14 other disputes are decided by the audio, 45 are not
+
 [2026-12-30] — TUIT and WTRF jobs caught up, timers back on
 Data: first runs since 2026-12-22: 11 TUIT recordings stored, 51 WTRF topics tried, 31 torrents added, all at 100%; no file in LB-Public or LB-Private changed (437,805 compared); backup data/backups/losslessbob_pre_catchup_20261230_100634.db
 Changed: lb-tuit.timer (01:30) and lb-wtrf.timer (12:46) enabled again; both catch-up runs they started ended without errors

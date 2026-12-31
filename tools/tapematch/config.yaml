@@ -573,7 +573,7 @@ drift_links:
   min_median: 0.45        # median correlation of the music over the show
   min_crowd_share: 0.8    # applause correlation as a share of the music's
   search_gaps: true       # also find discs or tracks in another order, ~1 min a pair; 2026-12-29: +60 of 444 same, +0 of 300 different
-  join_silent: false      # also join pairs LB says nothing about; off until tj has seen the list
-  silent_min_median: 0.65 # min_median for those: at 0.45 5 of 78 pairs by different confirmed tapers pass, at 0.65 1 (2026-12-29)
+  join_silent: true       # also join pairs LB says nothing about; approved by tj 2026-12-29, on since 2026-12-31
+  silent_min_median: 0.65 # min_median for those: 4 of 1,899 pairs by different confirmed tapers pass (never joined), all with matching applause (2026-12-31)
   split_by_crowd: true    # split families whose music matches but whose applause does not (BUG-424)
   split_max_crowd_share: 0.5 # 2 of 562 pairs LB calls the same are below it, 21 of 43 different ones (2026-12-29)

@@ -13,6 +13,7 @@ import re
 import sqlite3
 import time
 from collections.abc import Mapping
+from functools import lru_cache
 from pathlib import Path
 
 from backend.db import get_connection, init_db
@@ -398,15 +399,36 @@ def _human_cannot_links(
     return {pair for pair, j in latest.items() if j == "confirmed_different" and len(pair) == 2}
 
 
-def _split_crowd_share(config_path: Path = _SHIPPED_CONFIG_PATH) -> "float | None":
-    """``drift_links.split_max_crowd_share`` from config.yaml, None when splitting is off."""
+@lru_cache(maxsize=4)
+def _read_drift_block(config_path: Path, mtime_ns: int) -> "dict | None":
+    """The ``drift_links`` block of one version of config.yaml, None when unreadable."""
     import yaml
 
     try:
         with open(config_path, encoding="utf-8") as fh:
-            block = (yaml.safe_load(fh) or {}).get("drift_links") or {}
+            return (yaml.safe_load(fh) or {}).get("drift_links") or {}
     except (OSError, yaml.YAMLError):
         log.warning("tapematch sync: could not read %s", config_path, exc_info=True)
+        return None
+
+
+def _drift_block(config_path: Path) -> "dict | None":
+    """The ``drift_links`` settings, parsed again only when the file changed.
+
+    A sync asks for them several times per date; parsing each time took half of it.
+    """
+    try:
+        mtime_ns = Path(config_path).stat().st_mtime_ns
+    except OSError:
+        log.warning("tapematch sync: could not read %s", config_path, exc_info=True)
+        return None
+    return _read_drift_block(Path(config_path), mtime_ns)
+
+
+def _split_crowd_share(config_path: Path = _SHIPPED_CONFIG_PATH) -> "float | None":
+    """``drift_links.split_max_crowd_share`` from config.yaml, None when splitting is off."""
+    block = _drift_block(config_path)
+    if block is None:
         return None
     if not block.get("enabled") or not block.get("split_by_crowd"):
         return None
@@ -530,13 +552,8 @@ def _drift_bars(config_path: Path = _SHIPPED_CONFIG_PATH) -> "tuple[float, float
 
     The last is None unless ``join_silent`` is on.
     """
-    import yaml
-
-    try:
-        with open(config_path, encoding="utf-8") as fh:
-            block = (yaml.safe_load(fh) or {}).get("drift_links") or {}
-    except (OSError, yaml.YAMLError):
-        log.warning("tapematch sync: could not read %s", config_path, exc_info=True)
+    block = _drift_block(config_path)
+    if block is None:
         return None
     if not block.get("enabled"):
         return None
