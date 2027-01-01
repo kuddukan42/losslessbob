@@ -1,3 +1,6 @@
+[2027-01-01] — LB website style in regular Open Sans
+Changed: tools/lb_site_skin 2.1.0: titles, LB numbers and years use normal-width Open Sans instead of the condensed cut (tj); sizes adjusted to fit
+
 [2027-01-01] — First scheduled collection check and WTRF clean-up
 Verified: daily collection check at 12:30: 438,919 files in 6 minutes, nothing missing or changed
 Verified: WTRF walk at 12:46: 10 new torrents seeded; short seeds: 46 complete, LB-11174 removed unfinished (TODO-393 closed); wanted-audio list updated by the same run, 159 tracks in 29 LBs

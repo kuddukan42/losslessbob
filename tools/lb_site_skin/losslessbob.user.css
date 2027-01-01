@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         LosslessBob tape shelf
 @namespace    losslessbob
-@version      2.0.0
+@version      2.1.0
 @description  Charcoal index cards, Open Sans and high contrast for the LosslessBob site
 ==/UserStyle== */
 @-moz-document domain("losslessbob.wonderingwhattochoose.com") {
@@ -64,12 +64,12 @@ a:visited { color: var(--seen) !important; }
 a:hover { color: #fff !important; text-decoration-color: currentColor; }
 a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
-/* ---- page title: left, large, condensed ---- */
+/* ---- page title: left, large ---- */
 center { text-align: left; }
 table[border="0"] { margin-bottom: 18px; border-spacing: 0; }
 table[border="0"] td { padding: 0; }
 table[border="0"] td[width="20%"] { display: none; }
-font[size="+2"], font[size="+2"] b { font-size: 42px !important; font-weight: 800; font-stretch: 75%; line-height: 1.08; letter-spacing: -.005em; }
+font[size="+2"], font[size="+2"] b { font-size: 33px !important; font-weight: 700; line-height: 1.18; }
 
 /* ---- tables: every row is an index card with a spine ---- */
 table[border="1"] { border: 0 !important; border-collapse: separate !important; border-spacing: 0 3px !important; }
@@ -92,7 +92,7 @@ table[border="1"] td { padding: 7px 14px; border: 0 !important; background: var(
 table[border="1"] td:first-child:has(a[href*="LB-"]) { background: var(--spine) !important; }
 table[border="1"] tr:hover td { background: #41474d !important; }
 table[border="1"] tr:hover td:first-child { box-shadow: inset 5px 0 var(--blue); }
-table[border="1"] td a[href*="LB-"] { font-size: 18px; font-weight: 700; font-stretch: 75%; white-space: nowrap; text-decoration: none; }
+table[border="1"] td a[href*="LB-"] { font-size: 15.5px; font-weight: 600; white-space: nowrap; text-decoration: none; }
 
 /* narrow number columns: centred under their heading, digits lined up */
 table[border="1"] td { font-variant-numeric: tabular-nums; }
@@ -133,9 +133,8 @@ table[border="1"]:has(th[width="60%"] + th[width="6%"]) tr td:nth-child(n) {
   background: var(--label) !important;
   box-shadow: none !important;
   color: var(--ink) !important;
-  font-size: 25px;
+  font-size: 21px;
   font-weight: 700;
-  font-stretch: 75%;
   line-height: 1.25;
 }
 
@@ -144,7 +143,7 @@ table[border="1"]:has(a):not(:has(th)) { border-spacing: 3px !important; margin-
 table[border="1"]:has(a):not(:has(th)) td { position: relative; padding: 15px 12px 12px; background: var(--card) !important; box-shadow: none !important; }
 table[border="1"]:has(a):not(:has(th)) td:not(:has(a)) { visibility: hidden; }
 table[border="1"]:has(a):not(:has(th)) td:hover { background: var(--blue) !important; color: var(--ink) !important; }
-table[border="1"]:has(a):not(:has(th)) td a { font-size: 30px; font-weight: 800; font-stretch: 75%; line-height: 1; text-decoration: none; }
+table[border="1"]:has(a):not(:has(th)) td a { font-size: 23px; font-weight: 700; line-height: 1; text-decoration: none; }
 table[border="1"]:has(a):not(:has(th)) td:hover a, table[border="1"]:has(a):not(:has(th)) td:hover font { color: var(--ink) !important; }
 table[border="1"]:has(a):not(:has(th)) td a::after { content: ""; position: absolute; inset: 0; }
 table[border="1"]:has(a):not(:has(th)) td font { color: var(--soft) !important; font-size: 14px; }
@@ -174,16 +173,16 @@ input[type="submit"], input[type="button"], button { border: 0; background: var(
 /* ---- phone ---- */
 @media (max-width: 700px) {
   body { padding: 18px 12px 44px !important; font-size: 15px; }
-  font[size="+2"], font[size="+2"] b { font-size: 31px !important; }
+  font[size="+2"], font[size="+2"] b { font-size: 25px !important; }
   table[border="1"]:has(th), table[border="1"]:has(th) > tbody { display: block; }
   table[border="1"]:has(th) tr:has(th):not(:only-child) { display: none; }
   table[border="1"]:has(th) tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 14px; margin: 0 0 4px; padding: 9px 12px; background: var(--card); }
   table[border="1"]:has(th) tr td:nth-child(n) { width: auto !important; padding: 0 !important; background: none !important; text-align: left !important; }
   table[border="1"]:has(th[width="60%"] + th[width="6%"]) tr { margin: 0; background: var(--label); }
-  table[border="1"]:has(th[width="60%"] + th[width="6%"]) tr td { font-size: 21px; }
+  table[border="1"]:has(th[width="60%"] + th[width="6%"]) tr td { font-size: 18px; }
   table[border="1"]:has(a):not(:has(th)) { border-spacing: 2px !important; }
   table[border="1"]:has(a):not(:has(th)) td { padding: 8px 2px; text-align: center; }
-  table[border="1"]:has(a):not(:has(th)) td a { font-size: 14px; }
+  table[border="1"]:has(a):not(:has(th)) td a { font-size: 13px; }
   table[border="1"]:has(a):not(:has(th)) td font { font-size: 10px; }
 }
 }
