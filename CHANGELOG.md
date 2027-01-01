@@ -1,3 +1,7 @@
+[2027-01-01] — LB website style 2.2.1 and an iPhone version
+Changed: the card at the top of an LB page is dark blue (Midnight) or dark grey (Black) instead of white
+Added: wtrf-skin/build_ios.py also builds losslessbob.ios.user.js: style, phone layout and colour buttons in one file
+
 [2027-01-01] — TODO-234: last two unclear groups measured
 Changed: nothing in the data. 1995-10-02 (LB-3842/5915/6390/7440) and 1990-10-11 (LB-166/5859/13554) are one tape each, as LB says
 

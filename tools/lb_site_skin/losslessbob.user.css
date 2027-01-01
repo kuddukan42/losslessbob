@@ -1,11 +1,11 @@
 /* ==UserStyle==
 @name         LosslessBob tape shelf
 @namespace    losslessbob
-@version      2.2.0
+@version      2.2.1
 @description  Midnight or black index cards, Open Sans and high contrast for the LosslessBob site
 ==/UserStyle== */
 @-moz-document domain("losslessbob.wonderingwhattochoose.com") {
-/* LosslessBob: a tape shelf. Midnight or black page, square index cards, one light cassette label. */
+/* LosslessBob: a tape shelf. Midnight or black page, square index cards, one lighter card at the top of an LB page. */
 @font-face {
   font-family: "Open Sans";
   font-weight: 400 800;
@@ -28,7 +28,7 @@
   --hot: #fff;            /* link under the mouse */
   --seen: #cbc0f7;
   --blue: #58b4f5;        /* the one accent */
-  --label: #e6edf6;       /* cassette label */
+  --label: #253a61;       /* top card of an LB page */
   --ink: #0f1726;
   color-scheme: dark;
 }
@@ -45,7 +45,7 @@
   --hot: #fff;
   --seen: #cdc4f5;
   --blue: #4fb0f2;
-  --label: #f1f4f6;
+  --label: #262c32;
   --ink: #08090a;
 }
 
@@ -144,15 +144,15 @@ table[border="1"]:has(th[width="58%"]) :is(th, td):nth-child(n+4) { text-align: 
 table[border="1"]:has(th[width="58%"]) td:nth-child(1) { color: var(--soft) !important; }
 body > p:not(:has(*)):has(+ p > table:first-child):not(:first-child) { margin: 0; line-height: .6; }
 
-/* ---- LB page: the cassette label ---- */
+/* ---- LB page: the top card ---- */
 table[border="1"]:has(th[width="60%"] + th[width="6%"]) { margin: 6px 0 22px; border-spacing: 0 !important; border-top: 7px solid var(--blue) !important; background: var(--label); }
-table[border="1"]:has(th[width="60%"] + th[width="6%"]) th:nth-child(n) { position: static; text-align: left; border: 0; padding: 12px 18px 0; background: var(--label) !important; color: #3d4449 !important; }
+table[border="1"]:has(th[width="60%"] + th[width="6%"]) th:nth-child(n) { position: static; text-align: left; border: 0; padding: 12px 18px 0; background: var(--label) !important; color: var(--soft) !important; }
 table[border="1"]:has(th[width="60%"] + th[width="6%"]) tr td:nth-child(n) {
   text-align: left;
   padding: 0 18px 15px;
   background: var(--label) !important;
   box-shadow: none !important;
-  color: var(--ink) !important;
+  color: var(--text) !important;
   font-size: 21px;
   font-weight: 700;
   line-height: 1.25;
