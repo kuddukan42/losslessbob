@@ -1,0 +1,189 @@
+/* LosslessBob: slate cards, Open Sans, high contrast */
+@font-face {
+  font-family: "Open Sans";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("https://fonts.gstatic.com/s/opensans/v44/memvYaGs126MiZpBA-UvWbX2vVnXBbObj2OVTS-muw.woff2") format("woff2");
+}
+
+:root {
+  --bg: #1a2330;
+  --card: #253246;
+  --card-hover: #30415b;
+  --line: #3d4f6b;
+  --text: #f3f6fa;
+  --soft: #b9c7d9;
+  --link: #86caff;
+  --seen: #c9bcff;
+  --accent: #4aa8f0;
+  --mono: "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+
+/* ---- page ---- */
+html { background: var(--bg) !important; }
+body {
+  box-sizing: border-box;
+  max-width: 1240px;
+  margin: 0 auto !important;
+  padding: 20px 24px 56px !important;
+  background: var(--bg) !important;
+  color: var(--text) !important;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+body, body *:not(pre):not(code):not(tt) {
+  font-family: "Open Sans", "Segoe UI", Roboto, Arial, sans-serif !important;
+}
+pre, code, tt { font-family: var(--mono) !important; font-size: 13px !important; }
+pre { white-space: pre-wrap; }
+p, span, font, b, i, u, li, div, h1, h2, h3, h4, td, th {
+  color: inherit !important;
+  background-color: transparent;
+}
+span[style*="background"], td[style*="background"], p[style*="background"] { background: transparent !important; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+img { max-width: 100%; height: auto; }
+
+/* ---- links ---- */
+a, a:link { color: var(--link) !important; text-decoration: none; }
+a:visited { color: var(--seen) !important; }
+a:hover { color: #fff !important; text-decoration: underline; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* ---- page title ---- */
+table[border="0"] { margin-bottom: 8px; }
+table[border="0"] td[width="20%"] { display: none; }
+font[size="+2"] { font-size: 27px !important; line-height: 1.3; }
+font[size="+2"] b { font-weight: 700; }
+
+/* ---- tables: every row is a card ---- */
+table[border="1"] {
+  border: 0 !important;
+  border-collapse: separate !important;
+  border-spacing: 0 7px !important;
+}
+table[border="1"] th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 9px 14px;
+  border: 0;
+  background: var(--bg) !important;
+  color: var(--soft) !important;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-align: left;
+  text-transform: uppercase;
+}
+table[border="1"] td {
+  padding: 11px 14px;
+  border: 1px solid var(--line) !important;
+  border-width: 1px 0 !important;
+  background: var(--card) !important;
+  vertical-align: middle;
+  overflow-wrap: break-word;
+}
+table[border="1"] td:first-child { border-left-width: 1px !important; border-radius: 10px 0 0 10px; }
+table[border="1"] td:last-child { border-right-width: 1px !important; border-radius: 0 10px 10px 0; }
+table[border="1"] td:only-child { border-radius: 10px; }
+table[border="1"] tr:hover td { background: var(--card-hover) !important; border-color: var(--accent) !important; }
+table[border="1"] td a[href*="LB-"] { font-weight: 600; white-space: nowrap; }
+
+/* ---- grids such as "Select Year": every cell is a card ---- */
+table[border="1"]:has(a):not(:has(th)) { border-spacing: 9px !important; }
+table[border="1"]:has(a):not(:has(th)) td {
+  position: relative;
+  padding: 13px 6px;
+  border-width: 1px !important;
+  border-radius: 12px !important;
+}
+table[border="1"]:has(a):not(:has(th)) td:not(:has(a)) { visibility: hidden; }
+table[border="1"]:has(a):not(:has(th)) tr:hover td { background: var(--card) !important; border-color: var(--line) !important; }
+table[border="1"]:has(a):not(:has(th)) td:hover { background: var(--card-hover) !important; border-color: var(--accent) !important; }
+table[border="1"]:has(a):not(:has(th)) td a { font-size: 21px; font-weight: 700; text-decoration: none; }
+table[border="1"]:has(a):not(:has(th)) td a:only-of-type::after { content: ""; position: absolute; inset: 0; }
+table[border="1"]:has(a):not(:has(th)) td font { font-size: 13px; color: var(--soft) !important; }
+
+/* ---- DigiFlawFinder reports: number tables, kept compact ---- */
+table[border="1"]:not(:has(a)):not(:has(th)) { border-spacing: 0 3px !important; }
+table[border="1"]:not(:has(a)):not(:has(th)) td { padding: 4px 14px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+
+/* ---- LB page: attached files as buttons ---- */
+body > a[href*="files/LBF-"], body > p > a[href*="files/LBF-"] {
+  display: inline-block;
+  margin: 4px 6px 4px 0;
+  padding: 6px 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+body > a[href*="files/LBF-"]:hover, body > p > a[href*="files/LBF-"]:hover {
+  border-color: var(--accent);
+  background: var(--card-hover);
+  text-decoration: none;
+}
+a[href*="files/LBF-"] + hr:has(+ a[href*="files/LBF-"]) { display: none; }
+
+/* ---- Year / Select Year / Home at the bottom ---- */
+body > center > a:only-child, body > p > center > a:only-child {
+  display: inline-block;
+  min-width: 150px;
+  margin: 4px 0;
+  padding: 7px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  font-weight: 600;
+}
+body > center > a:only-child:hover, body > p > center > a:only-child:hover { border-color: var(--accent); background: var(--card-hover); text-decoration: none; }
+
+/* ---- text pages (Home, Utilities, What, help) ---- */
+.WordSection1, .Section1 {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 26px 34px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card) !important;
+}
+.WordSection1 table[border="1"] td, .Section1 table[border="1"] td { background: var(--bg) !important; }
+
+/* ---- forms ---- */
+input, textarea, select, button {
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #121a25;
+  color: var(--text);
+  font-size: 14px;
+}
+input[type="submit"], input[type="button"], button { background: #1f6fae; border-color: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+
+/* ---- phone ---- */
+@media (max-width: 700px) {
+  body { padding: 12px 10px 40px !important; font-size: 14px; }
+  font[size="+2"] { font-size: 21px !important; }
+  table[border="1"]:has(th), table[border="1"]:has(th) > tbody { display: block; }
+  table[border="1"]:has(th) tr:has(th):not(:only-child) { display: none; }
+  table[border="1"]:has(th) tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin: 0 0 8px;
+    padding: 10px 13px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+  }
+  table[border="1"]:has(th) tr td { width: auto; padding: 0; border: 0 !important; background: none !important; }
+  table[border="1"]:has(a):not(:has(th)) { border-spacing: 4px !important; }
+  table[border="1"]:has(a):not(:has(th)) td { padding: 7px 1px; }
+  table[border="1"]:has(a):not(:has(th)) td a { font-size: 15px; }
+  table[border="1"]:has(a):not(:has(th)) td font { font-size: 10px; }
+  .WordSection1, .Section1 { padding: 16px; }
+}
