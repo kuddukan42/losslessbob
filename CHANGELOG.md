@@ -17,6 +17,7 @@ Added: tools/wanted_audio.py: tracks on the wanted-audio list that have arrived 
 Fixed: wanted_audio.csv: LB-12265 added, five LBs fixed on 2026-12-27 and three "not needed" taken off; 196 tracks in 32 LBs (TODO-384)
 Added: daily quick check of the collection: backend/collection_check.py + tools/collection_check.py compare names, sizes and dates of LB-Public and LB-Private with their own record (data/collection_check.db) and read only files that moved; missing and changed files raise a desktop notification every day until they are back or accepted; also when the drive is offline (tests/test_collection_check.py)
 Added: "Daily quick check" on the File Integrity screen (CollectionCheckCard.tsx), GET /api/collection-check, POST /api/collection-check/accept
+Posted: WTRF topic 63318, reply 113148, with tj's OK: new torrent of LB-6748 (Avignon 1981-07-25, bootleg "Avignon") for a soundboard request; seeds from the collection folder, files locked
 
 [2026-12-31] — TapeMatch: same tapes found among pairs LB says nothing about
 Changed: TapeMatch sync also joins pairs LB says nothing about when the music matches at 0.65 or more and the applause fits (config.yaml drift_links.join_silent, TODO-388); never two different confirmed tapers. 11,109 pairs measured, 299 pass; of 1,899 pairs by different confirmed tapers 4 pass, all with matching applause
