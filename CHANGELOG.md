@@ -3,6 +3,7 @@ Fixed: TapeMatch sessions running side by side could delete each other's new tem
 Data: live databases: TODO-333: 79 dates (362 recordings) measured again; TODO-388: last scores imported; both synced, 9,479 -> 9,551 recording families, 26,938 -> 27,602 pairs; backups data/backups/losslessbob_pre388b_20270101_081700.db and observations_pre388b_20270101_081700.db
 Data: LB-3958, LB-11187 and LB-14923 are complete: 37 tracks from strophob's WTRF reseeds (topics 63320-63322), all 50 tracks match LB's MD5s and FFPs. The wrong or empty files moved to /mnt/DATA0/tmp/lb_audio_originals_20261227; Local Problems notes set to FIXED; 159 tracks in 29 LBs still wanted (TODO-384). The three torrents seed from WTRF Seeds (hardlinked, files locked). strophob asks for no sharing elsewhere until 2027-01-08. WTRF request 63300 updated: LB-14849, 14857 and 14884 left. Backup data/backups/copy_state_pre_strophob2_20270101_084818.db
 Data: data/exports/tuit/shortlist.csv: LB-1507 (catalogued under LB-1505) and LB-6720 (rehearsal) moved to shortlist_held_back.csv
+Added: TUIT /recordings/8096 to 8105, with tj's OK: LB-5094, 9746, 3693, 3705, 12227, 3709, 12196, 4325, 4946, 15926 (second ten by date; the plan is ten a day); all seed from the collection folders, files locked; 371 left on the shortlist. Logs data/logs/tuit_batch2
 
 [2027-01-01] — TUIT: second ten uploads, better choice of notes
 Added: TUIT /recordings/8096 to 8105, with tj's OK: LB-5094, 9746, 3693, 3705, 12227, 3709, 12196, 4325, 4946, 15926; all seed from the collection folders
