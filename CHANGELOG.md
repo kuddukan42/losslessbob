@@ -1,3 +1,7 @@
+[2027-01-01] — First scheduled collection check and WTRF clean-up
+Verified: daily collection check at 12:30: 438,919 files in 6 minutes, nothing missing or changed
+Verified: WTRF walk at 12:46: 10 new torrents seeded; short seeds: 46 complete, LB-11174 removed unfinished (TODO-393 closed); wanted-audio list updated by the same run, 159 tracks in 29 LBs
+
 [2027-01-01] — TapeMatch: first night of re-measuring, and a temp folder fix
 Fixed: TapeMatch sessions running side by side could delete each other's new temp folder while it was still empty, so a date ended without a result; the folder's own age now counts (tools/tapematch/tapematch_session.py, tests/test_clean_stale_tmp_dirs.py). 12 of 91 dates failed this way last night; they stay queued
 Data: live databases: TODO-333: 79 dates (362 recordings) measured again; TODO-388: last scores imported; both synced, 9,479 -> 9,551 recording families, 26,938 -> 27,602 pairs; backups data/backups/losslessbob_pre388b_20270101_081700.db and observations_pre388b_20270101_081700.db

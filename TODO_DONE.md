@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-393: Seed the 83 recent WTRF topics that lack only 1-3 pieces
+Priority: Low
+Status: Done
+Added:
+Closed: 2027-01-01
+Description: Measured 2026-12-31: 106 WTRF topics are not_seeded because the overlay hashes 1-3 pieces short (a text file differs or is missing, audio complete); 83 of them are recent (topic id 62900 and up). The walk refuses short overlays on purpose since TODO-376 (old swarms never finish them). For fresh topics the missing pieces should come from the swarm in seconds: run tools/wtrf_seed_board.py with --allow-partial-overlay for those topics only, a first few, check each reaches 100%, retire any that does not. Waits for tj's OK; then maybe allow it in the nightly walk for posts younger than two weeks.
+2027-01-01: first scheduled clean-up checked: 46 recorded short seeds complete, LB-11174 removed after 22 h without its last piece, none waiting; the daily walk does this from now on
+
 TODO-388: tapematch: match tapes whose speed drifts (short windows, local speed search)
 Priority: High
 Status: Done
