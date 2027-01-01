@@ -745,13 +745,14 @@ def _tmp_dir_in_use(d: Path, recent_sec: float = 600.0) -> bool:
     Two independent signals, either of which counts as "in use": a live
     process holds an open file descriptor somewhere inside `d` (memmaps keep
     a duped fd open even after the opening Python file object is closed), or
-    a file inside `d` was modified within `recent_sec`. The mtime check
-    covers the brief window between a subprocess creating `d` and opening its
-    first memmap, where the fd scan alone could miss it.
+    `d` itself or a file inside it was modified within `recent_sec`. The mtime
+    check covers the window between a subprocess creating `d` and opening its
+    first memmap, when `d` is still empty and the fd scan would miss it.
     """
     try:
-        newest = max((p.stat().st_mtime for p in d.rglob("*") if p.is_file()), default=0.0)
-        if newest and (time.time() - newest) < recent_sec:
+        newest = max([d.stat().st_mtime,
+                      *(p.stat().st_mtime for p in d.rglob("*") if p.is_file())])
+        if (time.time() - newest) < recent_sec:
             return True
     except OSError:
         pass

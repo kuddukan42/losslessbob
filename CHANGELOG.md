@@ -1,3 +1,7 @@
+[2027-01-01] — TapeMatch: first night of re-measuring, and a temp folder fix
+Fixed: TapeMatch sessions running side by side could delete each other's new temp folder while it was still empty, so a date ended without a result; the folder's own age now counts (tools/tapematch/tapematch_session.py, tests/test_clean_stale_tmp_dirs.py). 12 of 91 dates failed this way last night; they stay queued
+Data: live databases: TODO-333: 79 dates (362 recordings) measured again; TODO-388: last scores imported; both synced, 9,479 -> 9,551 recording families, 26,938 -> 27,602 pairs; backups data/backups/losslessbob_pre388b_20270101_081700.db and observations_pre388b_20270101_081700.db
+
 [2026-12-31] — TUIT: recordings taken down are dated, and lists of what is there and what is missing
 Added: tuit_recordings.removed_at (backend/db): when a recording was found gone from TUIT; the row is kept, a recording that comes back is cleared. The uploader's duplicate check and the retry queue skip removed recordings
 Added: tools/tuit_sync.py --check-removed [--every-days N]: reads the whole listing; a recording is only marked when its own page is gone too, and nothing is marked if the listing is incomplete or the site is in trouble. tools/tuit.sh runs it about once a week after the nightly sync

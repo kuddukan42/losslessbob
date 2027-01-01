@@ -29,6 +29,12 @@ def test_recently_modified_dir_is_in_use(tmp_path: Path) -> None:
     assert sess._tmp_dir_in_use(d) is True
 
 
+def test_new_empty_dir_is_in_use(tmp_path: Path) -> None:
+    d = tmp_path / "tapematch_just_made"
+    d.mkdir()
+    assert sess._tmp_dir_in_use(d) is True
+
+
 def test_old_untouched_dir_is_not_in_use(tmp_path: Path) -> None:
     d = tmp_path / "tapematch_old"
     d.mkdir()
@@ -36,6 +42,7 @@ def test_old_untouched_dir_is_not_in_use(tmp_path: Path) -> None:
     f.write_bytes(b"x")
     old = time.time() - 3600
     os.utime(f, (old, old))
+    os.utime(d, (old, old))
     assert sess._tmp_dir_in_use(d, recent_sec=600.0) is False
 
 
@@ -46,6 +53,7 @@ def test_open_fd_marks_dir_in_use_even_if_old(tmp_path: Path) -> None:
     f.write_bytes(b"x")
     old = time.time() - 3600
     os.utime(f, (old, old))
+    os.utime(d, (old, old))
     handle = open(f, "rb")
     try:
         assert sess._tmp_dir_in_use(d, recent_sec=600.0) is True
@@ -64,6 +72,7 @@ def test_clean_stale_tmp_dirs_skips_in_use_dir(tmp_path: Path, monkeypatch) -> N
     f.write_bytes(b"x")
     old = time.time() - 3600
     os.utime(f, (old, old))
+    os.utime(stale, (old, old))
 
     sess._clean_stale_tmp_dirs()
 
