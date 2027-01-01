@@ -1,29 +1,31 @@
 /* ==UserStyle==
-@name         LosslessBob dark cards
+@name         LosslessBob tape shelf
 @namespace    losslessbob
-@version      1.0.0
-@description  Slate cards, Open Sans and high contrast for the LosslessBob site
+@version      2.0.0
+@description  Charcoal index cards, Open Sans and high contrast for the LosslessBob site
 ==/UserStyle== */
 @-moz-document domain("losslessbob.wonderingwhattochoose.com") {
-/* LosslessBob: slate cards, Open Sans, high contrast */
+/* LosslessBob: a tape shelf. Charcoal page, square index cards, one light cassette label. */
 @font-face {
   font-family: "Open Sans";
-  font-weight: 400 700;
+  font-weight: 400 800;
+  font-stretch: 75% 100%;
   font-display: swap;
-  src: url("https://fonts.gstatic.com/s/opensans/v44/memvYaGs126MiZpBA-UvWbX2vVnXBbObj2OVTS-muw.woff2") format("woff2");
+  src: url("https://fonts.gstatic.com/s/opensans/v44/mem8YaGs126MiZpBA-UFVZ0b.woff2") format("woff2");
 }
 
 :root {
-  --bg: #1a2330;
-  --card: #253246;
-  --card-hover: #30415b;
-  --line: #3d4f6b;
-  --text: #f3f6fa;
-  --soft: #b9c7d9;
-  --link: #86caff;
-  --seen: #c9bcff;
-  --accent: #4aa8f0;
-  --mono: "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace;
+  --bg: #212427;          /* page */
+  --card: #2d3135;        /* cards */
+  --spine: #353a3f;       /* first column of a card */
+  --rule: #4b5157;
+  --text: #f5f5f2;
+  --soft: #c3c9cd;
+  --link: #93d3f7;
+  --seen: #c5bfe6;
+  --blue: #6fbfec;        /* the one accent */
+  --label: #e9ecea;       /* cassette label */
+  --ink: #17191b;
   color-scheme: dark;
 }
 
@@ -31,167 +33,157 @@
 html { background: var(--bg) !important; }
 body {
   box-sizing: border-box;
-  max-width: 1240px;
+  max-width: 1180px;
   margin: 0 auto !important;
-  padding: 20px 24px 56px !important;
+  padding: 34px 28px 70px !important;
   background: var(--bg) !important;
   color: var(--text) !important;
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
-body, body *:not(pre):not(code):not(tt) {
-  font-family: "Open Sans", "Segoe UI", Roboto, Arial, sans-serif !important;
-}
-pre, code, tt { font-family: var(--mono) !important; font-size: 13px !important; }
+body, body *:not(pre):not(code):not(tt) { font-family: "Open Sans", "Segoe UI", Arial, sans-serif !important; }
+pre, code, tt { font-family: "DejaVu Sans Mono", Consolas, monospace !important; font-size: 13.5px !important; }
 pre { white-space: pre-wrap; }
-p, span, font, b, i, u, li, div, h1, h2, h3, h4, td, th {
-  color: inherit !important;
-  background-color: transparent;
-}
+p, span, font, b, i, u, li, div, h1, h2, h3, h4, td, th { color: inherit !important; background-color: transparent; }
 span[style*="background"], td[style*="background"], p[style*="background"] { background: transparent !important; }
-hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
+body > p { max-width: 78ch; }
+body > p:has(table) { max-width: none; }
+hr { max-width: 78ch; margin: 14px 0; border: 0; border-top: 1px solid var(--rule); }
 img { max-width: 100%; height: auto; }
 
 /* ---- links ---- */
-a, a:link { color: var(--link) !important; text-decoration: none; }
-a:visited { color: var(--seen) !important; }
-a:hover { color: #fff !important; text-decoration: underline; }
-a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-
-/* ---- page title ---- */
-table[border="0"] { margin-bottom: 8px; }
-table[border="0"] td[width="20%"] { display: none; }
-font[size="+2"] { font-size: 27px !important; line-height: 1.3; }
-font[size="+2"] b { font-weight: 700; }
-
-/* ---- tables: every row is a card ---- */
-table[border="1"] {
-  border: 0 !important;
-  border-collapse: separate !important;
-  border-spacing: 0 7px !important;
+a, a:link {
+  color: var(--link) !important;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: #93d3f770;
+  text-underline-offset: 3px;
 }
+a:visited { color: var(--seen) !important; }
+a:hover { color: #fff !important; text-decoration-color: currentColor; }
+a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* ---- page title: left, large, condensed ---- */
+center { text-align: left; }
+table[border="0"] { margin-bottom: 18px; border-spacing: 0; }
+table[border="0"] td { padding: 0; }
+table[border="0"] td[width="20%"] { display: none; }
+font[size="+2"], font[size="+2"] b { font-size: 42px !important; font-weight: 800; font-stretch: 75%; line-height: 1.08; letter-spacing: -.005em; }
+
+/* ---- tables: every row is an index card with a spine ---- */
+table[border="1"] { border: 0 !important; border-collapse: separate !important; border-spacing: 0 3px !important; }
 table[border="1"] th {
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 9px 14px;
+  padding: 10px 14px 6px;
   border: 0;
+  border-bottom: 2px solid var(--rule);
   background: var(--bg) !important;
   color: var(--soft) !important;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .05em;
+  font-size: 14px;
+  font-weight: 400;
   text-align: left;
-  text-transform: uppercase;
+  vertical-align: bottom;
+  overflow-wrap: normal;
 }
-table[border="1"] td {
-  padding: 11px 14px;
-  border: 1px solid var(--line) !important;
-  border-width: 1px 0 !important;
-  background: var(--card) !important;
-  vertical-align: middle;
-  overflow-wrap: break-word;
-}
-table[border="1"] td:first-child { border-left-width: 1px !important; border-radius: 10px 0 0 10px; }
-table[border="1"] td:last-child { border-right-width: 1px !important; border-radius: 0 10px 10px 0; }
-table[border="1"] td:only-child { border-radius: 10px; }
-table[border="1"] tr:hover td { background: var(--card-hover) !important; border-color: var(--accent) !important; }
-table[border="1"] td a[href*="LB-"] { font-weight: 600; white-space: nowrap; }
+table[border="1"] td { padding: 7px 14px; border: 0 !important; background: var(--card) !important; vertical-align: baseline; overflow-wrap: break-word; }
+table[border="1"] td:first-child:has(a[href*="LB-"]) { background: var(--spine) !important; }
+table[border="1"] tr:hover td { background: #41474d !important; }
+table[border="1"] tr:hover td:first-child { box-shadow: inset 5px 0 var(--blue); }
+table[border="1"] td a[href*="LB-"] { font-size: 18px; font-weight: 700; font-stretch: 75%; white-space: nowrap; text-decoration: none; }
 
-/* ---- grids such as "Select Year": every cell is a card ---- */
-table[border="1"]:has(a):not(:has(th)) { border-spacing: 9px !important; }
-table[border="1"]:has(a):not(:has(th)) td {
-  position: relative;
-  padding: 13px 6px;
-  border-width: 1px !important;
-  border-radius: 12px !important;
+/* narrow number columns: centred under their heading, digits lined up */
+table[border="1"] td { font-variant-numeric: tabular-nums; }
+table[border="1"] :is(th, td):is([width="4%"], [width="5%"], [width="6%"]) { text-align: center; padding-left: 6px; padding-right: 6px; }
+
+/* LB lists (a year, latest numbers): LB, Date, Location, CDR, Rating, Description */
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) { table-layout: fixed; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) th:nth-child(1) { width: 78px; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) th:nth-child(2) { width: 78px; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) th:nth-child(3) { width: 250px; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) th:nth-child(4) { width: 44px; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) th:nth-child(5) { width: 52px; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) th:nth-child(6) { width: auto; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) :is(th, td):nth-child(2) { text-align: right; white-space: nowrap; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) td:nth-child(3) { font-weight: 600; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) :is(th, td):nth-child(4) { text-align: center; padding-left: 6px; padding-right: 6px; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) td:nth-child(4) { color: var(--soft) !important; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) td:nth-child(5) { font-weight: 700; padding-left: 22px; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) th:nth-child(5) { padding-left: 16px; }
+table[border="1"]:has(th[width="8%"] + th[width="47%"]) td:nth-child(6) { color: var(--soft) !important; font-size: 15px; }
+
+/* bootleg track lists: CD, TR, Song, date, number */
+table[border="1"]:has(th[width="58%"]) { table-layout: fixed; }
+table[border="1"]:has(th[width="58%"]) th:nth-child(-n+2) { width: 44px; }
+table[border="1"]:has(th[width="58%"]) th:nth-child(3) { width: auto; }
+table[border="1"]:has(th[width="58%"]) th:nth-child(n+4) { width: 96px; }
+table[border="1"]:has(th[width="58%"]) td:nth-child(3) { font-weight: 600; }
+table[border="1"]:has(th[width="58%"]) :is(th, td):nth-child(n+4) { text-align: right; }
+table[border="1"]:has(th[width="58%"]) td:nth-child(1) { color: var(--soft) !important; }
+body > p:not(:has(*)):has(+ p > table:first-child):not(:first-child) { margin: 0; line-height: .6; }
+
+/* ---- LB page: the cassette label ---- */
+table[border="1"]:has(th[width="60%"] + th[width="6%"]) { margin: 6px 0 22px; border-spacing: 0 !important; border-top: 7px solid var(--blue) !important; background: var(--label); }
+table[border="1"]:has(th[width="60%"] + th[width="6%"]) th:nth-child(n) { position: static; text-align: left; border: 0; padding: 12px 18px 0; background: var(--label) !important; color: #3d4449 !important; }
+table[border="1"]:has(th[width="60%"] + th[width="6%"]) tr td:nth-child(n) {
+  text-align: left;
+  padding: 0 18px 15px;
+  background: var(--label) !important;
+  box-shadow: none !important;
+  color: var(--ink) !important;
+  font-size: 25px;
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1.25;
 }
+
+/* ---- Select Year: a shelf of years ---- */
+table[border="1"]:has(a):not(:has(th)) { border-spacing: 3px !important; margin-left: -3px; }
+table[border="1"]:has(a):not(:has(th)) td { position: relative; padding: 15px 12px 12px; background: var(--card) !important; box-shadow: none !important; }
 table[border="1"]:has(a):not(:has(th)) td:not(:has(a)) { visibility: hidden; }
-table[border="1"]:has(a):not(:has(th)) tr:hover td { background: var(--card) !important; border-color: var(--line) !important; }
-table[border="1"]:has(a):not(:has(th)) td:hover { background: var(--card-hover) !important; border-color: var(--accent) !important; }
-table[border="1"]:has(a):not(:has(th)) td a { font-size: 21px; font-weight: 700; text-decoration: none; }
-table[border="1"]:has(a):not(:has(th)) td a:only-of-type::after { content: ""; position: absolute; inset: 0; }
-table[border="1"]:has(a):not(:has(th)) td font { font-size: 13px; color: var(--soft) !important; }
+table[border="1"]:has(a):not(:has(th)) td:hover { background: var(--blue) !important; color: var(--ink) !important; }
+table[border="1"]:has(a):not(:has(th)) td a { font-size: 30px; font-weight: 800; font-stretch: 75%; line-height: 1; text-decoration: none; }
+table[border="1"]:has(a):not(:has(th)) td:hover a, table[border="1"]:has(a):not(:has(th)) td:hover font { color: var(--ink) !important; }
+table[border="1"]:has(a):not(:has(th)) td a::after { content: ""; position: absolute; inset: 0; }
+table[border="1"]:has(a):not(:has(th)) td font { color: var(--soft) !important; font-size: 14px; }
+a[href*="year-detail-5"]::before, a[href*="year-detail-6"]::before, a[href*="year-detail-7"]::before,
+a[href*="year-detail-8"]::before, a[href*="year-detail-9"]::before { content: "19"; }
+a[href*="year-detail-0"]::before, a[href*="year-detail-1"]::before, a[href*="year-detail-2"]::before { content: "20"; }
+body > center > a[href*="year-detail-"]::before, body > p > center > a[href*="year-detail-"]::before { content: none; }
 
-/* ---- DigiFlawFinder reports: number tables, kept compact ---- */
-table[border="1"]:not(:has(a)):not(:has(th)) { border-spacing: 0 3px !important; }
-table[border="1"]:not(:has(a)):not(:has(th)) td { padding: 4px 14px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+/* ---- DigiFlawFinder reports: number tables, compact ---- */
+table[border="1"]:not(:has(a)):not(:has(th)) { border-spacing: 0 1px !important; }
+table[border="1"]:not(:has(a)):not(:has(th)) td { padding: 3px 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
 
-/* ---- LB page: attached files as buttons ---- */
-body > a[href*="files/LBF-"], body > p > a[href*="files/LBF-"] {
-  display: inline-block;
-  margin: 4px 6px 4px 0;
-  padding: 6px 13px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--card);
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-body > a[href*="files/LBF-"]:hover, body > p > a[href*="files/LBF-"]:hover {
-  border-color: var(--accent);
-  background: var(--card-hover);
-  text-decoration: none;
-}
+/* ---- LB page: attached files as a plain list ---- */
+body > a[href*="files/LBF-"], body > p > a[href*="files/LBF-"] { display: table; margin: 3px 0; }
 a[href*="files/LBF-"] + hr:has(+ a[href*="files/LBF-"]) { display: none; }
 
-/* ---- Year / Select Year / Home at the bottom ---- */
-body > center > a:only-child, body > p > center > a:only-child {
-  display: inline-block;
-  min-width: 150px;
-  margin: 4px 0;
-  padding: 7px 18px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--card);
-  font-weight: 600;
-}
-body > center > a:only-child:hover, body > p > center > a:only-child:hover { border-color: var(--accent); background: var(--card-hover); text-decoration: none; }
+/* ---- Year / Select Year / Home ---- */
+body > center:has(> a:only-child), body > p > center:has(> a:only-child) { display: inline-block; margin: 6px 26px 0 0; font-weight: 700; }
 
 /* ---- text pages (Home, Utilities, What, help) ---- */
-.WordSection1, .Section1 {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 26px 34px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card) !important;
-}
-.WordSection1 table[border="1"] td, .Section1 table[border="1"] td { background: var(--bg) !important; }
+.WordSection1, .Section1 { max-width: 78ch; }
 
 /* ---- forms ---- */
-input, textarea, select, button {
-  padding: 7px 11px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #121a25;
-  color: var(--text);
-  font-size: 14px;
-}
-input[type="submit"], input[type="button"], button { background: #1f6fae; border-color: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+input, textarea, select, button { padding: 7px 10px; border: 1px solid var(--rule); border-radius: 0; background: #17191b; color: var(--text); font-size: 15px; }
+input[type="submit"], input[type="button"], button { border: 0; background: var(--blue); color: var(--ink); font-weight: 700; cursor: pointer; }
 
 /* ---- phone ---- */
 @media (max-width: 700px) {
-  body { padding: 12px 10px 40px !important; font-size: 14px; }
-  font[size="+2"] { font-size: 21px !important; }
+  body { padding: 18px 12px 44px !important; font-size: 15px; }
+  font[size="+2"], font[size="+2"] b { font-size: 31px !important; }
   table[border="1"]:has(th), table[border="1"]:has(th) > tbody { display: block; }
   table[border="1"]:has(th) tr:has(th):not(:only-child) { display: none; }
-  table[border="1"]:has(th) tr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 14px;
-    margin: 0 0 8px;
-    padding: 10px 13px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--card);
-  }
-  table[border="1"]:has(th) tr td { width: auto; padding: 0; border: 0 !important; background: none !important; }
-  table[border="1"]:has(a):not(:has(th)) { border-spacing: 4px !important; }
-  table[border="1"]:has(a):not(:has(th)) td { padding: 7px 1px; }
-  table[border="1"]:has(a):not(:has(th)) td a { font-size: 15px; }
+  table[border="1"]:has(th) tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 14px; margin: 0 0 4px; padding: 9px 12px; background: var(--card); }
+  table[border="1"]:has(th) tr td:nth-child(n) { width: auto !important; padding: 0 !important; background: none !important; text-align: left !important; }
+  table[border="1"]:has(th[width="60%"] + th[width="6%"]) tr { margin: 0; background: var(--label); }
+  table[border="1"]:has(th[width="60%"] + th[width="6%"]) tr td { font-size: 21px; }
+  table[border="1"]:has(a):not(:has(th)) { border-spacing: 2px !important; }
+  table[border="1"]:has(a):not(:has(th)) td { padding: 8px 2px; text-align: center; }
+  table[border="1"]:has(a):not(:has(th)) td a { font-size: 14px; }
   table[border="1"]:has(a):not(:has(th)) td font { font-size: 10px; }
-  .WordSection1, .Section1 { padding: 16px; }
 }
 }
