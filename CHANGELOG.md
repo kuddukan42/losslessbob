@@ -4,6 +4,8 @@ Data: live databases: TODO-333: 79 dates (362 recordings) measured again; TODO-3
 Data: LB-3958, LB-11187 and LB-14923 are complete: 37 tracks from strophob's WTRF reseeds (topics 63320-63322), all 50 tracks match LB's MD5s and FFPs. The wrong or empty files moved to /mnt/DATA0/tmp/lb_audio_originals_20261227; Local Problems notes set to FIXED; 159 tracks in 29 LBs still wanted (TODO-384). The three torrents seed from WTRF Seeds (hardlinked, files locked). strophob asks for no sharing elsewhere until 2027-01-08. WTRF request 63300 updated: LB-14849, 14857 and 14884 left. Backup data/backups/copy_state_pre_strophob2_20270101_084818.db
 Data: data/exports/tuit/shortlist.csv: LB-1507 (catalogued under LB-1505) and LB-6720 (rehearsal) moved to shortlist_held_back.csv
 Added: TUIT /recordings/8096 to 8105, with tj's OK: LB-5094, 9746, 3693, 3705, 12227, 3709, 12196, 4325, 4946, 15926 (second ten by date; the plan is ten a day); all seed from the collection folders, files locked; 371 left on the shortlist. Logs data/logs/tuit_batch2
+Added: TUIT /recordings/8106 to 8115, with tj's OK: LB-3671, 4141, 7295, 7317, 9193, 4159, 7320, 7327, 7328, 15948 (third ten; the plan is now twenty a day); 361 left on the shortlist. Logs data/logs/tuit_batch3
+Data: LB-3958 and LB-11187: six text and checksum files of the wrong recordings moved to the DATA0 backup; old LB-11187 WTRF torrent removed from qBittorrent, no files deleted
 
 [2027-01-01] — TUIT: second ten uploads, better choice of notes
 Added: TUIT /recordings/8096 to 8105, with tj's OK: LB-5094, 9746, 3693, 3705, 12227, 3709, 12196, 4325, 4946, 15926; all seed from the collection folders
