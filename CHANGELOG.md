@@ -1,6 +1,8 @@
 [2027-01-01] — TapeMatch: first night of re-measuring, and a temp folder fix
 Fixed: TapeMatch sessions running side by side could delete each other's new temp folder while it was still empty, so a date ended without a result; the folder's own age now counts (tools/tapematch/tapematch_session.py, tests/test_clean_stale_tmp_dirs.py). 12 of 91 dates failed this way last night; they stay queued
 Data: live databases: TODO-333: 79 dates (362 recordings) measured again; TODO-388: last scores imported; both synced, 9,479 -> 9,551 recording families, 26,938 -> 27,602 pairs; backups data/backups/losslessbob_pre388b_20270101_081700.db and observations_pre388b_20270101_081700.db
+Data: LB-3958, LB-11187 and LB-14923 are complete: 37 tracks from strophob's WTRF reseeds (topics 63320-63322), all 50 tracks match LB's MD5s and FFPs. The wrong or empty files moved to /mnt/DATA0/tmp/lb_audio_originals_20261227; Local Problems notes set to FIXED; 159 tracks in 29 LBs still wanted (TODO-384). The three torrents seed from WTRF Seeds (hardlinked, files locked). strophob asks for no sharing elsewhere until 2027-01-08. WTRF request 63300 updated: LB-14849, 14857 and 14884 left. Backup data/backups/copy_state_pre_strophob2_20270101_084818.db
+Data: data/exports/tuit/shortlist.csv: LB-1507 (catalogued under LB-1505) and LB-6720 (rehearsal) moved to shortlist_held_back.csv
 
 [2026-12-31] — TUIT: recordings taken down are dated, and lists of what is there and what is missing
 Added: tuit_recordings.removed_at (backend/db): when a recording was found gone from TUIT; the row is kept, a recording that comes back is cleared. The uploader's duplicate check and the retry queue skip removed recordings
