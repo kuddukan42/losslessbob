@@ -710,10 +710,11 @@
     "forumList": {
       "button": "Post from list…",
       "modalTitle": "Post to forum from list",
-      "instructions": "Paste or type LB numbers (any separator — commas, spaces, or newlines)",
-      "placeholder": "LB-00018, LB-00042, 1001…",
+      "instructions": "Paste a list with LB numbers. Dates and other text on a line are fine if the number has “LB” in front; lines of bare numbers work too",
+      "placeholder": "2023-07-07 Perugia LB 15843\nLB-00018, LB-00042",
       "foundCount": "{{count}} matched in your collection",
       "missingCount": "{{count}} not found: {{list}}",
+      "ignoredLines": "No LB number found in: {{list}}",
       "postButton": "Post {{count}}"
     },
     "detail": {

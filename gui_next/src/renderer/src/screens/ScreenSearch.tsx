@@ -219,9 +219,9 @@ function Toast({ msg, tone, onDone }: { msg: string; tone: ToastTone; onDone: ()
     return () => clearTimeout(t)
   }, [onDone])
 
-  const bg     = tone === 'ok'  ? 'var(--lbb-ok-bg)'   : tone === 'bad' ? 'var(--lbb-err-bg)'  : 'var(--lbb-surface2)'
-  const border = tone === 'ok'  ? 'var(--lbb-ok-bar)'  : tone === 'bad' ? 'var(--lbb-err-bar)' : 'var(--lbb-border2)'
-  const color  = tone === 'ok'  ? 'var(--lbb-ok-fg)'   : tone === 'bad' ? 'var(--lbb-err-fg)'  : 'var(--lbb-fg)'
+  const bg     = tone === 'ok'  ? 'var(--lbb-ok-bg)'   : tone === 'bad' ? 'var(--lbb-bad-bg)'  : 'var(--lbb-surface2)'
+  const border = tone === 'ok'  ? 'var(--lbb-ok-bar)'  : tone === 'bad' ? 'var(--lbb-bad-bar)' : 'var(--lbb-border2)'
+  const color  = tone === 'ok'  ? 'var(--lbb-ok-fg)'   : tone === 'bad' ? 'var(--lbb-bad-fg)'  : 'var(--lbb-fg)'
 
   return (
     <div style={{

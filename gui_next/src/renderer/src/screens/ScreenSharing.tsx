@@ -40,9 +40,9 @@ function Toast({ msg, tone, onDone }: { msg: string; tone: 'ok' | 'bad' | 'info'
     const t = setTimeout(onDone, 3500)
     return () => clearTimeout(t)
   }, [onDone])
-  const bg     = tone === 'ok'  ? 'var(--lbb-ok-bg)'   : tone === 'bad' ? 'var(--lbb-err-bg)'  : 'var(--lbb-surface2)'
-  const border = tone === 'ok'  ? 'var(--lbb-ok-bar)'  : tone === 'bad' ? 'var(--lbb-err-bar)' : 'var(--lbb-border2)'
-  const color  = tone === 'ok'  ? 'var(--lbb-ok-fg)'   : tone === 'bad' ? 'var(--lbb-err-fg)'  : 'var(--lbb-fg)'
+  const bg     = tone === 'ok'  ? 'var(--lbb-ok-bg)'   : tone === 'bad' ? 'var(--lbb-bad-bg)'  : 'var(--lbb-surface2)'
+  const border = tone === 'ok'  ? 'var(--lbb-ok-bar)'  : tone === 'bad' ? 'var(--lbb-bad-bar)' : 'var(--lbb-border2)'
+  const color  = tone === 'ok'  ? 'var(--lbb-ok-fg)'   : tone === 'bad' ? 'var(--lbb-bad-fg)'  : 'var(--lbb-fg)'
   return (
     <div style={{
       position: 'fixed', bottom: 28, right: 24, zIndex: 9999,
@@ -141,7 +141,7 @@ function CreateShareForm({ tunnelStatus, onCreated }: { tunnelStatus: TunnelStat
             style={{ fontSize: 'var(--lbb-fs-12-5)', color: canTunnel ? 'var(--lbb-fg)' : 'var(--lbb-fg3)', cursor: canTunnel ? 'pointer' : 'default' }}
           >
             Share over internet
-            {!canTunnel && <span style={{ marginLeft: 6, fontSize: 'var(--lbb-fs-11)', color: 'var(--lbb-err-fg)' }}>(cloudflared not found)</span>}
+            {!canTunnel && <span style={{ marginLeft: 6, fontSize: 'var(--lbb-fs-11)', color: 'var(--lbb-bad-fg)' }}>(cloudflared not found)</span>}
           </label>
         </div>
 
@@ -160,7 +160,7 @@ function CreateShareForm({ tunnelStatus, onCreated }: { tunnelStatus: TunnelStat
       </div>
 
       {error && (
-        <div style={{ fontSize: 'var(--lbb-fs-12-5)', color: 'var(--lbb-err-fg)', padding: '8px 12px', background: 'var(--lbb-err-bg)', borderRadius: 6, border: '1px solid var(--lbb-err-bar)' }}>
+        <div style={{ fontSize: 'var(--lbb-fs-12-5)', color: 'var(--lbb-bad-fg)', padding: '8px 12px', background: 'var(--lbb-bad-bg)', borderRadius: 6, border: '1px solid var(--lbb-bad-bar)' }}>
           {error}
         </div>
       )}
@@ -242,8 +242,8 @@ function ActiveSharesList({ shares, onRevoke }: { shares: ActiveShare[]; onRevok
             onClick={() => onRevoke(s.token)}
             style={{
               height: 28, padding: '0 10px', borderRadius: 6,
-              background: 'transparent', border: '1px solid var(--lbb-err-bar)',
-              color: 'var(--lbb-err-fg)', fontSize: 'var(--lbb-fs-12)', cursor: 'pointer', fontFamily: 'inherit',
+              background: 'transparent', border: '1px solid var(--lbb-bad-bar)',
+              color: 'var(--lbb-bad-fg)', fontSize: 'var(--lbb-fs-12)', cursor: 'pointer', fontFamily: 'inherit',
             }}
           >
             Stop Sharing
@@ -542,7 +542,7 @@ function ArchiveOrgSection({ showToast }: { showToast: (msg: string, tone: 'ok' 
             Test
           </button>
           {credStored && (
-            <button onClick={handleClearCred} style={{ ...secBtnStyle, color: 'var(--lbb-err-fg)', borderColor: 'var(--lbb-err-bar)' }}>
+            <button onClick={handleClearCred} style={{ ...secBtnStyle, color: 'var(--lbb-bad-fg)', borderColor: 'var(--lbb-bad-bar)' }}>
               Clear
             </button>
           )}
@@ -593,7 +593,7 @@ function ArchiveOrgSection({ showToast }: { showToast: (msg: string, tone: 'ok' 
             disabled={uploadBusy && !isRunning}
             style={{
               ...btnStyle,
-              background: isRunning ? 'var(--lbb-err-bar)' : 'var(--lbb-accent-mid)',
+              background: isRunning ? 'var(--lbb-bad-bar)' : 'var(--lbb-accent-mid)',
               opacity: (uploadBusy && !isRunning) ? 0.6 : 1,
             }}
           >
@@ -615,7 +615,7 @@ function ArchiveOrgSection({ showToast }: { showToast: (msg: string, tone: 'ok' 
             <span style={{
               fontSize: 'var(--lbb-fs-12)',
               color: uploadStatus.status === 'done' ? 'var(--lbb-ok-fg)'
-                : uploadStatus.status === 'failed' ? 'var(--lbb-err-fg)'
+                : uploadStatus.status === 'failed' ? 'var(--lbb-bad-fg)'
                 : 'var(--lbb-fg3)',
             }}>
               {uploadStatus.status === 'done' && 'Upload complete.'}
@@ -665,10 +665,10 @@ function ArchiveOrgSection({ showToast }: { showToast: (msg: string, tone: 'ok' 
                 <span style={{
                   fontSize: 'var(--lbb-fs-11)', fontWeight: 600, textAlign: 'center', borderRadius: 4, padding: '2px 6px',
                   background: row.status === 'done' ? 'var(--lbb-ok-bg)'
-                    : row.status === 'failed' ? 'var(--lbb-err-bg)'
+                    : row.status === 'failed' ? 'var(--lbb-bad-bg)'
                     : 'var(--lbb-surface2)',
                   color: row.status === 'done' ? 'var(--lbb-ok-fg)'
-                    : row.status === 'failed' ? 'var(--lbb-err-fg)'
+                    : row.status === 'failed' ? 'var(--lbb-bad-fg)'
                     : 'var(--lbb-fg3)',
                 }}>
                   {row.status}

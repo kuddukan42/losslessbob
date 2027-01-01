@@ -610,7 +610,7 @@ function LbdirStageContent({ row, onRowRefresh }: {
       {toast && (
         <div style={{
           position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)',
-          background: toast.ok ? 'var(--lbb-ok-bar)' : 'var(--lbb-err-bar)',
+          background: toast.ok ? 'var(--lbb-ok-bar)' : 'var(--lbb-bad-bar)',
           color: '#fff', padding: '7px 16px', borderRadius: 6,
           fontSize: 'var(--lbb-fs-12)', fontWeight: 600, zIndex: 9999,
           boxShadow: '0 2px 8px rgba(0,0,0,.2)', pointerEvents: 'none',
@@ -3191,7 +3191,7 @@ export function ScreenPipeline(): React.JSX.Element {
       {toast && (
         <div style={{
           position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)',
-          background: toast.ok ? 'var(--lbb-ok-bar)' : 'var(--lbb-err-bar)',
+          background: toast.ok ? 'var(--lbb-ok-bar)' : 'var(--lbb-bad-bar)',
           color: '#fff', padding: '7px 16px', borderRadius: 6,
           fontSize: 'var(--lbb-fs-12)', fontWeight: 600, zIndex: 9999,
           boxShadow: '0 2px 8px rgba(0,0,0,.2)', pointerEvents: 'none',

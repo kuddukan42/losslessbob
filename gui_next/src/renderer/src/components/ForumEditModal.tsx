@@ -167,7 +167,7 @@ export function ForumEditModal({ topicUrl, onClose, onSaved }: {
           )}
 
           {err && (
-            <div style={{ fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-err-fg)', background: 'var(--lbb-err-bg)', padding: '6px 10px', borderRadius: 5 }}>
+            <div style={{ fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-bad-fg)', background: 'var(--lbb-bad-bg)', padding: '6px 10px', borderRadius: 5 }}>
               {err}
             </div>
           )}

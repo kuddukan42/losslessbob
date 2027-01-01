@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -9,6 +9,7 @@ import { TableShell, TH, TR, TD, GroupRow } from '../components'
 import { useSpectrogramStore } from '../lib/spectrogramStore'
 import { useFolderQueueStore } from '../lib/folderQueueStore'
 import { lbDetailUrl } from '../lib/lbUrl'
+import { parseLbList } from '../lib/lbList'
 import { copyText } from '../lib/clipboard'
 import { qbtAddSummary } from '../lib/qbtBulk'
 import { RecordingDetailPanel } from '../components/library/DetailPanel'
@@ -374,7 +375,7 @@ function ContextMenu({ state, onClose, items }: {
                 background: submenuOpen ? 'var(--lbb-accent-bg)' : 'transparent',
                 color: item.disabled
                   ? 'var(--lbb-fg3)'
-                  : item.danger ? 'var(--lbb-err-fg)' : 'var(--lbb-fg)',
+                  : item.danger ? 'var(--lbb-bad-fg)' : 'var(--lbb-fg)',
               }}
               onMouseEnter={e => {
                 if (!item.disabled) (e.currentTarget as HTMLElement).style.background = 'var(--lbb-accent-bg)'
@@ -1003,8 +1004,8 @@ function AddFolderModal({ paths, onClose, onAdded }: {
               <div key={idx} style={{
                 display: 'flex', flexDirection: 'column', gap: 5,
                 padding: '8px 10px',
-                background: isDone ? 'var(--lbb-ok-bg)' : isErr ? 'var(--lbb-err-bg)' : 'var(--lbb-surface2)',
-                border: `1px solid ${isDone ? 'var(--lbb-ok-bar)' : isErr ? 'var(--lbb-err-bar)' : 'var(--lbb-border)'}`,
+                background: isDone ? 'var(--lbb-ok-bg)' : isErr ? 'var(--lbb-bad-bg)' : 'var(--lbb-surface2)',
+                border: `1px solid ${isDone ? 'var(--lbb-ok-bar)' : isErr ? 'var(--lbb-bad-bar)' : 'var(--lbb-border)'}`,
                 borderRadius: 6,
               }}>
                 {/* disk path display */}
@@ -1048,7 +1049,7 @@ function AddFolderModal({ paths, onClose, onAdded }: {
                   style={{ ...inputStyle, width: '100%' }}
                 />
                 {isErr && (
-                  <div style={{ fontSize: 'var(--lbb-fs-10-5)', color: 'var(--lbb-err-fg)' }}>
+                  <div style={{ fontSize: 'var(--lbb-fs-10-5)', color: 'var(--lbb-bad-fg)' }}>
                     {e.errorMsg || 'Failed to add'}
                   </div>
                 )}
@@ -1297,7 +1298,7 @@ function ForumModal({ lb, subject: initSubject, body: initBody, onClose, onPoste
             />
           </div>
           {err && (
-            <div style={{ fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-err-fg)', background: 'var(--lbb-err-bg)', padding: '6px 10px', borderRadius: 5 }}>
+            <div style={{ fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-bad-fg)', background: 'var(--lbb-bad-bg)', padding: '6px 10px', borderRadius: 5 }}>
               <div>{err}</div>
               {skippable && (
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, cursor: 'pointer' }}>
@@ -1335,15 +1336,15 @@ function ForumListModal({ rows, onClose, onPost }: {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const { found, missing } = useMemo(() => {
-    const nums = Array.from(new Set((text.match(/\d+/g) ?? []).map(Number)))
+  const { found, missing, ignored } = useMemo(() => {
+    const { lbs, ignored } = parseLbList(text)
     const found: CollectionRow[] = []
     const missing: number[] = []
-    for (const n of nums) {
+    for (const n of lbs) {
       const row = rows.find(r => r.lbNumberInt === n)
       if (row) found.push(row); else missing.push(n)
     }
-    return { found, missing }
+    return { found, missing, ignored }
   }, [text, rows])
 
   const handlePost = async () => {
@@ -1374,7 +1375,7 @@ function ForumListModal({ rows, onClose, onPost }: {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1, minHeight: 0 }}>
-          <label style={{ fontSize: 'var(--lbb-fs-10-5)', fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--lbb-fg3)' }}>
+          <label style={{ fontSize: 'var(--lbb-fs-11-5)', lineHeight: 1.45, color: 'var(--lbb-fg2)' }}>
             {t('collection.forumList.instructions')}
           </label>
           <textarea
@@ -1393,9 +1394,30 @@ function ForumListModal({ rows, onClose, onPost }: {
           <div style={{ fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-fg3)' }}>
             {t('collection.forumList.foundCount', { count: found.length })}
           </div>
+          {found.length > 0 && (
+            <div style={{
+              maxHeight: 190, minHeight: 48, overflowY: 'auto', padding: '6px 10px', borderRadius: 5,
+              border: '1px solid var(--lbb-border)', fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-fg)',
+              display: 'grid', gridTemplateColumns: 'max-content max-content 1fr',
+              gap: '3px 14px', alignContent: 'start',
+            }}>
+              {found.map(r => (
+                <Fragment key={r.lbNumberInt}>
+                  <span style={{ fontFamily: 'var(--lbb-mono)' }}>{r.lbNumber}</span>
+                  <span>{r.date}</span>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.location}</span>
+                </Fragment>
+              ))}
+            </div>
+          )}
           {missing.length > 0 && (
-            <div style={{ fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-err-fg)', background: 'var(--lbb-err-bg)', padding: '6px 10px', borderRadius: 5 }}>
+            <div style={{ fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-bad-fg)', background: 'var(--lbb-bad-bg)', padding: '6px 10px', borderRadius: 5 }}>
               {t('collection.forumList.missingCount', { count: missing.length, list: missing.join(', ') })}
+            </div>
+          )}
+          {ignored.length > 0 && (
+            <div style={{ fontSize: 'var(--lbb-fs-11-5)', color: 'var(--lbb-warn-fg)', background: 'var(--lbb-warn-bg)', padding: '6px 10px', borderRadius: 5, maxHeight: 90, overflowY: 'auto' }}>
+              {t('collection.forumList.ignoredLines', { list: ignored.join(' · ') })}
             </div>
           )}
         </div>
@@ -1822,7 +1844,7 @@ function CollectionTab({ row, historyTab, onHistoryTab, onRegenTorrent, onPostFo
                         title={`Source folder: ${rec.source_folder_exists ? rec.source_folder || 'exists' : 'missing'}`}
                         style={{
                           width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
-                          background: rec.source_folder_exists ? 'var(--lbb-ok-fg)' : rec.source_folder ? 'var(--lbb-err-fg)' : 'var(--lbb-border2)',
+                          background: rec.source_folder_exists ? 'var(--lbb-ok-fg)' : rec.source_folder ? 'var(--lbb-bad-fg)' : 'var(--lbb-border2)',
                         }}
                       />
                       {/* torrent file dot */}
@@ -1830,7 +1852,7 @@ function CollectionTab({ row, historyTab, onHistoryTab, onRegenTorrent, onPostFo
                         title={`Torrent file: ${rec.torrent_file_exists ? 'exists' : rec.torrent_path ? 'missing' : 'no path'}`}
                         style={{
                           width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
-                          background: rec.torrent_file_exists ? 'var(--lbb-ok-fg)' : rec.torrent_path ? 'var(--lbb-err-fg)' : 'var(--lbb-border2)',
+                          background: rec.torrent_file_exists ? 'var(--lbb-ok-fg)' : rec.torrent_path ? 'var(--lbb-bad-fg)' : 'var(--lbb-border2)',
                         }}
                       />
                       <Pill tone={rec.added_to_qbt ? 'info' : 'mute'} soft>
@@ -2217,14 +2239,14 @@ function GlobalTorrentPanel({ records, search, onSearch, onGoToLb, onToast, onRe
                       title={`Source folder: ${r.source_folder_exists ? 'exists' : r.source_folder ? 'missing' : 'none'}`}
                       style={{
                         width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
-                        background: r.source_folder_exists ? 'var(--lbb-ok-fg)' : r.source_folder ? 'var(--lbb-err-fg)' : 'var(--lbb-border2)',
+                        background: r.source_folder_exists ? 'var(--lbb-ok-fg)' : r.source_folder ? 'var(--lbb-bad-fg)' : 'var(--lbb-border2)',
                       }}
                     />
                     <span
                       title={`Torrent file: ${r.torrent_file_exists ? 'exists' : r.torrent_path ? 'missing' : 'none'}`}
                       style={{
                         width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
-                        background: r.torrent_file_exists ? 'var(--lbb-ok-fg)' : r.torrent_path ? 'var(--lbb-err-fg)' : 'var(--lbb-border2)',
+                        background: r.torrent_file_exists ? 'var(--lbb-ok-fg)' : r.torrent_path ? 'var(--lbb-bad-fg)' : 'var(--lbb-border2)',
                       }}
                     />
                     <Pill tone={r.added_to_qbt ? 'info' : 'mute'} soft>

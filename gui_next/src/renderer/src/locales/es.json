@@ -810,10 +810,11 @@
     "forumList": {
       "button": "Publicar desde la lista…",
       "modalTitle": "Publicar en el foro desde la lista",
-      "instructions": "Pega o escribe los números LB (con cualquier separador: comas, espacios o saltos de línea)",
-      "placeholder": "LB-00018, LB-00042, 1001…",
+      "instructions": "Pega una lista con números LB. Las fechas y otros textos de una línea no molestan si el número lleva «LB» delante; también valen líneas con solo números",
+      "placeholder": "2023-07-07 Perugia LB 15843\nLB-00018, LB-00042",
       "foundCount": "{{count}} encontrado en tu colección",
       "missingCount": "{{count}} no encontrado: {{list}}",
+      "ignoredLines": "No se encontró ningún número LB en: {{list}}",
       "postButton": "Publicación {{count}}"
     },
     "filters": {

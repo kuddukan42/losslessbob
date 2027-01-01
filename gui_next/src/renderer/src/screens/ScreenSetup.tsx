@@ -62,9 +62,9 @@ function Toast({ msg, tone, onDone }: { msg: string; tone: 'ok' | 'bad' | 'info'
     return () => clearTimeout(t)
   }, [onDone])
 
-  const bg = tone === 'ok' ? 'var(--lbb-ok-bg)' : tone === 'bad' ? 'var(--lbb-err-bg)' : 'var(--lbb-surface2)'
-  const border = tone === 'ok' ? 'var(--lbb-ok-bar)' : tone === 'bad' ? 'var(--lbb-err-bar)' : 'var(--lbb-border2)'
-  const color = tone === 'ok' ? 'var(--lbb-ok-fg)' : tone === 'bad' ? 'var(--lbb-err-fg)' : 'var(--lbb-fg)'
+  const bg = tone === 'ok' ? 'var(--lbb-ok-bg)' : tone === 'bad' ? 'var(--lbb-bad-bg)' : 'var(--lbb-surface2)'
+  const border = tone === 'ok' ? 'var(--lbb-ok-bar)' : tone === 'bad' ? 'var(--lbb-bad-bar)' : 'var(--lbb-border2)'
+  const color = tone === 'ok' ? 'var(--lbb-ok-fg)' : tone === 'bad' ? 'var(--lbb-bad-fg)' : 'var(--lbb-fg)'
 
   return (
     <div style={{
@@ -502,7 +502,7 @@ function IntegCard({
         )}
       </div>
       {testMsg && (
-        <div style={{ fontSize: 'var(--lbb-fs-11)', color: testTone === 'bad' ? 'var(--lbb-err-fg)' : 'var(--lbb-fg3)' }}>
+        <div style={{ fontSize: 'var(--lbb-fs-11)', color: testTone === 'bad' ? 'var(--lbb-bad-fg)' : 'var(--lbb-fg3)' }}>
           {testMsg}
         </div>
       )}
@@ -1617,7 +1617,7 @@ const [dbStats, setDbStats] = useState<DbStats | null>(null)
                   {trackerCount !== null && (
                     <>
                       <span style={{ color: 'var(--lbb-fg3)' }}>{t('setup.torrent.trackers')}</span>
-                      <span style={{ fontFamily: 'var(--lbb-mono)', color: trackerCount > 0 ? 'var(--lbb-ok-bar)' : 'var(--lbb-err-bar)' }}>
+                      <span style={{ fontFamily: 'var(--lbb-mono)', color: trackerCount > 0 ? 'var(--lbb-ok-bar)' : 'var(--lbb-bad-bar)' }}>
                         {trackerCount} loaded
                       </span>
                     </>

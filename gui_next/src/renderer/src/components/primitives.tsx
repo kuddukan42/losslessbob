@@ -403,9 +403,9 @@ export function Toast({ msg, tone, onDone, detail, sticky }: ToastProps) {
     return () => clearTimeout(t)
   }, [onDone, persistent])
 
-  const bg     = tone === 'ok'  ? 'var(--lbb-ok-bg)'   : tone === 'bad' ? 'var(--lbb-err-bg)'  : 'var(--lbb-surface2)'
-  const border = tone === 'ok'  ? 'var(--lbb-ok-bar)'  : tone === 'bad' ? 'var(--lbb-err-bar)' : 'var(--lbb-border2)'
-  const color  = tone === 'ok'  ? 'var(--lbb-ok-fg)'   : tone === 'bad' ? 'var(--lbb-err-fg)'  : 'var(--lbb-fg)'
+  const bg     = tone === 'ok'  ? 'var(--lbb-ok-bg)'   : tone === 'bad' ? 'var(--lbb-bad-bg)'  : 'var(--lbb-surface2)'
+  const border = tone === 'ok'  ? 'var(--lbb-ok-bar)'  : tone === 'bad' ? 'var(--lbb-bad-bar)' : 'var(--lbb-border2)'
+  const color  = tone === 'ok'  ? 'var(--lbb-ok-fg)'   : tone === 'bad' ? 'var(--lbb-bad-fg)'  : 'var(--lbb-fg)'
 
   const btn: React.CSSProperties = {
     fontSize: 'var(--lbb-fs-11)', fontWeight: 600, color, background: 'none',

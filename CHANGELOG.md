@@ -1,3 +1,8 @@
+[2027-01-01] — Post from list reads pasted show lists
+Fixed: Collection > "Post from list…" took every number in the text as an LB, so "2023-07-07 Perugia [Spot] LB 15843" would also have posted LB-2023 and LB-7; a line with "LB" now yields only those LBs, dates are ignored (gui_next lib/lbList.ts)
+Added: the window lists each matched LB with date and place before posting, and names the lines without an LB number; 6 languages
+Fixed: error texts and boxes on 15 screens had lost their red: they used the undefined colour --lbb-err-*, now --lbb-bad-*
+
 [2027-01-01] — LB website style: Midnight and Black with a switch
 Added: tools/lb_site_skin 2.2.0: two colour schemes picked by tj, Midnight (default) and Black; losslessbob-scheme.user.js puts the buttons on every LB page and remembers the choice
 

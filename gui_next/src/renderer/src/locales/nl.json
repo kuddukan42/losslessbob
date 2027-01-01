@@ -810,10 +810,11 @@
     "forumList": {
       "button": "Bericht uit lijst…",
       "modalTitle": "Bericht op het forum plaatsen vanuit de lijst",
-      "instructions": "Plak of typ LB-nummers (elk scheidingsteken — komma's, spaties of regeleinden)",
-      "placeholder": "LB-00018, LB-00042, 1001…",
+      "instructions": "Plak een lijst met LB-nummers. Datums en andere tekst op een regel zijn geen probleem als er ‘LB’ voor het nummer staat; regels met alleen nummers werken ook",
+      "placeholder": "2023-07-07 Perugia LB 15843\nLB-00018, LB-00042",
       "foundCount": "{{count}} gevonden in uw collectie",
       "missingCount": "{{count}} niet gevonden: {{list}}",
+      "ignoredLines": "Geen LB-nummer gevonden in: {{list}}",
       "postButton": "Bericht {{count}}"
     },
     "filters": {

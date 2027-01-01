@@ -810,10 +810,11 @@
     "forumList": {
       "button": "Messaggio dalla lista…",
       "modalTitle": "Pubblica sul forum dalla lista",
-      "instructions": "Incolla o digita i numeri LB (con qualsiasi separatore: virgole, spazi o righe nuove)",
-      "placeholder": "LB-00018, LB-00042, 1001…",
+      "instructions": "Incolla un elenco di numeri LB. Date e altro testo sulla riga vanno bene se il numero è preceduto da “LB”; vanno bene anche righe di soli numeri",
+      "placeholder": "2023-07-07 Perugia LB 15843\nLB-00018, LB-00042",
       "foundCount": "{{count}} trovato nella tua raccolta",
       "missingCount": "{{count}} non trovato: {{list}}",
+      "ignoredLines": "Nessun numero LB trovato in: {{list}}",
       "postButton": "Post {{count}}"
     },
     "filters": {

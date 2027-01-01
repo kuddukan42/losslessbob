@@ -810,10 +810,11 @@
     "forumList": {
       "button": "Message issu de la liste…",
       "modalTitle": "Publier sur le forum à partir de la liste",
-      "instructions": "Collez ou saisissez les numéros LB (séparateurs au choix : virgules, espaces ou sauts de ligne)",
-      "placeholder": "LB-00018, LB-00042, 1001…",
+      "instructions": "Collez une liste de numéros LB. Les dates et autres textes sur une ligne ne gênent pas si « LB » précède le numéro ; les lignes de numéros seuls conviennent aussi",
+      "placeholder": "2023-07-07 Perugia LB 15843\nLB-00018, LB-00042",
       "foundCount": "{{count}} trouvé dans votre collection",
       "missingCount": "{{count}} introuvable : {{list}}",
+      "ignoredLines": "Aucun numéro LB trouvé dans : {{list}}",
       "postButton": "Message {{count}}"
     },
     "filters": {

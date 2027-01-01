@@ -64,7 +64,7 @@ function statusColor(s: string): string {
   if (s === 'done') return 'var(--lbb-ok-fg)'
   if (RUNNING.has(s)) return 'var(--lbb-accent-mid)'
   if (s === 'cancelled' || s === 'interrupted' || s === 'incomplete') return 'var(--lbb-warn-fg)'
-  return 'var(--lbb-err-fg)'
+  return 'var(--lbb-bad-fg)'
 }
 
 export function ProtonBundleSection({ showToast }: {
@@ -162,7 +162,7 @@ export function ProtonBundleSection({ showToast }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={card}>
         {unavailable && (
-          <div style={{ fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-err-fg)' }}>
+          <div style={{ fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-bad-fg)' }}>
             {t('sharing.proton.notFound', { dir: uploader?.dir })}
           </div>
         )}
@@ -267,7 +267,7 @@ export function ProtonBundleSection({ showToast }: {
                 </div>
                 <div style={{ color: 'var(--lbb-fg3)', fontSize: 'var(--lbb-fs-12)' }}>
                   {t('sharing.proton.lbCount', { count: b.lb_count })} · {b.started_at}
-                  {b.error && <span style={{ color: b.status === 'incomplete' ? 'var(--lbb-warn-fg)' : 'var(--lbb-err-fg)' }}> · {b.error}</span>}
+                  {b.error && <span style={{ color: b.status === 'incomplete' ? 'var(--lbb-warn-fg)' : 'var(--lbb-bad-fg)' }}> · {b.error}</span>}
                 </div>
                 {b.log_path && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 'var(--lbb-fs-12)', color: 'var(--lbb-fg3)' }}>

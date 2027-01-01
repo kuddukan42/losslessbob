@@ -214,7 +214,7 @@ export function ActionMenu({ state, onClose }: { state: ActionMenuState; onClose
                 padding: '6px 14px', fontSize: 'var(--lbb-fs-13)', fontFamily: 'inherit',
                 border: 'none', background: 'transparent',
                 cursor: a.disabled ? 'default' : 'pointer',
-                color: a.disabled ? 'var(--lbb-fg3)' : a.danger ? 'var(--lbb-err-fg)' : 'var(--lbb-fg)',
+                color: a.disabled ? 'var(--lbb-fg3)' : a.danger ? 'var(--lbb-bad-fg)' : 'var(--lbb-fg)',
               }}
               onMouseEnter={e => { if (!a.disabled) (e.currentTarget as HTMLElement).style.background = 'var(--lbb-accent-bg)' }}
               onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent' }}

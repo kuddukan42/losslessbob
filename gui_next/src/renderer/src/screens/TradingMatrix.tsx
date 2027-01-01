@@ -131,7 +131,7 @@ export function TradingMatrix({ friends }: { friends: Friend[] }) {
           {picked.size === 0 ? t('tradingMatrix.needFriends') : t('tradingMatrix.empty')}
         </div>
       )}
-      {error && <div style={{ color: 'var(--lbb-err-fg)', fontSize: 'var(--lbb-fs-12)' }}>{error}</div>}
+      {error && <div style={{ color: 'var(--lbb-bad-fg)', fontSize: 'var(--lbb-fs-12)' }}>{error}</div>}
 
       {data && (
         <>

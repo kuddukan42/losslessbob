@@ -50,7 +50,7 @@ function Toast({ msg, tone, onDone }: { msg: string; tone: ToastTone; onDone: ()
     timerRef.current = setTimeout(onDone, 3500)
     return () => { if (timerRef.current) clearTimeout(timerRef.current) }
   }, [onDone])
-  const bg = tone === 'ok' ? 'var(--lbb-ok-bar)' : tone === 'bad' ? 'var(--lbb-err-bar)' : 'var(--lbb-accent-mid)'
+  const bg = tone === 'ok' ? 'var(--lbb-ok-bar)' : tone === 'bad' ? 'var(--lbb-bad-bar)' : 'var(--lbb-accent-mid)'
   return (
     <div style={{
       position: 'fixed', bottom: 28, left: '50%', transform: 'translateX(-50%)',

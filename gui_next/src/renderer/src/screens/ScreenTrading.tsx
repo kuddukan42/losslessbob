@@ -51,9 +51,9 @@ function Toast({ msg, tone, onDone }: { msg: string; tone: 'ok' | 'bad' | 'info'
     const t = setTimeout(onDone, 3500)
     return () => clearTimeout(t)
   }, [onDone])
-  const bg     = tone === 'ok'  ? 'var(--lbb-ok-bg)'   : tone === 'bad' ? 'var(--lbb-err-bg)'  : 'var(--lbb-surface2)'
-  const border = tone === 'ok'  ? 'var(--lbb-ok-bar)'  : tone === 'bad' ? 'var(--lbb-err-bar)' : 'var(--lbb-border2)'
-  const color  = tone === 'ok'  ? 'var(--lbb-ok-fg)'   : tone === 'bad' ? 'var(--lbb-err-fg)'  : 'var(--lbb-fg)'
+  const bg     = tone === 'ok'  ? 'var(--lbb-ok-bg)'   : tone === 'bad' ? 'var(--lbb-bad-bg)'  : 'var(--lbb-surface2)'
+  const border = tone === 'ok'  ? 'var(--lbb-ok-bar)'  : tone === 'bad' ? 'var(--lbb-bad-bar)' : 'var(--lbb-border2)'
+  const color  = tone === 'ok'  ? 'var(--lbb-ok-fg)'   : tone === 'bad' ? 'var(--lbb-bad-fg)'  : 'var(--lbb-fg)'
   return (
     <div style={{
       position: 'fixed', bottom: 28, right: 24, zIndex: 9999,
@@ -361,7 +361,7 @@ export function ScreenTrading() {
                 Rename
               </button>
               <button
-                style={{ ...btnStyle(!selectedFriend), color: selectedFriend ? 'var(--lbb-err-fg)' : 'var(--lbb-fg3)', background: 'transparent' }}
+                style={{ ...btnStyle(!selectedFriend), color: selectedFriend ? 'var(--lbb-bad-fg)' : 'var(--lbb-fg3)', background: 'transparent' }}
                 disabled={!selectedFriend}
                 onClick={() => selectedFriend && handleRemove(selectedFriend.id, selectedFriend.friend_name)}
               >
