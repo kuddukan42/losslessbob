@@ -1,3 +1,6 @@
+[2027-01-01] — LB website style 2.2.2: top card without gaps
+Changed: the top card of an LB page shows the place on the first line and date, CDR, rating and timing together below it, at every width; empty values are left out (colour switch script 1.0.1)
+
 [2027-01-01] — LB website style 2.2.1 and an iPhone version
 Changed: the card at the top of an LB page is dark blue (Midnight) or dark grey (Black) instead of white
 Added: wtrf-skin/build_ios.py also builds losslessbob.ios.user.js: style, phone layout and colour buttons in one file

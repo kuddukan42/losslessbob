@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LosslessBob colour switch
 // @namespace    losslessbob
-// @version      1.0.0
+// @version      1.0.1
 // @description  Midnight / Black buttons on the LosslessBob site; goes with the "LosslessBob tape shelf" style
 // @match        *://losslessbob.wonderingwhattochoose.com/*
 // @match        *://www.losslessbob.wonderingwhattochoose.com/*
@@ -28,6 +28,10 @@
   const add = () => {
     show();
     if (window !== top || document.contentType !== 'text/html' || !document.body) return;
+    // blank cells hold a hard space; really empty ones can be left out on a phone
+    for (const td of document.querySelectorAll('table[border="1"] td')) {
+      if (!td.firstElementChild && !td.textContent.trim()) td.textContent = '';
+    }
     const box = document.createElement('div');
     box.id = 'lb-scheme';
     for (const name of SCHEMES) {
