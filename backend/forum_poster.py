@@ -113,9 +113,45 @@ def _find_newest_topic(board_resp: requests.Response, subject: str | None = None
     return None
 
 
+def _topic_after_post(session: requests.Session, location: str, subject: str,
+                      referer: str) -> str:
+    """Find the link of a topic the forum has just accepted.
+
+    The post is already on the board here, so a slow board page must never
+    turn into a failure: the user would post a second time.
+
+    Args:
+        session: Logged-in session.
+        location: Board URL the forum redirected to.
+        subject: Subject line that was posted.
+        referer: Value for the Referer header.
+
+    Returns:
+        The topic's URL, or ``location`` when the board page can't be read.
+    """
+    for attempt in range(1, _BOARD_TRIES + 1):
+        try:
+            resp = session.get(_board_url_sorted(location), timeout=_BOARD_TIMEOUT,
+                               headers={"Referer": referer})
+            return _find_newest_topic(resp, subject=subject) or location
+        except requests.RequestException as exc:
+            logger.warning("post accepted, board page attempt %d failed: %s", attempt, exc)
+    return location
+
+
+def _unverified(exc: Exception) -> dict:
+    """Result for a post that was sent but got no readable answer."""
+    return {"ok": False, "unverified": True,
+            "error": f"No answer from the forum after sending ({exc}). The post may be up: "
+                     "check the forum before trying again."}
+
+
 # ---------------------------------------------------------------------------
 # Login
 # ---------------------------------------------------------------------------
+
+_BOARD_TRIES = 2
+_BOARD_TIMEOUT = 30
 
 _LOGIN_TRIES = 2
 _LOGIN_RETRY_WAIT = 2.0
@@ -578,7 +614,8 @@ def post_lb_topic(
         body_override: If provided, use this body instead of the auto-generated one.
 
     Returns:
-        Dict with keys: ok (bool), topic_url (str if ok=True), error (str if ok=False).
+        Dict with keys: ok (bool), topic_url (str if ok=True), error (str if ok=False),
+        unverified (True when the post was sent but not confirmed).
     """
     torrent = Path(torrent_path)
     if not torrent.exists():
@@ -642,12 +679,14 @@ def post_lb_topic(
         lb_number, subject, lb_id, len(body), torrent.name,
     )
 
+    sent = False
     try:
         # Use allow_redirects=False so we can inspect the Location header directly.
         # This forum redirects to board=X.0 on success (not topic=X.0), so we
         # must not rely on the final URL after auto-following the redirect.
         with torrent.open("rb") as fh:
             files = {"attachment[]": (torrent.name, fh, "application/x-bittorrent")}
+            sent = True
             resp = session.post(
                 form_action,
                 data=payload,
@@ -671,9 +710,7 @@ def post_lb_topic(
             # This forum's success: redirect to the board listing.
             # Follow the redirect, then find the newest topic link on that page.
             if f"board={board_id}" in location or f"board={board_id}." in location:
-                board_resp = session.get(_board_url_sorted(location), timeout=15,
-                                         headers={"Referer": form_action})
-                topic_url = _find_newest_topic(board_resp, subject=subject) or location
+                topic_url = _topic_after_post(session, location, subject, form_action)
                 logger.debug("post_lb_topic: board-redirect success, topic_url=%s", topic_url)
                 return {"ok": True, "topic_url": topic_url}
 
@@ -744,9 +781,7 @@ def post_lb_topic(
                 if "topic=" in location2:
                     return {"ok": True, "topic_url": location2}
                 if f"board={board_id}" in location2 or f"board={board_id}." in location2:
-                    board_resp2 = session.get(_board_url_sorted(location2), timeout=15,
-                                              headers={"Referer": retry_action})
-                    topic_url2 = _find_newest_topic(board_resp2, subject=subject) or location2
+                    topic_url2 = _topic_after_post(session, location2, subject, retry_action)
                     return {"ok": True, "topic_url": topic_url2}
                 return {
                     "ok": False,
@@ -780,6 +815,8 @@ def post_lb_topic(
 
     except Exception as exc:
         logger.error("post_lb_topic error for LB-%05d: %s", lb_number, exc)
+        if sent and not isinstance(exc, requests.ConnectTimeout):
+            return _unverified(exc)
         return {"ok": False, "error": str(exc)}
 
 
@@ -856,7 +893,8 @@ def post_reply(
 
     Returns:
         Dict with ``ok`` and either ``post_url`` (link to the new message) or
-        ``error``.
+        ``error``. ``unverified`` is set when the reply was sent but not
+        confirmed: it may be on the forum, so never retry it automatically.
     """
     torrent = Path(torrent_path)
     if not torrent.exists():
@@ -870,6 +908,7 @@ def post_reply(
         return {"ok": False, "error": "Login failed — check username and password."}
 
     compose = reply_url(topic_id)
+    sent = False
     try:
         page = session.get(compose, timeout=15, headers={"Referer": FORUM_BASE})
         soup = BeautifulSoup(page.text, "lxml")
@@ -890,6 +929,7 @@ def post_reply(
                    "ns": "0", "additional_options": "1"}
         headers = {"Referer": compose, "Origin": FORUM_BASE}
         with torrent.open("rb") as fh:
+            sent = True
             resp = session.post(action, data=payload,
                                 files={"attachment[]": (torrent.name, fh,
                                                         "application/x-bittorrent")},
@@ -932,4 +972,6 @@ def post_reply(
         return {"ok": False, "error": "reply not accepted"}
     except Exception as exc:
         logger.error("post_reply error for %s: %s", topic_url, exc)
+        if sent and not isinstance(exc, requests.ConnectTimeout):
+            return _unverified(exc)
         return {"ok": False, "error": str(exc)}
