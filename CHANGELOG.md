@@ -1,3 +1,6 @@
+[2027-01-01] — TODO-234: last two unclear groups measured
+Changed: nothing in the data. 1995-10-02 (LB-3842/5915/6390/7440) and 1990-10-11 (LB-166/5859/13554) are one tape each, as LB says
+
 [2027-01-01] — Post from list reads pasted show lists
 Fixed: Collection > "Post from list…" took every number in the text as an LB, so "2023-07-07 Perugia [Spot] LB 15843" would also have posted LB-2023 and LB-7; a line with "LB" now yields only those LBs, dates are ignored (gui_next lib/lbList.ts)
 Added: the window lists each matched LB with date and place before posting, and names the lines without an LB number; 6 languages
