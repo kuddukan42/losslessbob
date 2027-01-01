@@ -402,7 +402,8 @@ def find_info_file(folder: str | Path) -> Path | None:
     """Pick the info/README file whose text becomes the ``notes`` field.
 
     The best candidate is the largest plain-text file under the cap that is not
-    a checksum listing. LB's own ``LBF-…`` files are never the taper's notes.
+    a checksum listing. LB's own ``LBF-…`` files are never the taper's notes,
+    nor are the ``._…`` files macOS leaves beside the real ones.
 
     Args:
         folder: Recording folder to search.
@@ -419,6 +420,8 @@ def find_info_file(folder: str | Path) -> Path | None:
                 or not _is_payload(root, path)):
             continue
         low = path.name.lower()
+        if low.startswith("._"):  # macOS resource fork: binary, whatever its suffix
+            continue
         if low.endswith((".md5.txt", ".ffp.txt", ".st5.txt", ".spec.txt")):
             continue
         if low.startswith("lbf-") or re.search(r"lbdir|\b(md5|ffp|st5|shntool)\b", low):

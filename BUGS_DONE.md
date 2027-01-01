@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-426: TUIT uploader took hidden Mac files as the notes
+Status: Fixed
+File(s): backend/tuit_upload.py
+Reported: 2027-01-01
+Fixed: 2027-01-01
+Root cause: Resource forks carry the .txt suffix and nothing excluded them.
+Fix: find_info_file() skips names starting with ._ ; test added. Found in a dry run, nothing was uploaded with bad notes.
+
 BUG-425: LB links and taper credits read from sentences that say the opposite
 Status: Fixed
 File(s): backend/db/taper.py,backend/taper_attribution.py

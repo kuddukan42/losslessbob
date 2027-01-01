@@ -87,6 +87,14 @@ def test_find_info_file_skips_checksum_lists_by_their_content(folder):
     assert picked is not None and picked.name == "Info.txt"
 
 
+def test_find_info_file_skips_macos_resource_forks(folder):
+    with open(os.path.join(folder, "bd78-06-04.txt"), "w", encoding="utf-8") as fh:
+        fh.write("Bob Dylan, 4 June 1978")
+    with open(os.path.join(folder, "._bd78-06-04.txt"), "wb") as fh:
+        fh.write(b"\x00\x05\x16\x07Mac OS X" + b"\x00" * 4000)
+    assert tuit_upload.find_info_file(folder).name == "bd78-06-04.txt"
+
+
 def test_find_info_file_skips_files_over_the_cap(folder):
     with open(os.path.join(folder, "huge.txt"), "w", encoding="utf-8") as fh:
         fh.write("x" * (tuit_upload.MAX_INFO_BYTES + 1))
