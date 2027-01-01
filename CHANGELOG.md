@@ -4,6 +4,10 @@ Data: live databases: TODO-333: 79 dates (362 recordings) measured again; TODO-3
 Data: LB-3958, LB-11187 and LB-14923 are complete: 37 tracks from strophob's WTRF reseeds (topics 63320-63322), all 50 tracks match LB's MD5s and FFPs. The wrong or empty files moved to /mnt/DATA0/tmp/lb_audio_originals_20261227; Local Problems notes set to FIXED; 159 tracks in 29 LBs still wanted (TODO-384). The three torrents seed from WTRF Seeds (hardlinked, files locked). strophob asks for no sharing elsewhere until 2027-01-08. WTRF request 63300 updated: LB-14849, 14857 and 14884 left. Backup data/backups/copy_state_pre_strophob2_20270101_084818.db
 Data: data/exports/tuit/shortlist.csv: LB-1507 (catalogued under LB-1505) and LB-6720 (rehearsal) moved to shortlist_held_back.csv
 
+[2027-01-01] — TUIT: second ten uploads, better choice of notes
+Added: TUIT /recordings/8096 to 8105, with tj's OK: LB-5094, 9746, 3693, 3705, 12227, 3709, 12196, 4325, 4946, 15926; all seed from the collection folders
+Fixed: the TUIT uploader took a checksum list (mychecksums) or a spectrum file as the notes when it was the longest text in the folder; both are skipped now (backend/tuit_upload.py find_info_file, tests/test_tuit_upload.py)
+
 [2026-12-31] — TUIT: recordings taken down are dated, and lists of what is there and what is missing
 Added: tuit_recordings.removed_at (backend/db): when a recording was found gone from TUIT; the row is kept, a recording that comes back is cleared. The uploader's duplicate check and the retry queue skip removed recordings
 Added: tools/tuit_sync.py --check-removed [--every-days N]: reads the whole listing; a recording is only marked when its own page is gone too, and nothing is marked if the listing is incomplete or the site is in trouble. tools/tuit.sh runs it about once a week after the nightly sync

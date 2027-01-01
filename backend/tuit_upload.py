@@ -388,6 +388,16 @@ def read_sidecars(folder: str | Path, exts: tuple[str, ...]) -> str:
     return "\n".join(texts)
 
 
+def _is_checksum_list(path: Path) -> bool:
+    """Tell whether at least half of a text file's filled lines hold an MD5.
+
+    Names don't give these away: ``…_mychecksums.txt`` is one of many.
+    """
+    lines = [line for line in _read_text(path).splitlines() if line.strip()]
+    hashed = sum(1 for line in lines if re.search(r"\b[0-9a-fA-F]{32}\b", line))
+    return bool(lines) and hashed * 2 >= len(lines)
+
+
 def find_info_file(folder: str | Path) -> Path | None:
     """Pick the info/README file whose text becomes the ``notes`` field.
 
@@ -409,7 +419,7 @@ def find_info_file(folder: str | Path) -> Path | None:
                 or not _is_payload(root, path)):
             continue
         low = path.name.lower()
-        if low.endswith((".md5.txt", ".ffp.txt", ".st5.txt")):
+        if low.endswith((".md5.txt", ".ffp.txt", ".st5.txt", ".spec.txt")):
             continue
         if low.startswith("lbf-") or re.search(r"lbdir|\b(md5|ffp|st5|shntool)\b", low):
             continue
@@ -417,7 +427,7 @@ def find_info_file(folder: str | Path) -> Path | None:
             size = path.stat().st_size
         except OSError:
             continue
-        if 0 < size <= MAX_INFO_BYTES:
+        if 0 < size <= MAX_INFO_BYTES and not _is_checksum_list(path):
             candidates.append((size, path))
     if not candidates:
         return None
