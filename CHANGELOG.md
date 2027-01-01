@@ -1,3 +1,6 @@
+[2027-01-01] — LB website style: Midnight and Black with a switch
+Added: tools/lb_site_skin 2.2.0: two colour schemes picked by tj, Midnight (default) and Black; losslessbob-scheme.user.js puts the buttons on every LB page and remembers the choice
+
 [2027-01-01] — LB website style in regular Open Sans
 Changed: tools/lb_site_skin 2.1.0: titles, LB numbers and years use normal-width Open Sans instead of the condensed cut (tj); sizes adjusted to fit
 

@@ -1,11 +1,11 @@
 /* ==UserStyle==
 @name         LosslessBob tape shelf
 @namespace    losslessbob
-@version      2.1.0
-@description  Charcoal index cards, Open Sans and high contrast for the LosslessBob site
+@version      2.2.0
+@description  Midnight or black index cards, Open Sans and high contrast for the LosslessBob site
 ==/UserStyle== */
 @-moz-document domain("losslessbob.wonderingwhattochoose.com") {
-/* LosslessBob: a tape shelf. Charcoal page, square index cards, one light cassette label. */
+/* LosslessBob: a tape shelf. Midnight or black page, square index cards, one light cassette label. */
 @font-face {
   font-family: "Open Sans";
   font-weight: 400 800;
@@ -14,19 +14,39 @@
   src: url("https://fonts.gstatic.com/s/opensans/v44/mem8YaGs126MiZpBA-UFVZ0b.woff2") format("woff2");
 }
 
+/* Midnight; losslessbob-scheme.user.js puts the Midnight / Black buttons on the page */
 :root {
-  --bg: #212427;          /* page */
-  --card: #2d3135;        /* cards */
-  --spine: #353a3f;       /* first column of a card */
-  --rule: #4b5157;
-  --text: #f5f5f2;
-  --soft: #c3c9cd;
-  --link: #93d3f7;
-  --seen: #c5bfe6;
-  --blue: #6fbfec;        /* the one accent */
-  --label: #e9ecea;       /* cassette label */
-  --ink: #17191b;
+  --bg: #111a2b;          /* page */
+  --card: #1a2740;        /* cards */
+  --spine: #22324f;       /* first column of a card */
+  --hover: #2c4064;       /* row under the mouse */
+  --field: #0c1320;       /* form fields */
+  --rule: #3b4d6e;
+  --text: #f3f6fb;
+  --soft: #b9c6da;
+  --link: #8fd0ff;
+  --hot: #fff;            /* link under the mouse */
+  --seen: #cbc0f7;
+  --blue: #58b4f5;        /* the one accent */
+  --label: #e6edf6;       /* cassette label */
+  --ink: #0f1726;
   color-scheme: dark;
+}
+:root[data-scheme="black"] {
+  --bg: #08090a;
+  --card: #15181b;
+  --spine: #1d2125;
+  --hover: #292f35;
+  --field: #000000;
+  --rule: #3a4148;
+  --text: #ffffff;
+  --soft: #c6ced5;
+  --link: #86ccff;
+  --hot: #fff;
+  --seen: #cdc4f5;
+  --blue: #4fb0f2;
+  --label: #f1f4f6;
+  --ink: #08090a;
 }
 
 /* ---- page ---- */
@@ -57,11 +77,11 @@ a, a:link {
   color: var(--link) !important;
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-decoration-color: #93d3f770;
+  text-decoration-color: color-mix(in srgb, var(--link) 44%, transparent);
   text-underline-offset: 3px;
 }
 a:visited { color: var(--seen) !important; }
-a:hover { color: #fff !important; text-decoration-color: currentColor; }
+a:hover { color: var(--hot) !important; text-decoration-color: currentColor; }
 a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 
 /* ---- page title: left, large ---- */
@@ -90,7 +110,7 @@ table[border="1"] th {
 }
 table[border="1"] td { padding: 7px 14px; border: 0 !important; background: var(--card) !important; vertical-align: baseline; overflow-wrap: break-word; }
 table[border="1"] td:first-child:has(a[href*="LB-"]) { background: var(--spine) !important; }
-table[border="1"] tr:hover td { background: #41474d !important; }
+table[border="1"] tr:hover td { background: var(--hover) !important; }
 table[border="1"] tr:hover td:first-child { box-shadow: inset 5px 0 var(--blue); }
 table[border="1"] td a[href*="LB-"] { font-size: 15.5px; font-weight: 600; white-space: nowrap; text-decoration: none; }
 
@@ -167,12 +187,22 @@ body > center:has(> a:only-child), body > p > center:has(> a:only-child) { displ
 .WordSection1, .Section1 { max-width: 78ch; }
 
 /* ---- forms ---- */
-input, textarea, select, button { padding: 7px 10px; border: 1px solid var(--rule); border-radius: 0; background: #17191b; color: var(--text); font-size: 15px; }
+input, textarea, select, button { padding: 7px 10px; border: 1px solid var(--rule); border-radius: 0; background: var(--field); color: var(--text); font-size: 15px; }
 input[type="submit"], input[type="button"], button { border: 0; background: var(--blue); color: var(--ink); font-weight: 700; cursor: pointer; }
+
+/* ---- colour switch ---- */
+#lb-scheme { display: flex; justify-content: flex-end; margin: -16px 0 10px; }
+#lb-scheme button { padding: 4px 12px; border: 1px solid var(--rule); background: var(--card); color: var(--soft); font-size: 13px; font-weight: 600; }
+#lb-scheme button + button { border-left: 0; }
+#lb-scheme button:hover { color: var(--hot); }
+#lb-scheme button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: var(--ink); }
+#lb-scheme button:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
 
 /* ---- phone ---- */
 @media (max-width: 700px) {
   body { padding: 18px 12px 44px !important; font-size: 15px; }
+  #lb-scheme { margin: -6px 0 12px; }
+  #lb-scheme button { padding: 9px 14px; }
   font[size="+2"], font[size="+2"] b { font-size: 25px !important; }
   table[border="1"]:has(th), table[border="1"]:has(th) > tbody { display: block; }
   table[border="1"]:has(th) tr:has(th):not(:only-child) { display: none; }
