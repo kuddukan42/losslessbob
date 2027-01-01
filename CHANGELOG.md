@@ -19,6 +19,7 @@ Added: daily quick check of the collection: backend/collection_check.py + tools/
 Added: "Daily quick check" on the File Integrity screen (CollectionCheckCard.tsx), GET /api/collection-check, POST /api/collection-check/accept
 Posted: WTRF topic 63319 (Up To Me): LB-6748 (Avignon 1981-07-25, bootleg "Avignon") with a new torrent that seeds from the collection folder, files locked; linked from a soundboard request, topic 63318 (tj)
 Fixed: WTRF posting: a forum timeout after the send was reported as "not posted", which invited a second post (seen with topic 63319); an accepted topic now counts as posted, and a send without an answer says to check the forum first; same for replies (backend/forum_poster.py, tests/test_forum_post_timeout.py)
+Data: live database: source label Soundboard changed on 11 LBs whose own text says otherwise (tj): Audience for LB-190, 722, 3071, 4367, 9659, 9800, 9813, 12413; Mixed for LB-24, 1490, 9518; each with a corrections row; backup data/backups/losslessbob_preLabels11_*.db
 
 [2026-12-31] — TapeMatch: same tapes found among pairs LB says nothing about
 Changed: TapeMatch sync also joins pairs LB says nothing about when the music matches at 0.65 or more and the applause fits (config.yaml drift_links.join_silent, TODO-388); never two different confirmed tapers. 11,109 pairs measured, 299 pass; of 1,899 pairs by different confirmed tapers 4 pass, all with matching applause
