@@ -1,3 +1,6 @@
+[2027-01-02] — TapeMatch: second night of re-measuring
+Data: 88 dates (336 recordings) measured and synced to the live database, no failures; 143 recordings have a family for the first time. First pick changed for 10/29/89 (LB-2246 -> LB-429) and 8/5/89 (LB-12848 -> LB-2234); LB-4705 credited to LTC; LB-2234 and LB-2243 now show a taper conflict, LTC or LTF. Backups data/backups/*_preNight_20270102_0648.db (TODO-333, TODO-334)
+
 [2027-01-02] — LB page check: new pages no longer wait behind the old ones
 Fixed: pages and files found during a full check were fetched only after all known pages, up to two days later; they now come next. Pages LB answers with "not found" get a check date, so they are no longer asked first every time (BUG-428, backend/site_crawler.py, tests/test_scrapers_stay_current.py)
 Data: full check finished, every known page asked since 2026-12-30; the last part updated LB-16640 and LB-16722 in the live database, corrected dates and places kept; backup data/backups/losslessbob_preParse_20270102_0138.db
