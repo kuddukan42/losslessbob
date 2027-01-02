@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LosslessBob colour switch
 // @namespace    losslessbob
-// @version      1.1.1
-// @description  Midnight / Black buttons and cards on LB pages for the LosslessBob site; goes with the "LosslessBob tape shelf" style
+// @version      1.2.0
+// @description  Midnight / Black buttons, page links at the top and cards on LB pages for the LosslessBob site; goes with the "LosslessBob tape shelf" style
 // @match        *://losslessbob.wonderingwhattochoose.com/*
 // @match        *://www.losslessbob.wonderingwhattochoose.com/*
 // @run-at       document-start
@@ -23,6 +23,21 @@
   const show = () => {
     root().dataset.scheme = current;
     for (const b of buttons) b.setAttribute('aria-pressed', b.value === current);
+  };
+
+  // the Year, Select Year and Home links at the bottom of a page go to the top, Home first
+  const pageLinks = () => {
+    const nav = document.createElement('nav');
+    nav.id = 'lb-nav';
+    for (const c of document.querySelectorAll('center')) {
+      const a = c.firstElementChild;
+      if (c.closest('table') || c.childElementCount !== 1 || a.nodeName !== 'A') continue;
+      if (c.textContent.trim() !== a.textContent.trim()) continue;
+      if (!/\/(LosslessBob|LBM-year|LBM-year-detail-\d+)\.html?$/i.test(a.pathname)) continue;
+      nav.prepend(a);
+      c.remove();
+    }
+    return nav;
   };
 
   // LB page: the site separates its blocks with lines; each block becomes a card, all files share one
@@ -47,7 +62,7 @@
     const foot = make('div', 'lbc-foot');
     let files;
     for (const block of blocks) {
-      foot.append(...block.filter((n) => n.nodeName === 'CENTER'));   // year and Home links
+      foot.append(...block.filter((n) => n.nodeName === 'CENTER'));   // centred lines at the end
       const rest = block.filter((n) => n.nodeName !== 'CENTER');
       const has = (sel) => rest.some((n) => n.nodeType === 1 && (n.matches(sel) || n.querySelector(sel)));
       if (!has('img, table') && !rest.some((n) => n.textContent.trim())) continue;
@@ -67,7 +82,8 @@
       side.append(files);
       grid.append(side);
     }
-    head.after(grid, foot);
+    head.after(grid);
+    if (foot.childElementCount) grid.after(foot);
   };
 
   const add = () => {
@@ -77,7 +93,11 @@
     for (const td of document.querySelectorAll('table[border="1"] td')) {
       if (!td.firstElementChild && !td.textContent.trim()) td.textContent = '';
     }
+    const nav = pageLinks();
     cards();
+    const bar = document.createElement('div');
+    bar.id = 'lb-bar';
+    if (nav.childElementCount) bar.append(nav);
     const box = document.createElement('div');
     box.id = 'lb-scheme';
     for (const name of SCHEMES) {
@@ -93,7 +113,8 @@
       buttons.push(b);
       box.append(b);
     }
-    document.body.prepend(box);
+    bar.append(box);
+    document.body.prepend(bar);
     show();
   };
 
