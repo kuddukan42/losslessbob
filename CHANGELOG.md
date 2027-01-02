@@ -1,3 +1,6 @@
+[2027-01-02] — LB-14849 and LB-14857 complete
+Fixed: live collection (MEDIA8): five empty tracks filled with copies supplied by tj (LB-14849 t06, t15; LB-14857 t03, t12, t16); MD5s match LB and all decode. Notes marked FIXED, wanted audio is 153 tracks in 26 LBs
+
 [2027-01-02] — Web page for the wanted-audio list
 Added: tools/wanted_audio_page.py writes projects/losslessbob_wanted/index.html (report server, desktop and phone): the wanted tracks in three groups (music missing, another version, only the file differs) with LB's checksums, search, and a request list to copy without private LBs. tools/wanted_audio.py --apply rebuilds it (tests/test_wanted_audio_page.py)
 
