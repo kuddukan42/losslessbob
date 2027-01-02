@@ -1,3 +1,6 @@
+[2027-01-02] — LB website style 2.5.0: year pages grouped by date
+Changed: on the year pages the rows of one date sit together, with a gap before the next date; the date is bright on the first row of a group and dimmed below it (tj, trial). Script 1.3.0 marks the groups, so style and script must both be updated. Checked on all 68 saved year pages at 1240 and 390 px
+
 [2027-01-02] — LB-14849 and LB-14857 complete
 Fixed: live collection (MEDIA8): five empty tracks filled with copies supplied by tj (LB-14849 t06, t15; LB-14857 t03, t12, t16); MD5s match LB and all decode. Notes marked FIXED, wanted audio is 153 tracks in 26 LBs
 Posted: WTRF request topic 63361 (board 10) for one track each of LB-1792, 14835, 14855, 14882, 14883, 14942 (tj)

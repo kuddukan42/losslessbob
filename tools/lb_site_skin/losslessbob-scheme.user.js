@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LosslessBob colour switch
 // @namespace    losslessbob
-// @version      1.2.0
-// @description  Midnight / Black buttons, page links at the top and cards on LB pages for the LosslessBob site; goes with the "LosslessBob tape shelf" style
+// @version      1.3.0
+// @description  Midnight / Black buttons, page links at the top, cards on LB pages and year lists grouped by date for the LosslessBob site; goes with the "LosslessBob tape shelf" style
 // @match        *://losslessbob.wonderingwhattochoose.com/*
 // @match        *://www.losslessbob.wonderingwhattochoose.com/*
 // @run-at       document-start
@@ -86,6 +86,22 @@
     if (foot.childElementCount) grid.after(foot);
   };
 
+  // year lists: rows of one date belong together; the first row of each date gets a class
+  const days = () => {
+    if (!/\/LBM-year-detail-\d+\.html?$/i.test(location.pathname)) return;
+    const table = document.querySelector('table[border="1"]:has(th[width="8%"] + th[width="47%"])');
+    if (!table) return;
+    table.classList.add('lb-days');
+    let last;
+    for (const row of table.rows) {
+      const cell = row.cells[1];
+      if (!cell || cell.nodeName !== 'TD') continue;
+      const day = cell.textContent.trim();
+      if (day !== last) row.className = last === undefined ? 'lb-day lb-day1' : 'lb-day';
+      last = day;
+    }
+  };
+
   const add = () => {
     show();
     if (window !== top || document.contentType !== 'text/html' || !document.body) return;
@@ -95,6 +111,7 @@
     }
     const nav = pageLinks();
     cards();
+    days();
     const bar = document.createElement('div');
     bar.id = 'lb-bar';
     if (nav.childElementCount) bar.append(nav);
