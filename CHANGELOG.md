@@ -1,3 +1,7 @@
+[2027-01-01] — LB website style 2.3.0: LB pages in cards
+Added: each block of text on an LB page is a card, and all attached files share one card at the side (below the text on a narrow window or phone); tj picked this layout. losslessbob-scheme.user.js 1.1.0 builds the cards, so style and script must both be updated
+Verified: 398 saved LB pages in Chromium, half at 1240 px and half at 390 px: no text, link or picture lost, no sideways scrolling, no script errors
+
 [2027-01-01] — LB website style 2.2.2: top card without gaps
 Changed: the top card of an LB page shows the place on the first line and date, CDR, rating and timing together below it, at every width; empty values are left out (colour switch script 1.0.1)
 

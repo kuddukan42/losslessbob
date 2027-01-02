@@ -1,15 +1,15 @@
 // ==UserScript==
 // @name         LosslessBob colour switch
 // @namespace    losslessbob
-// @version      1.0.1
-// @description  Midnight / Black buttons on the LosslessBob site; goes with the "LosslessBob tape shelf" style
+// @version      1.1.0
+// @description  Midnight / Black buttons and cards on LB pages for the LosslessBob site; goes with the "LosslessBob tape shelf" style
 // @match        *://losslessbob.wonderingwhattochoose.com/*
 // @match        *://www.losslessbob.wonderingwhattochoose.com/*
 // @run-at       document-start
 // @grant        none
 // ==/UserScript==
 
-// The colours are in the style; this only sets <html data-scheme> and remembers the choice.
+// The looks are in the style; this sets <html data-scheme>, remembers it, and groups LB pages into cards.
 (function () {
   const KEY = 'lb-scheme';
   const SCHEMES = ['midnight', 'black'];
@@ -25,6 +25,52 @@
     for (const b of buttons) b.setAttribute('aria-pressed', b.value === current);
   };
 
+  // LB page: the site separates its blocks with lines; each block becomes a card, all files share one
+  const cards = () => {
+    const head = document.querySelector('table[border="1"]:has(th[width="60%"] + th[width="6%"])');
+    if (!head) return;
+    const blocks = [[]];
+    for (let n = head.nextSibling; n;) {
+      const next = n.nextSibling;
+      if (n.nodeName === 'HR') { n.remove(); blocks.push([]); } else blocks.at(-1).push(n);
+      n = next;
+    }
+    const make = (tag, name) => {
+      const e = document.createElement(tag);
+      if (name) e.className = name;
+      return e;
+    };
+    const grid = make('div', 'lbc');
+    const main = make('div', 'lbc-main');
+    const foot = make('div', 'lbc-foot');
+    let files;
+    for (const block of blocks) {
+      foot.append(...block.filter((n) => n.nodeName === 'CENTER'));   // year and Home links
+      const rest = block.filter((n) => n.nodeName !== 'CENTER');
+      const has = (sel) => rest.some((n) => n.nodeType === 1 && (n.matches(sel) || n.querySelector(sel)));
+      if (!has('img, table') && !rest.some((n) => n.textContent.trim())) continue;
+      const box = make(has('a[href*="/files/"], a[href^="mailto:"]') ? 'div' : 'section');
+      box.append(...rest);
+      if (has('a[href*="/files/"]')) {
+        if (!files) {
+          files = make('section');
+          files.append(Object.assign(make('h2'), { textContent: 'Files' }));
+        }
+        files.append(box);
+      } else if (has('a[href^="mailto:"]')) {
+        box.className = 'lbc-mail';
+        foot.prepend(box);
+      } else main.append(box);
+    }
+    grid.append(main);
+    if (files) {
+      const side = make('div', 'lbc-side');
+      side.append(files);
+      grid.append(side);
+    }
+    head.after(grid, foot);
+  };
+
   const add = () => {
     show();
     if (window !== top || document.contentType !== 'text/html' || !document.body) return;
@@ -32,6 +78,7 @@
     for (const td of document.querySelectorAll('table[border="1"] td')) {
       if (!td.firstElementChild && !td.textContent.trim()) td.textContent = '';
     }
+    cards();
     const box = document.createElement('div');
     box.id = 'lb-scheme';
     for (const name of SCHEMES) {
