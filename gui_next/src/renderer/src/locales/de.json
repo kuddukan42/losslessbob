@@ -1667,6 +1667,9 @@
       "correctionFromTuit": "aus TUIT",
       "correctionFromCurator": "Kurator bearbeiten",
       "correctionField": {
+        "note": "Notiz",
+        "date_str": "Datum",
+        "location": "Ort",
         "venue": "Veranstaltungsort",
         "source_type": "Quellentyp",
         "source_chain": "Entstehungsgeschichte",

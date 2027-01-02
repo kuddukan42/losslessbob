@@ -1667,6 +1667,9 @@
       "correctionFromTuit": "uit TUIT",
       "correctionFromCurator": "curator bewerken",
       "correctionField": {
+        "note": "Notitie",
+        "date_str": "Datum",
+        "location": "Locatie",
         "venue": "Locatie",
         "source_type": "Brontype",
         "source_chain": "Lineage",

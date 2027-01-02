@@ -1667,6 +1667,9 @@
       "correctionFromTuit": "Source : TUIT",
       "correctionFromCurator": "curator edit",
       "correctionField": {
+        "note": "Note",
+        "date_str": "Date",
+        "location": "Lieu",
         "venue": "Lieu",
         "source_type": "Type de source",
         "source_chain": "Lineage",

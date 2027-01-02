@@ -500,15 +500,17 @@ function ChecksumsZone({ lbNumber }: { lbNumber: number }) {
 }
 
 // ── CorrectionsZone — values the catalogue lacks, filled from TUIT or set by a
-// curator (TODO-332). They live in the corrections table, never in entries, so
-// each one carries its provenance. Same query key as ChecksumsZone: one fetch. ──
+// curator (TODO-332). They live in the corrections table (a corrected date or
+// place is also written to entries, so lists sort by it), so each one carries its provenance. Same query key as ChecksumsZone: one fetch. ──
 
 interface EntryCorrection {
   field: CorrectionField; corrected: string | null; reason: string | null
   decided_by: string | null; decided_at: string | null
 }
 
-const CORRECTION_FIELDS = ['venue', 'source_type', 'source_chain', 'setlist'] as const
+const CORRECTION_FIELDS = [
+  'note', 'date_str', 'location', 'venue', 'source_type', 'source_chain', 'setlist',
+] as const
 type CorrectionField = typeof CORRECTION_FIELDS[number]
 
 function CorrectionsZone({ lbNumber }: { lbNumber: number }) {

@@ -1,3 +1,7 @@
+[2027-01-01] — WTRF LosslessBob board read: dates, places and links corrected
+Data: live database, from 85 topics on the WTRF LosslessBob board (tj): LB-16776 dated 7/23/89, LB-16663 dated 7/2/26, LB-12679 placed in Milwaukee (also in corrections; LB-12679 was there since TODO-380); "two shows" notes on LB-7736 and LB-2499; five wrong same-recording links rejected (13323/2314, 15955/11804, 15140/3552, 15140/15139, 13123/5593); backup data/backups/losslessbob_preBoard17_*.db. Folder names unchanged; taper credits follow at the next recompute
+Changed: the Library detail panel also shows corrected dates, corrected places and curator notes, 6 languages (DetailPanel.tsx, locales)
+
 [2027-01-01] — LB-07837 seeds again on WTRF
 Data: WTRF topic 59130 (Pre-Columbia Volume 1 to 4) added to qBittorrent, 100% from our own files, several people had asked for a reseed. One track has another file name in the collection (01THEH~1.FLA); the two missing checksum lists (md5.md5, md5-.md5) were rebuilt and match the torrent's hash. Collection folder untouched
 Fixed: live collection (MEDIA8): LB-14884 cd-1 track 14 (was 0 bytes) filled with tj's copy, MD5 and FFP match LB; wanted audio is 158 tracks in 28 LBs
