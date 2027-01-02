@@ -1,3 +1,6 @@
+[2027-01-01] — LB pages: file list and comment link no longer end up in descriptions
+Fixed: on 36 LB pages with a stray tag in the text (such as "<flac,>") the scraper took the file names, "registered users may add a comment…" and the year links into the description or track list (backend/scraper.py page_texts, tests/test_scraper.py); the other 15,955 saved pages read exactly as before. The stored entries are not cleaned yet
+
 [2027-01-01] — LB website style 2.3.1: dead comment link removed
 Removed: "registered users may add a comment about the quality of this recording version" no longer shows on LB pages (9,564 of the saved ones have it); the mail address behind it doesn't work anymore (tj). Style 2.3.1 hides it, script 1.1.1 takes it out
 

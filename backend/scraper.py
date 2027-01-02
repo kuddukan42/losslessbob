@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 
 import requests
-from bs4 import BeautifulSoup, NavigableString
+from bs4 import BeautifulSoup, NavigableString, Tag
 
 from backend.db import (
     DB_PATH,
@@ -48,6 +48,9 @@ _SOFT_404_MARKER = "The requested URL was not found on this server."
 # Every entry page carries its number in the title: "<title> LB-2908 </title>".
 _LB_TITLE = re.compile(r"<title>[^<]*LB-?\s*\d+", re.IGNORECASE)
 _LB_PAGE_HREF = re.compile(r"LB-\d+\.html", re.IGNORECASE)
+# the page's own links below the text: attached files, "add a comment", year and Home
+_PAGE_LINK_HREF = re.compile(
+    r"files/LBF-|subject=LB-COMMENT-|LBM-year|LosslessBob\.html", re.IGNORECASE)
 
 
 def _is_soft_404(html_text: str) -> bool:
@@ -225,6 +228,17 @@ def _extract_setlist_from_lbbcd(lb_number: int, db_path: str) -> str:
     return "\n".join(lines)
 
 
+def _para_text(p: Tag) -> str:
+    """Return a paragraph's text without the page's own file, comment and year links.
+
+    An unknown tag in LB's text ("<flac,>") keeps its paragraph open to the end of the
+    page, so these links can end up inside it.
+    """
+    if not p.find("a", href=_PAGE_LINK_HREF):
+        return p.get_text(strip=True)
+    return "".join(s.strip() for s in p.strings if not s.find_parent("a", href=_PAGE_LINK_HREF))
+
+
 def page_texts(soup: BeautifulSoup, keep_links: bool = True) -> list[str]:
     """Return a detail page's paragraphs: every ``<p>``, then the loose body text.
 
@@ -236,7 +250,7 @@ def page_texts(soup: BeautifulSoup, keep_links: bool = True) -> list[str]:
     Returns:
         The non-empty paragraphs in page order.
     """
-    texts = [p.get_text(strip=True) for p in soup.find_all("p")]
+    texts = [_para_text(p) for p in soup.find_all("p")]
     body = soup.find("body")
     if body:
         if keep_links:

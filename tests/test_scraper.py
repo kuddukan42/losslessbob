@@ -651,3 +651,20 @@ class TestDownloadPagesRange:
             assert not (detail_dir / "LB-00001.html").exists()
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def test_page_texts_leaves_out_the_pages_own_links():
+    """An unknown tag keeps the paragraph open; the links below must not end up in it."""
+    from bs4 import BeautifulSoup
+
+    from backend.scraper import page_texts
+
+    html = (
+        '<html><body><p>\nsame recording as <a href="LB-00347.html">LB-0347</a> <flac,>, good'
+        '<hr/><a href="../files/LBF-05558-info.txt\n">info.txt\n</a><hr/>'
+        '<a href="mailto:x?subject=LB-COMMENT-05558 for">registered users may add a comment</a>'
+        '<hr/><center><a href="LBM-year-detail-95.html">Year 1995</a></center>'
+        '<center><a href="LBM-year.html">Select Year</a></center>'
+        '<center><a href="../LosslessBob.html">Home</a></center></flac,></p></body></html>'
+    )
+    assert page_texts(BeautifulSoup(html, "lxml")) == ["same recording asLB-0347, good"]
