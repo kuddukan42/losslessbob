@@ -1,3 +1,6 @@
+[2027-01-01] — LB-07837 seeds again on WTRF
+Data: WTRF topic 59130 (Pre-Columbia Volume 1 to 4) added to qBittorrent, 100% from our own files, several people had asked for a reseed. One track has another file name in the collection (01THEH~1.FLA); the two missing checksum lists (md5.md5, md5-.md5) were rebuilt and match the torrent's hash. Collection folder untouched
+
 [2027-01-01] — WTRF: posts that only lack scans or text files are seeded
 Changed: the daily WTRF run refused a fresh post when more than 3 pieces were missing, even if only cover scans were; now missing scans and text files up to 25 MB are left to the swarm, and the 3-piece limit counts only when music is missing or wrong (backend/tracker_seed.py only_extras_missing, tests/test_wtrf_short.py)
 Data: LB-3807 (WTRF topic 63327) added and complete: 5 small files, 7.7 MB, from the swarm into WTRF Seeds; collection folder untouched
