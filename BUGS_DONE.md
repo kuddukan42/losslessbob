@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-430: Torrents filed into or added from the collection were not set to do not download
+Status: Fixed
+File(s): backend/qbittorrent.py,backend/qbt_seeding.py,backend/routes/torrents.py,backend/routes/wtrf.py
+Reported: 2027-01-02
+Fixed: 2027-01-02
+Root cause: The lock from BUG-387 ran only in tracker_seed and the paced bulk release; filing (relocate_tracked_torrent) and the single add started torrents without it.
+Fix: relocate_tracked_torrent locks every file before set_location and refuses if it cannot; qbt_seeding.add_locked adds stopped and starts only through make_resume_safe, used by /api/qbt/add and the WTRF post.
+
 BUG-429: Re-reading an LB page undoes curator corrections
 Status: Fixed
 File(s): backend/scraper.py

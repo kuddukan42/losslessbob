@@ -1,3 +1,8 @@
+[2027-01-02] — Torrents in the collection can no longer be written to; 48 Traders' Den torrents seeding
+Fixed: a torrent filed into the collection, or added singly from a collection folder, was started without its files on "Do not download"; now they are locked first, and a torrent that cannot be locked is not moved or started (BUG-430)
+Data: 13 torrents pointing into LB-Public and 3 into DYLAN3/NFT locked in qBittorrent, all complete; every torrent in LB-Public and on the DYLAN drives is now locked (tj)
+Data: 48 Traders' Den torrents (data/tdd, tag ttd) seed straight from existing folders, no overlays, each checked in full by qBittorrent; Madrid 2004-07-14 (one text file missing) and Atlanta 2002-02-09 (other files) left out (tj)
+
 [2027-01-02] — LB website style 2.6.0 / script 1.4.0: LB number box; WTRF skin 0.12.0: LB numbers are links
 Added: a box beside the page links at the top of the LB website; "234", "00123" or "LB-234" opens that page. In the WTRF skin (projects/wtrf-skin) every LB number that isn't already part of a link opens its LB page in a new tab. Both on the installer page
 

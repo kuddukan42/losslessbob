@@ -318,7 +318,7 @@ def post_forum(lb: int) -> Response:
 
             from backend.credentials import SERVICE_QBT, SERVICE_QBT_KEY
             from backend.credentials import get_credentials as get_qbt_credentials
-            from backend.qbittorrent import add_torrent_from_db
+            from backend.qbt_seeding import add_locked
             qbt_host = database.get_meta("qbt_host") or "localhost"
             qbt_port = int(database.get_meta("qbt_port") or 8080)
             qbt_category = database.get_meta("qbt_category") or ""
@@ -327,7 +327,7 @@ def post_forum(lb: int) -> Response:
             qbt_username = qbt_password = ""
             if not qbt_api_key:
                 qbt_username, qbt_password = get_qbt_credentials(SERVICE_QBT)
-            qbt_auto_add_result = add_torrent_from_db(
+            qbt_auto_add_result = add_locked(
                 mk_result["torrent_id"], qbt_host, qbt_port, qbt_username, qbt_password,
                 qbt_category, qbt_tags, api_key=qbt_api_key,
             )

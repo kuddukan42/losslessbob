@@ -788,6 +788,43 @@ def _track_external_torrent(
         db.update_torrent_record(new_id, fields, db_path=db_path)
 
 
+def lock_all_files(
+    infohash: str,
+    host: str,
+    port: int,
+    username: str = "",
+    password: str = "",
+    api_key: str = "",
+) -> dict:
+    """Set every file of a torrent to "do not download".
+
+    Used before a torrent is pointed at a library folder: from then on the
+    client may only read those files, even after a failed recheck.
+
+    Args:
+        infohash: Hex infohash of the torrent.
+        host: qBittorrent WebUI host.
+        port: WebUI port.
+        username: WebUI username (ignored when api_key is set).
+        password: WebUI password (ignored when api_key is set).
+        api_key: API key (qBittorrent 5+). Takes priority over username/password.
+
+    Returns:
+        Dict with ok (bool) and error (str if ok=False).
+    """
+    conn = {"host": host, "port": port, "username": username, "password": password,
+            "api_key": api_key}
+    layout = get_torrent_layout(infohash, **conn)
+    if not layout["ok"]:
+        return {"ok": False, "error": layout["error"] or "could not query qBittorrent"}
+    if not layout["present"]:
+        return {"ok": True}
+    if not layout["files"]:
+        return {"ok": False, "error": "qBittorrent has no file list yet"}
+    return set_file_priority(
+        infohash, [f["index"] for f in layout["files"] if f["priority"]], 0, **conn)
+
+
 def relocate_tracked_torrent(
     lb_number: int,
     old_folder: str | Path,
@@ -810,7 +847,8 @@ def relocate_tracked_torrent(
     folder name matches the new on-disk name. Either way, a recheck is
     triggered afterward so seeding resumes from the new location/name
     instead of re-downloading. On success, updates the row's source_folder
-    to new_folder.
+    to new_folder. Every file is set to "do not download" before the torrent
+    is pointed at the new folder; if that fails it is not relocated.
 
     If no DB-tracked torrent matches, falls back to searching qBittorrent
     directly for a torrent whose content is old_folder (via
@@ -853,6 +891,12 @@ def relocate_tracked_torrent(
         if not found["infohash"]:
             return {"ok": True, "synced": False, "error": None}
 
+        result = lock_all_files(found["infohash"], host=host, port=port, username=username,
+                                password=password, api_key=api_key)
+        if not result["ok"]:
+            return {"ok": False, "synced": False, "error": "could not lock files: "
+                    + result.get("error", "unknown error")}
+
         result = set_location(
             infohash=found["infohash"], location=new_location,
             host=host, port=port, username=username, password=password, api_key=api_key,
@@ -880,6 +924,12 @@ def relocate_tracked_torrent(
     old_name = Path(old_folder).name
     new_name = Path(new_folder).name
     for row in rows:
+        result = lock_all_files(row["infohash"], host=host, port=port, username=username,
+                                password=password, api_key=api_key)
+        if not result["ok"]:
+            errors.append("could not lock files: " + result.get("error", "unknown error"))
+            continue
+
         result = set_location(
             infohash=row["infohash"], location=new_location,
             host=host, port=port, username=username, password=password, api_key=api_key,

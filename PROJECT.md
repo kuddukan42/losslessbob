@@ -181,7 +181,7 @@ losslessbob/
 │   ├── wtrf_post_editor.py   # TODO-136: edits a topic's opening post via SMF's edit flow — topic page → msg id → action=post;msg=N form (subject/BBCode + session/seqnum tokens) → POST action=post2; dry-run returns a diff only
 │   ├── wtrf_discovery.py     # TODO-135: finds existing WTRF topics per LB (subject/attachment LB parse) from the board archive or a paced board crawl → scraped_topics/scraped_topic_lbs via the write queue
 │   ├── wtrf_review.py        # TODO-193: curator review of wtrf_downloads rows — list/filter, confirm (resume or add in qBt), reject
-│   ├── qbt_seeding.py        # TODO-330: paced bulk seeding — announce preflight, add paused, batched release thread, per-torrent tracker status
+│   ├── qbt_seeding.py        # TODO-330: paced bulk seeding — announce preflight, add paused, batched release thread, per-torrent tracker status; add_locked() = single add, locked before start
 │   ├── wtrf_short.py         # Short seeds of fresh WTRF posts (1-3 pieces missing, torrent <= 21 days old): mark, and remove at the next walk if the swarm did not complete them
 │   ├── wtrf_topics.py        # Which forum topics have their torrent in qBittorrent (for the WTRF skin)
 │   ├── wtrf_seed.py          # Pasted WTRF topic links → first post → LB number + .torrent attachment → tracker_seed. Also seeds from bare LB numbers (a plain-text round-up paste keeps no hrefs) via the board search; content, not prose, picks between several nominated LBs

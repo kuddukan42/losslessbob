@@ -7,6 +7,7 @@ Pacing is a mitigation only: TUIT timeouts were server-side SYN drops.
 Per-torrent tracker status is returned so silent announce failures show up.
 """
 import logging
+import threading
 import time
 from collections.abc import Callable
 
@@ -176,3 +177,27 @@ def release_paced(
         logger.info("qbt release batch %d: %d torrents ok=%s", i // batch_size + 1, len(batch), ok)
     return {"released": released, "failed": failed,
             "tracker": tracker_status(released, host, port, username, password, api_key)}
+
+
+def add_locked(
+    torrent_id: int, host: str, port: int, username: str = "", password: str = "",
+    category: str = "", tags: str = "", api_key: str = "", db_path=None,
+) -> dict:
+    """Add one torrent stopped; lock and start it in the background.
+
+    The torrent points at the collection folder itself, so it is started only
+    once it is checked in full and every file is on "do not download"
+    (:func:`backend.tracker_seed.make_resume_safe`). One that cannot be locked
+    stays stopped and is logged.
+
+    Returns:
+        The add result (see :func:`backend.qbittorrent.add_torrent_from_db`).
+    """
+    r = qbt.add_torrent_from_db(torrent_id, host, port, username, password, category, tags,
+                                api_key=api_key, db_path=db_path, paused=True)
+    if r.get("ok") and r.get("infohash"):
+        threading.Thread(
+            target=release_paced, args=([r["infohash"]], host, port, username, password, api_key),
+            daemon=True,
+        ).start()
+    return r

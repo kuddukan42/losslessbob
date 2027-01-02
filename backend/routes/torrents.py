@@ -151,7 +151,7 @@ def qbt_add() -> Response:
     torrents for those entries (latest record per LB).
     """
     try:
-        from backend.qbittorrent import add_torrent_from_db
+        from backend.qbt_seeding import add_locked
         data = request.get_json() or {}
         host, port, username, password, api_key = _qbt_target(data)
         category = data.get("category") or database.get_meta("qbt_category") or ""
@@ -159,7 +159,7 @@ def qbt_add() -> Response:
 
         results = []
         if data.get("torrent_id"):
-            r = add_torrent_from_db(
+            r = add_locked(
                 int(data["torrent_id"]), host, port, username, password, category, tags,
                 api_key=api_key,
             )
@@ -204,7 +204,7 @@ def qbt_add() -> Response:
             for lb in data["lb_numbers"]:
                 rows = database.get_torrents_for_lb(int(lb))
                 if rows:
-                    r = add_torrent_from_db(
+                    r = add_locked(
                         rows[0]["id"], host, port, username, password, category, tags,
                         api_key=api_key,
                     )

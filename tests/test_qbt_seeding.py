@@ -145,7 +145,7 @@ def test_endpoint_bulk_preflight_409(client, monkeypatch):
     assert resp.status_code == 409 and resp.get_json()["error"] == "too many"
 
 
-def test_endpoint_single_unchanged(client, monkeypatch):
+def test_endpoint_single_added_stopped(client, monkeypatch):
     seen = {}
 
     def fake(tid, *a, **k):
@@ -155,7 +155,7 @@ def test_endpoint_single_unchanged(client, monkeypatch):
     monkeypatch.setattr(qs.qbt, "add_torrent_from_db", fake)
     monkeypatch.setattr(qs, "preflight", lambda *a, **k: pytest.fail("no preflight"))
     r = client.post("/api/qbt/add", json={"lb_numbers": [5]}).get_json()
-    assert r["added"] == 1 and "paced" not in r and seen["paused"] is None
+    assert r["added"] == 1 and "paced" not in r and seen["paused"] is True
     r = client.post("/api/qbt/add", json={"torrent_id": 7}).get_json()
     assert r["added"] == 1
 
@@ -165,3 +165,50 @@ def test_endpoint_tracker_status(client, monkeypatch):
                         lambda hashes, *a, **k: {h: {"state": "working"} for h in hashes})
     r = client.post("/api/qbt/tracker_status", json={"hashes": ["AB"]}).get_json()
     assert r["status"] == {"ab": {"state": "working"}}
+
+
+def test_add_locked_adds_stopped_and_starts_only_through_the_guard(monkeypatch):
+    """A single add never starts an unlocked torrent (collection folder)."""
+    sess = FakeSession()
+    _patch(monkeypatch, sess, guard_ok=lambda h: h == "good")
+    seen = []
+    monkeypatch.setattr(qs.qbt, "add_torrent_from_db", lambda tid, *a, **k: (
+        seen.append(k["paused"]) or {"ok": True, "infohash": tid}))
+
+    class Now:
+        def __init__(self, target, args, daemon):
+            self.start = lambda: target(*args)
+
+    monkeypatch.setattr(qs.threading, "Thread", Now)
+    assert qs.add_locked("bad", "h", 1)["ok"]
+    assert not sess.posts
+    assert qs.add_locked("good", "h", 1)["ok"]
+    assert sess.posts[0][1] == {"hashes": "good"}
+    assert seen == [True, True]
+
+
+def _relocate(monkeypatch, tmp_path, prio_ok):
+    from backend import qbittorrent as q
+    calls = []
+    monkeypatch.setattr(q.db, "get_connection", lambda p=None: MagicMock(
+        execute=lambda *a: MagicMock(fetchall=lambda: [{"id": 1, "infohash": "ab"}])))
+    monkeypatch.setattr(q.db, "update_torrent_record", lambda *a, **k: calls.append("db"))
+    monkeypatch.setattr(q, "get_torrent_layout", lambda h, **k: {
+        "ok": True, "present": True, "error": "",
+        "files": [{"index": 0, "priority": 1}, {"index": 1, "priority": 0},
+                  {"index": 2, "priority": 1}]})
+    monkeypatch.setattr(q, "set_file_priority", lambda h, ids, prio, **k: (
+        calls.append(("prio", ids, prio)) or {"ok": prio_ok, "error": "no"}))
+    monkeypatch.setattr(q, "set_location", lambda **k: calls.append("move") or {"ok": True})
+    monkeypatch.setattr(q, "recheck_torrent", lambda *a, **k: calls.append("check"))
+    return q.relocate_tracked_torrent(1, tmp_path / "x", tmp_path / "n" / "x", "h", 1), calls
+
+
+def test_relocate_locks_files_before_pointing_at_the_folder(monkeypatch, tmp_path):
+    res, calls = _relocate(monkeypatch, tmp_path, True)
+    assert res["ok"] and calls == [("prio", [0, 2], 0), "move", "check", "db"]
+
+
+def test_relocate_refused_when_files_cannot_be_locked(monkeypatch, tmp_path):
+    res, calls = _relocate(monkeypatch, tmp_path, False)
+    assert not res["ok"] and calls == [("prio", [0, 2], 0)]
