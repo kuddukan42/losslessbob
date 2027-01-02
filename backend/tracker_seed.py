@@ -38,6 +38,7 @@ from backend import qbittorrent
 from backend.credentials import SERVICE_QBT, SERVICE_QBT_KEY, get_credentials
 from backend.seed_overlay import (
     COPY,
+    bad_pieces,
     build_overlay,
     choose_source_folder,
     collection_is_untouched,
@@ -50,7 +51,13 @@ from backend.seed_overlay import (
     unique_overlay_name,
 )
 from backend.sidecar_rebuild import write_missing
-from backend.torrent_verify import BencodeError, TorrentInfo, read_torrent, verify_folder
+from backend.torrent_verify import (
+    BencodeError,
+    TorrentInfo,
+    VerifyResult,
+    read_torrent,
+    verify_folder,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +66,11 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 #: Where the site crawl already stored the ``LBF-*`` sidecars a tracker's
 #: torrent contains but the curated collection folder does not keep.
 SIDECAR_DIR = _PROJECT_ROOT / "data" / "site" / "files"
+
+#: Scans, texts and checksum files: what a torrent may lack without lacking music.
+EXTRA_EXTS = frozenset(
+    ".jpg .jpeg .png .gif .bmp .tif .tiff .webp .pdf .txt .nfo .rtf .doc .docx .htm .html "
+    ".log .cue .m3u .m3u8 .md5 .ffp .st5 .sfv .sha1 .url .ini .db".split())
 
 #: Free space an overlay build must leave on its drive, on top of what it
 #: copies and what qBittorrent will download into it.
@@ -87,7 +99,9 @@ class SeedOptions:
             (default). The remainder downloads into the overlay, never the
             collection.
         max_short_pieces: With ``allow_partial_overlay``, refuse an overlay
-            short by more pieces than this (None: no limit).
+            short by more pieces than this (None: no limit). Missing scans and
+            text files alone don't count, see :func:`only_extras_missing`;
+            ``max_fetch_mb`` still bounds them.
         paused: Add the torrent to qBittorrent in a stopped state.
         allow_private: Seed a recording whose ``lb_status`` is 'private'. Set
             only on the WTRF paths, and only because every one of them starts
@@ -229,6 +243,25 @@ def build_seed_overlay(
                                    lb_number, details, Path(scratch))
 
 
+def only_extras_missing(info: TorrentInfo, folder: Path, result: VerifyResult) -> bool:
+    """Whether a short folder lacks nothing but whole scans or text files.
+
+    Args:
+        info: Parsed torrent metadata.
+        folder: The folder that was verified.
+        result: Its verify result.
+
+    Returns:
+        True when every missing file is a scan or text (:data:`EXTRA_EXTS`) and every
+        piece not touching one of them hashes right.
+    """
+    missing = set(result.missing_files)
+    if not missing or result.size_mismatches or any(
+            Path(p).suffix.lower() not in EXTRA_EXTS for p in missing):
+        return False
+    return not bad_pieces(info, folder)   # pieces it has in full, but wrong
+
+
 def _build_seed_overlay(
     info: TorrentInfo,
     source_folder: str,
@@ -357,7 +390,8 @@ def _build_seed_overlay(
 
     if not result.complete:
         short = result.piece_count - result.good_pieces
-        too_short = opts.max_short_pieces is not None and short > opts.max_short_pieces
+        too_short = (opts.max_short_pieces is not None and short > opts.max_short_pieces
+                     and not only_extras_missing(info, plan.target_dir, result))
         if not opts.allow_partial_overlay or too_short:
             return None, (
                 f"overlay still {result.summary()} — qBittorrent would download "

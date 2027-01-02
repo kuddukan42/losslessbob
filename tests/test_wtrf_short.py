@@ -123,3 +123,30 @@ def test_sweep_leaves_unmarked_seeds_alone(rig):
     _in_client(rig, 0.4)
     assert ws.sweep() == {"done": 0, "removed": 0, "waiting": 0, "failed": 0}
     assert rig["overlay"].exists()
+
+
+@pytest.mark.parametrize("lost, damaged, expected", [
+    (["back.jpg", "a.md5"], None, True),      # scans and texts only
+    (["back.jpg", "b.flac"], None, False),    # a track is missing too
+    (["back.jpg"], "a.flac", False),          # a track is there but wrong
+    ([], "a.flac", False),
+])
+def test_only_scans_and_texts_missing(tmp_path, lost, damaged, expected):
+    import hashlib
+
+    from backend.torrent_verify import TorrentInfo, verify_folder
+    sizes = {"a.flac": 70, "a.md5": 5, "b.flac": 70, "back.jpg": 95}
+    folder = tmp_path / "Show"
+    folder.mkdir()
+    for n, (name, size) in enumerate(sizes.items()):
+        (folder / name).write_bytes(bytes([n + 1]) * size)
+    data = b"".join((folder / name).read_bytes() for name in sizes)
+    info = TorrentInfo("Show", 10, b"".join(
+        hashlib.sha1(data[i:i + 10]).digest() for i in range(0, len(data), 10)),
+        [(f"Show/{name}", size) for name, size in sizes.items()])
+    for name in lost:
+        (folder / name).unlink()
+    if damaged:
+        (folder / damaged).write_bytes(b"?" * sizes[damaged])
+    result = verify_folder(info, folder)
+    assert tracker_seed.only_extras_missing(info, folder, result) is expected

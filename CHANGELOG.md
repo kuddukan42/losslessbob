@@ -1,5 +1,10 @@
+[2027-01-01] — WTRF: posts that only lack scans or text files are seeded
+Changed: the daily WTRF run refused a fresh post when more than 3 pieces were missing, even if only cover scans were; now missing scans and text files up to 25 MB are left to the swarm, and the 3-piece limit counts only when music is missing or wrong (backend/tracker_seed.py only_extras_missing, tests/test_wtrf_short.py)
+Data: LB-3807 (WTRF topic 63327) added and complete: 5 small files, 7.7 MB, from the swarm into WTRF Seeds; collection folder untouched
+Data: live database: 36 descriptions and 30 track lists cleaned of file names, comment line and year links (BUG-427); backup data/backups/losslessbob_preClean427_20270101_185314.db
+
 [2027-01-01] — LB pages: file list and comment link no longer end up in descriptions
-Fixed: on 36 LB pages with a stray tag in the text (such as "<flac,>") the scraper took the file names, "registered users may add a comment…" and the year links into the description or track list (backend/scraper.py page_texts, tests/test_scraper.py); the other 15,955 saved pages read exactly as before. The stored entries are not cleaned yet
+Fixed: on 36 LB pages with a stray tag in the text (such as "<flac,>") the scraper took the file names, "registered users may add a comment…" and the year links into the description or track list (backend/scraper.py page_texts, tests/test_scraper.py); the other 15,955 saved pages read exactly as before.
 
 [2027-01-01] — LB website style 2.3.1: dead comment link removed
 Removed: "registered users may add a comment about the quality of this recording version" no longer shows on LB pages (9,564 of the saved ones have it); the mail address behind it doesn't work anymore (tj). Style 2.3.1 hides it, script 1.1.1 takes it out

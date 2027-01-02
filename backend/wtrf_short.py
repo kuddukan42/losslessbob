@@ -1,7 +1,7 @@
 """Seeds of fresh WTRF posts that lack a piece or two (TODO-393).
 
 Often every audio file of a posted torrent is in the collection and only a text
-file differs, so the overlay hashes one to three pieces short. While a post is
+file differs or the cover scans are missing, so the overlay hashes a few pieces short. While a post is
 fresh its swarm supplies those pieces; an old one never does (1,096 such seeds
 were retired in TODO-376). So a short overlay is accepted only for a young
 torrent, its ``wtrf_downloads`` row is marked, and the next walk removes the
@@ -28,7 +28,8 @@ logger = logging.getLogger(__name__)
 SHORT_MARK = "short seed"
 #: Oldest torrent the walk seeds short, by the creation date in the .torrent.
 MAX_AGE_DAYS = 21.0
-#: Most pieces a short seed may lack.
+#: Most pieces a short seed may lack, unless only scans or text files are missing
+#: (backend.tracker_seed.only_extras_missing).
 MAX_PIECES = 3
 #: A short seed gets at least this long before a walk removes it.
 GRACE_HOURS = 20.0

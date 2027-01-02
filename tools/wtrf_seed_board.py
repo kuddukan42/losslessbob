@@ -162,7 +162,7 @@ def _build_parser() -> argparse.ArgumentParser:
                          help=argparse.SUPPRESS)  # the default now; kept for old scripts
     seeding.add_argument("--short-max-age", type=float, default=MAX_AGE_DAYS, metavar="DAYS",
                          help=f"Seed a torrent made at most DAYS ago even when up "
-                              f"to {MAX_PIECES} pieces are missing; the next run "
+                              f"to {MAX_PIECES} pieces, or only scans and texts, are missing; the next run "
                               f"removes it if the swarm did not complete it "
                               f"(default: {MAX_AGE_DAYS:g}; 0 = never).")
     seeding.add_argument("--paused", action="store_true",

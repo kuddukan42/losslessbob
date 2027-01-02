@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-427: Scraper takes file list and comment link into the description on pages with a stray tag
+Status: Fixed
+File(s): backend/scraper.py
+Reported: 2027-01-01
+Fixed: 2027-01-01
+Root cause: An unknown tag keeps the paragraph open to the end of the page
+Fix: page_texts leaves out the page's own links; 36 stored entries cleaned
+
 BUG-426: TUIT uploader took hidden Mac files as the notes
 Status: Fixed
 File(s): backend/tuit_upload.py
