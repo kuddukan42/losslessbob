@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         LosslessBob tape shelf
 @namespace    losslessbob
-@version      2.3.0
+@version      2.3.1
 @description  Midnight or black index cards, Open Sans and high contrast for the LosslessBob site
 ==/UserStyle== */
 @-moz-document domain("losslessbob.wonderingwhattochoose.com") {
@@ -176,12 +176,14 @@ table[border="1"]:has(th[width="60%"] + th[width="6%"]):has(+ .lbc) { margin-bot
 .lbc section h2 { margin: 0 0 6px; color: var(--soft) !important; font-size: 14px; font-weight: 400; }
 .lbc-side section > div { padding: 5px 0; border-top: 1px solid var(--rule); font-size: 15px; line-height: 1.35; }
 .lbc-foot { margin-top: 20px; }
-.lbc-mail { margin-bottom: 12px; font-size: 14px; }
 .lbc-foot a[href*="year-detail-"]::before { content: none; }
 .lbc-foot > center { display: inline-block; margin: 6px 26px 0 0; font-weight: 700; }
 @media (min-width: 1000px) {
   .lbc:has(> .lbc-side) { max-width: none; grid-template-columns: minmax(0, 78ch) minmax(260px, 1fr); }
 }
+
+/* ---- LB page: the "registered users may add a comment" link no longer works: left out ---- */
+a[href*="subject=LB-COMMENT-"], a[href*="subject=LB-COMMENT-"] + hr { display: none !important; }
 
 /* ---- Select Year: a shelf of years ---- */
 table[border="1"]:has(a):not(:has(th)) { border-spacing: 3px !important; margin-left: -3px; }

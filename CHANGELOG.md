@@ -1,3 +1,6 @@
+[2027-01-01] — LB website style 2.3.1: dead comment link removed
+Removed: "registered users may add a comment about the quality of this recording version" no longer shows on LB pages (9,564 of the saved ones have it); the mail address behind it doesn't work anymore (tj). Style 2.3.1 hides it, script 1.1.1 takes it out
+
 [2027-01-01] — LB website style 2.3.0: LB pages in cards
 Added: each block of text on an LB page is a card, and all attached files share one card at the side (below the text on a narrow window or phone); tj picked this layout. losslessbob-scheme.user.js 1.1.0 builds the cards, so style and script must both be updated
 Verified: 398 saved LB pages in Chromium, half at 1240 px and half at 390 px: no text, link or picture lost, no sideways scrolling, no script errors

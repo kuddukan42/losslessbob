@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         LosslessBob colour switch
 // @namespace    losslessbob
-// @version      1.1.0
+// @version      1.1.1
 // @description  Midnight / Black buttons and cards on LB pages for the LosslessBob site; goes with the "LosslessBob tape shelf" style
 // @match        *://losslessbob.wonderingwhattochoose.com/*
 // @match        *://www.losslessbob.wonderingwhattochoose.com/*
@@ -29,6 +29,8 @@
   const cards = () => {
     const head = document.querySelector('table[border="1"]:has(th[width="60%"] + th[width="6%"])');
     if (!head) return;
+    // the "registered users may add a comment" link no longer works
+    for (const a of document.querySelectorAll('a[href*="subject=LB-COMMENT-"]')) a.remove();
     const blocks = [[]];
     for (let n = head.nextSibling; n;) {
       const next = n.nextSibling;
@@ -49,7 +51,7 @@
       const rest = block.filter((n) => n.nodeName !== 'CENTER');
       const has = (sel) => rest.some((n) => n.nodeType === 1 && (n.matches(sel) || n.querySelector(sel)));
       if (!has('img, table') && !rest.some((n) => n.textContent.trim())) continue;
-      const box = make(has('a[href*="/files/"], a[href^="mailto:"]') ? 'div' : 'section');
+      const box = make(has('a[href*="/files/"]') ? 'div' : 'section');
       box.append(...rest);
       if (has('a[href*="/files/"]')) {
         if (!files) {
@@ -57,9 +59,6 @@
           files.append(Object.assign(make('h2'), { textContent: 'Files' }));
         }
         files.append(box);
-      } else if (has('a[href^="mailto:"]')) {
-        box.className = 'lbc-mail';
-        foot.prepend(box);
       } else main.append(box);
     }
     grid.append(main);
