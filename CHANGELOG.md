@@ -4,7 +4,7 @@ Fixed: live collection (MEDIA8): LB-14884 cd-1 track 14 (was 0 bytes) filled wit
 Posted: WTRF topic 63342 (Up To Me): LB-14884 "New York Spirit", new torrent seeding from the collection folder; LB-14884 removed from tj's request, topic 63300 (tj)
 Fixed: live collection (MEDIA8): six empty cover scans in LB-14953 filled from DYLAN3, MD5s match LB's lbdir (tj). DYLAN3 'Double LBs' (313 tracks) and 'Incomplete' (79) checked: nothing there that the collection needs
 Changed: tools/lb_site_skin 2.4.0 / script 1.2.0: Home, Select Year and Year links moved from the bottom of a page to the top left, styled like the colour switch; table text centred vertically. 340 saved pages at 1240 and 390 px: no link or picture lost, no sideways scroll
-Changed: DYLAN drives: checked folders renamed FOR DELETION (tj), nothing deleted: DYLAN3 'Double LBs' and 'Incomplete', DYLAN1 'LK', three LB folders in DYLAN2 'Private Clean Ups'; notes of LB-15007 and LB-14673: LB's MD5 belongs to a damaged file, proven
+Changed: DYLAN drives: checked folders renamed FOR DELETION (tj), nothing deleted: DYLAN3 'Double LBs' and 'Incomplete', DYLAN1 'LK', DYLAN2 'Private Clean Ups' (its three shows without an LB number are also in DYLAN3 NFT, exact); notes of LB-15007 and LB-14673: LB's MD5 belongs to a damaged file, proven
 
 [2027-01-01] — WTRF: posts that only lack scans or text files are seeded
 Changed: the daily WTRF run refused a fresh post when more than 3 pieces were missing, even if only cover scans were; now missing scans and text files up to 25 MB are left to the swarm, and the 3-piece limit counts only when music is missing or wrong (backend/tracker_seed.py only_extras_missing, tests/test_wtrf_short.py)
