@@ -1,3 +1,6 @@
+[2027-01-02] — LB website style 2.6.0 / script 1.4.0: LB number box; WTRF skin 0.12.0: LB numbers are links
+Added: a box beside the page links at the top of the LB website; "234", "00123" or "LB-234" opens that page. In the WTRF skin (projects/wtrf-skin) every LB number that isn't already part of a link opens its LB page in a new tab. Both on the installer page
+
 [2027-01-02] — LB website style 2.5.0: year pages grouped by date
 Changed: on the year pages the rows of one date sit together, with a gap before the next date; the date is bright on the first row of a group and dimmed below it (tj, trial). Script 1.3.0 marks the groups, so style and script must both be updated. Checked on all 68 saved year pages at 1240 and 390 px
 

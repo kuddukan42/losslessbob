@@ -1,7 +1,7 @@
 /* ==UserStyle==
 @name         LosslessBob tape shelf
 @namespace    losslessbob
-@version      2.5.0
+@version      2.6.0
 @description  Midnight or black index cards, Open Sans and high contrast for the LosslessBob site
 ==/UserStyle== */
 @-moz-document domain("losslessbob.wonderingwhattochoose.com") {
@@ -225,20 +225,27 @@ input[type="submit"], input[type="button"], button { border: 0; background: var(
 
 /* ---- top bar: Home / Select Year / Year at the left, colour switch at the right ---- */
 #lb-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: -16px 0 10px; }
-#lb-nav, #lb-scheme { display: flex; }
+#lb-nav, #lb-go, #lb-scheme { display: flex; }
 #lb-scheme { margin-left: auto; }
 #lb-nav a::before { content: none !important; }
 #lb-nav a, #lb-scheme button { padding: 4px 12px; border: 1px solid var(--rule); background: var(--card); color: var(--soft) !important; font-size: 13px; font-weight: 600; line-height: 1.4; text-decoration: none; white-space: nowrap; }
 #lb-nav a + a, #lb-scheme button + button { border-left: 0; }
 #lb-nav a:hover, #lb-scheme button:hover { color: var(--hot) !important; }
 #lb-scheme button[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: var(--ink) !important; }
+#lb-go { margin: 0; }
+#lb-go input { box-sizing: border-box; width: 104px; padding: 4px 10px; font-size: 13px; line-height: 1.4; }
+#lb-go input::placeholder { color: var(--soft); opacity: 1; }
+#lb-go button { padding: 4px 12px; border: 1px solid var(--rule); border-left: 0; background: var(--card); color: var(--soft) !important; font-size: 13px; font-weight: 600; line-height: 1.4; }
+#lb-go button:hover { color: var(--hot) !important; }
+#lb-go :focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
 #lb-nav a:focus-visible, #lb-scheme button:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
 
 /* ---- phone ---- */
 @media (max-width: 700px) {
   body { padding: 18px 12px 44px !important; font-size: 15px; }
   #lb-bar { margin: -6px 0 12px; }
-  #lb-nav a, #lb-scheme button { padding: 9px 9px; font-size: 12px; }
+  #lb-nav a, #lb-scheme button, #lb-go button { padding: 9px 9px; font-size: 12px; }
+  #lb-go input { padding: 5px 9px; font-size: 16px; }   /* smaller text makes an iPhone zoom in */
   font[size="+2"], font[size="+2"] b { font-size: 25px !important; }
   table[border="1"]:has(th), table[border="1"]:has(th) > tbody { display: block; }
   table[border="1"]:has(th) tr:has(th):not(:only-child) { display: none; }

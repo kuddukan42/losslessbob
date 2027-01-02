@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         LosslessBob colour switch
 // @namespace    losslessbob
-// @version      1.3.0
-// @description  Midnight / Black buttons, page links at the top, cards on LB pages and year lists grouped by date for the LosslessBob site; goes with the "LosslessBob tape shelf" style
+// @version      1.4.0
+// @description  Midnight / Black buttons, page links and an LB number box at the top, cards on LB pages and year lists grouped by date for the LosslessBob site; goes with the "LosslessBob tape shelf" style
 // @match        *://losslessbob.wonderingwhattochoose.com/*
 // @match        *://www.losslessbob.wonderingwhattochoose.com/*
 // @run-at       document-start
@@ -102,6 +102,27 @@
     }
   };
 
+  // "234", "00123" or "LB-234" opens that LB page
+  const goBox = () => {
+    const form = document.createElement('form');
+    form.id = 'lb-go';
+    const input = document.createElement('input');
+    Object.assign(input, {
+      type: 'text', inputMode: 'numeric', enterKeyHint: 'go', autocomplete: 'off', required: true,
+      placeholder: 'LB number', title: 'An LB number, like 234 or 00123',
+      pattern: '\\s*([Ll][Bb][\\s\\-]*)?0*[1-9][0-9]{0,4}\\s*',
+    });
+    input.setAttribute('aria-label', 'LB number');
+    const button = Object.assign(document.createElement('button'), { textContent: 'Go' });
+    form.append(input, button);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const n = Number(input.value.replace(/\D/g, ''));
+      location.assign(`/detail/LB-${String(n).padStart(5, '0')}.html`);
+    });
+    return form;
+  };
+
   const add = () => {
     show();
     if (window !== top || document.contentType !== 'text/html' || !document.body) return;
@@ -115,6 +136,7 @@
     const bar = document.createElement('div');
     bar.id = 'lb-bar';
     if (nav.childElementCount) bar.append(nav);
+    bar.append(goBox());
     const box = document.createElement('div');
     box.id = 'lb-scheme';
     for (const name of SCHEMES) {
