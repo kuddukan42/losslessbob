@@ -1,9 +1,3 @@
-TODO-394: Correct ten entries whose date or place contradicts the known shows
-Priority: Medium
-Status: Open
-Added: 2027-01-01
-Description: Found 2027-01-01 by comparing concert entries with Olof's show list, setlists and file names. Awaiting tj's OK. Date: LB-14787 4/7/01 -> 4/27/01; LB-13228 4/5/17 -> 5/4/17; LB-12944 8/31/00 -> 8/31/10. Place: LB-4537 Jackson -> Baton Rouge; LB-7951 Seattle -> Portland, Oregon; LB-9794 Offenbach -> West Berlin; LB-13109 Wantagh -> New York, Beacon Theatre; LB-15904 Brooklyn -> New York; LB-6903 London -> Liverpool; LB-8627 Salt Lake City -> Park City. Change entries and log in corrections, as done for LB-16776. Also LB-12816: its place (Austin -> Thibodaux, Louisiana) and setlist were corrected 2026-12-28 (TODO-380) in corrections only, so the lists still show Austin. Also awaiting tj: reject three same-recording links where LB only says 'may be same recording or nearby tapers' and the sound comparison puts them in different families; each loses its borrowed taper credit: 7110/1681 (ltm), 11461/10402 (warburton), 12805/11804 (net taper f). Checked 2027-01-02: of 18 such links 9 carry a credit; five are measured as the same tape and stay (7684, 7685, 13290, 15262, 15263), 3583/9870 (1991-06-06) is not measured yet. Then consider a Quality rule for it.
-
 TODO-392: Weak TapeMatch pairs: same tape or not, by ear
 Priority: Medium
 Status: Open — 2026-12-31: 25 of 78 answered: 20 same, 4 different (2337-10411, 10411-15290, 5243-12433, 11369-11388), 1 unsure (5243-7305). Dry run of tools/_verdicts.py + _sync388.py on copies: three families split in two, 13 recordings, no taper credit changes. APPLIED with tj's OK 2026-12-31 (pairs.human_judgment; backups *_preVerdicts392_20261231_122800.db). Left: the other 53 pairs

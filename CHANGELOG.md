@@ -1,3 +1,8 @@
+[2027-01-02] — Eleven dates and places corrected, and corrections now stay
+Data: live database (tj), all confirmed by Olof's show list. Dates: LB-14787 4/27/01, LB-13228 5/4/17, LB-12944 8/31/10. Places: LB-4537 Baton Rouge, LB-7951 Portland, LB-9794 West Berlin, LB-13109 and LB-15904 New York, LB-6903 Liverpool, LB-8627 Park City, LB-12816 Thibodaux with its setlist. Folder names unchanged. Three same-recording links rejected (11804/12805, 1681/7110, 10402/11461); LB-11804 loses Net Taper F, LB-7110 loses LTM. Backup data/backups/losslessbob_preFix394_*.db (TODO-394)
+Fixed: when LB changes a page, a corrected date, place or track list no longer goes back to the old value; if LB corrects it itself, LB's value is used (BUG-429, backend/scraper.py)
+Changed: second LB-3796 torrent (0%, no seeders) removed from qBittorrent, no files deleted (tj)
+
 [2027-01-02] — TapeMatch: second night of re-measuring
 Data: 88 dates (336 recordings) measured and synced to the live database, no failures; 143 recordings have a family for the first time. First pick changed for 10/29/89 (LB-2246 -> LB-429) and 8/5/89 (LB-12848 -> LB-2234); LB-4705 credited to LTC; LB-2234 and LB-2243 now show a taper conflict, LTC or LTF. Backups data/backups/*_preNight_20270102_0648.db (TODO-333, TODO-334)
 

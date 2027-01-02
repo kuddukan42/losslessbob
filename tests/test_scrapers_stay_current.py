@@ -74,6 +74,30 @@ def test_full_crawl_brings_lb_corrections_into_the_entry(app_db, monkeypatch):
     assert "Boulder" in page and _location(app_db) == "Boulder, CO"
 
 
+@pytest.mark.parametrize(("held", "page", "expected"), [
+    ("Boulder, CO", "Denver, CO", "Boulder, CO"),   # LB still has the error: correction stays
+    ("Boulder, CO", "Aspen, CO", "Aspen, CO"),      # LB changed it itself: LB wins
+    ("Denver, CO", "Denver, CO", "Denver, CO"),     # only shown beside LB's text
+])
+def test_correction_survives_a_new_reading_of_the_page(app_db, monkeypatch, held, page, expected):
+    from backend import site_crawler
+    app_db.conn.execute(
+        "INSERT INTO corrections(entity_kind, entity_key, field, original, corrected, decided_at)"
+        " VALUES ('entry', '4711', 'location', 'Denver, CO', 'Boulder, CO', '2027-01-02')")
+    app_db.conn.commit()
+    real = site_crawler._update_entries
+
+    def update(lbs, db_path):
+        app_db.conn.execute("UPDATE entries SET location = ? WHERE lb_number = 4711", (held,))
+        app_db.conn.commit()
+        return real(lbs, db_path)
+
+    monkeypatch.setattr(site_crawler, "_update_entries", update)
+    new = PAGE.format(n=4711, body=TABLE.format(loc=page) + "<p>new text</p>").encode()
+    result, _asked, _page = _crawl(app_db, monkeypatch, (200, new, "new"))
+    assert result["entries_updated"] == 1 and _location(app_db) == expected
+
+
 @pytest.mark.parametrize("encoding", ["utf-8", "cp1252"])
 def test_umlauts_survive_both_encodings(app_db, monkeypatch, encoding):
     new = PAGE.format(n=4711, body=TABLE.format(loc="Düsseldorf")).encode(encoding)

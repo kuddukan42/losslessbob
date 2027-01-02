@@ -2,6 +2,14 @@
 # Completed TODO Archive
 # Active/open tasks are in TODO.md. Entries here are Done or Cancelled.
 
+TODO-394: Correct ten entries whose date or place contradicts the known shows
+Priority: Medium
+Status: Done
+Added: 2027-01-01
+Closed: 2027-01-02
+Description: Found 2027-01-01 by comparing concert entries with Olof's show list, setlists and file names. Awaiting tj's OK. Date: LB-14787 4/7/01 -> 4/27/01; LB-13228 4/5/17 -> 5/4/17; LB-12944 8/31/00 -> 8/31/10. Place: LB-4537 Jackson -> Baton Rouge; LB-7951 Seattle -> Portland, Oregon; LB-9794 Offenbach -> West Berlin; LB-13109 Wantagh -> New York, Beacon Theatre; LB-15904 Brooklyn -> New York; LB-6903 London -> Liverpool; LB-8627 Salt Lake City -> Park City. Change entries and log in corrections, as done for LB-16776. Also LB-12816: its place (Austin -> Thibodaux, Louisiana) and setlist were corrected 2026-12-28 (TODO-380) in corrections only, so the lists still show Austin. Also awaiting tj: reject three same-recording links where LB only says 'may be same recording or nearby tapers' and the sound comparison puts them in different families; each loses its borrowed taper credit: 7110/1681 (ltm), 11461/10402 (warburton), 12805/11804 (net taper f). Checked 2027-01-02: of 18 such links 9 carry a credit; five are measured as the same tape and stay (7684, 7685, 13290, 15262, 15263), 3583/9870 (1991-06-06) is not measured yet. Then consider a Quality rule for it.
+2027-01-02, tj's OK: eleven entries corrected (LB-12816 with its setlist), two borrowed taper credits removed (LB-7110, LB-11804). LB-11461 keeps Warburton: LB matches it to LB-325 by clapping. No Quality rule: the whole collection was compared once, and new entries come a few a week. Second LB-3796 torrent removed from qBittorrent.
+
 TODO-234: TapeMatch family over-merge review — 22 series-vs-series taper conflicts
 Priority: Medium
 Status: Done

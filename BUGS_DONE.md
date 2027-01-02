@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-429: Re-reading an LB page undoes curator corrections
+Status: Fixed
+File(s): backend/scraper.py
+Reported: 2027-01-02
+Fixed: 2027-01-02
+Root cause: INSERT OR REPLACE from the page; the corrections table was not consulted
+Fix: _keep_corrections: a correction in force stays while LB's page still has the corrected value; if LB changes it, LB wins (tests/test_scrapers_stay_current.py)
+
 BUG-428: LB page check: new links wait for days, 404 pages never count as checked
 Status: Fixed
 File(s): backend/site_crawler.py

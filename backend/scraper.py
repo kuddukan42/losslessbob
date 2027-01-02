@@ -273,6 +273,35 @@ def split_setlist(texts: list[str]) -> tuple[list[str], list[str]]:
     return desc_parts, setlist_parts
 
 
+def _keep_corrections(lb_number: int, entry_data: dict, db_path=None) -> None:
+    """Keep curator corrections that are in force in the entry when its page is read again.
+
+    A date, place or track list stays corrected only while LB's page still says what was
+    corrected; when LB changes the value itself, LB's new text wins. Corrections that are
+    only shown beside LB's text (the entry holds LB's value) are left alone.
+
+    Args:
+        lb_number: The entry.
+        entry_data: Fields just read from the page; corrected in place.
+        db_path: Database path.
+    """
+    with get_connection(db_path) as conn:
+        rows = conn.execute(
+            "SELECT field, original, corrected FROM corrections WHERE entity_kind = 'entry'"
+            " AND entity_key = ? AND field IN ('date_str', 'location', 'setlist')"
+            " ORDER BY decided_at, id", (str(lb_number),),
+        ).fetchall()
+        if not rows:
+            return
+        held = conn.execute("SELECT date_str, location, setlist FROM entries"
+                            " WHERE lb_number = ?", (lb_number,)).fetchone()
+    for row in {r["field"]: r for r in rows}.values():
+        field = row["field"]
+        if (held and held[field] == row["corrected"]
+                and entry_data.get(field, "") == (row["original"] or "")):
+            entry_data[field] = row["corrected"]
+
+
 def scrape_entry(
     lb_number: int,
     force: bool = False,
@@ -456,6 +485,7 @@ def scrape_entry(
             full_url = BASE_URL + "/files/" + filename
             file_links.append((filename, clean, full_url))
 
+    _keep_corrections(lb_number, entry_data, db_path)
     record_entry_changes(lb_number, entry_data, db_path)
 
     _lb_entry = lb_number
