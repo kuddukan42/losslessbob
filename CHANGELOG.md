@@ -1,6 +1,7 @@
 [2027-01-02] — LB page check: new pages no longer wait behind the old ones
 Fixed: pages and files found during a full check were fetched only after all known pages, up to two days later; they now come next. Pages LB answers with "not found" get a check date, so they are no longer asked first every time (BUG-428, backend/site_crawler.py, tests/test_scrapers_stay_current.py)
 Data: full check finished, every known page asked since 2026-12-30; the last part updated LB-16640 and LB-16722 in the live database, corrected dates and places kept; backup data/backups/losslessbob_preParse_20270102_0138.db
+Data: the 729 new items are in (17 downloaded, 700 were on disk, 12 don't exist at LB). Lineage, taper credits, picks and song index recomputed: credits added for LB-16114 (markp), LB-16119 (ltc), LB-16598 (Net Taper A); first pick for 7/2/26 is now LB-16663
 
 [2027-01-01] — WTRF LosslessBob board read: dates, places and links corrected
 Data: live database, from 85 topics on the WTRF LosslessBob board (tj): LB-16776 dated 7/23/89, LB-16663 dated 7/2/26, LB-12679 placed in Milwaukee (also in corrections; LB-12679 was there since TODO-380); "two shows" notes on LB-7736 and LB-2499; five wrong same-recording links rejected (13323/2314, 15955/11804, 15140/3552, 15140/15139, 13123/5593); backup data/backups/losslessbob_preBoard17_*.db. Folder names unchanged; taper credits follow at the next recompute
