@@ -1,3 +1,6 @@
+[2027-01-02] — TUIT gap uploads: batch 4, twenty recordings
+Data: twenty public LBs from 1978-06-04 to 1978-11-21 uploaded to TUIT as /recordings/8116 to 8135 (LB-7468, 7479, 6483, 4506, 7580, 92, 4545, 7602, 9305, 5007, 4827, 8840, 7622, 4097, 7662, 7663, 1592, 9353, 12561, 7740). Every page checked for LB number and date; all seed from LB-Public with the tracker working and the files locked. 50 uploaded so far, 341 left on data/exports/tuit/shortlist.csv
+
 [2027-01-02] — Eleven dates and places corrected, and corrections now stay
 Data: live database (tj), all confirmed by Olof's show list. Dates: LB-14787 4/27/01, LB-13228 5/4/17, LB-12944 8/31/10. Places: LB-4537 Baton Rouge, LB-7951 Portland, LB-9794 West Berlin, LB-13109 and LB-15904 New York, LB-6903 Liverpool, LB-8627 Park City, LB-12816 Thibodaux with its setlist. Folder names unchanged. Three same-recording links rejected (11804/12805, 1681/7110, 10402/11461); LB-11804 loses Net Taper F, LB-7110 loses LTM. Backup data/backups/losslessbob_preFix394_*.db (TODO-394)
 Fixed: when LB changes a page, a corrected date, place or track list no longer goes back to the old value; if LB corrects it itself, LB's value is used (BUG-429, backend/scraper.py)
