@@ -7,7 +7,7 @@ updated: fewer tracks needed, or FIXED when it was the last one. Only the list
 and the notes are written, never audio.
 
   .venv/bin/python3 tools/wanted_audio.py            # report only
-  .venv/bin/python3 tools/wanted_audio.py --apply    # update list and notes
+  .venv/bin/python3 tools/wanted_audio.py --apply    # update list, notes and web page
 """
 from __future__ import annotations
 
@@ -190,6 +190,9 @@ def main() -> int:
         folders = {lb: Path(p) for lb, p in
                    conn.execute("SELECT lb_number, disk_path FROM my_collection") if p}
     update(folders, apply=args.apply)
+    if args.apply:
+        from tools.wanted_audio_page import build
+        build()
     return 0
 
 

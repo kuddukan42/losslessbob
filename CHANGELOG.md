@@ -1,3 +1,6 @@
+[2027-01-02] — Web page for the wanted-audio list
+Added: tools/wanted_audio_page.py writes projects/losslessbob_wanted/index.html (report server, desktop and phone): the wanted tracks in three groups (music missing, another version, only the file differs) with LB's checksums, search, and a request list to copy without private LBs. tools/wanted_audio.py --apply rebuilds it (tests/test_wanted_audio_page.py)
+
 [2027-01-02] — TUIT gap uploads: batch 4, twenty recordings
 Data: twenty public LBs from 1978-06-04 to 1978-11-21 uploaded to TUIT as /recordings/8116 to 8135 (LB-7468, 7479, 6483, 4506, 7580, 92, 4545, 7602, 9305, 5007, 4827, 8840, 7622, 4097, 7662, 7663, 1592, 9353, 12561, 7740). Every page checked for LB number and date; all seed from LB-Public with the tracker working and the files locked. 50 uploaded so far, 341 left on data/exports/tuit/shortlist.csv
 
