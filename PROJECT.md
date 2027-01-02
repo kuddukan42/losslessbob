@@ -382,6 +382,7 @@ losslessbob/
 │   ├── lb_migrate_switch.py  # switch / confirm / rollback steps for lb_migrate.py: edits app DB paths + qBittorrent torrents.db save paths (both closed), journal in switch.db (TODO-378)
 │   ├── audit_media8.py       # read-only audit of MEDIA8 against the lbdirs and LB's MD5s, from the MD5s stored by the lbmove; writes data/exports/media8_audit/
 │   ├── collection_check.py   # daily quick check of LB-Public/LB-Private by name, size and date (12:30, lb-collection-check.timer); desktop notification + problems.csv; --accept PATH
+│   ├── ttd_seed.py           # seeds Traders' Den torrents from data/tdd in place (timer lb-ttd-seed)
 │   ├── wanted_audio.py       # tracks on wanted_audio.csv that have arrived leave the list, their 'Local Problems' notes are updated (--apply; daily after lb-wtrf)
 │   ├── fill_info_files.py    # places missing lbdir-listed info files in collection folders from MD5-exact sources; torrents' files are never changed; dry run by default
 │   ├── restore_lbdir_paths.py # gives collection files the names and folders their LB's own lbdir lists; torrents follow via qBittorrent renameFile; --apply, --undo (dry run by default)

@@ -1,3 +1,6 @@
+[2027-01-02] — Traders' Den torrents seed themselves from data/tdd
+Added: tools/ttd_seed.py and the user timer lb-ttd-seed (every 10 minutes): a new .torrent in data/tdd is matched by names and sizes with the collection and the DYLAN drives; an exact match is checked in full, locked and started, everything else is only listed in data/exports/ttd/report.csv. Private and no-torrent folders are refused; the website is never contacted (tj)
+
 [2027-01-02] — Torrents in the collection can no longer be written to; 48 Traders' Den torrents seeding
 Fixed: a torrent filed into the collection, or added singly from a collection folder, was started without its files on "Do not download"; now they are locked first, and a torrent that cannot be locked is not moved or started (BUG-430)
 Data: 13 torrents pointing into LB-Public and 3 into DYLAN3/NFT locked in qBittorrent, all complete; every torrent in LB-Public and on the DYLAN drives is now locked (tj)
