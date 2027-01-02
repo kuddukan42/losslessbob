@@ -2,7 +2,7 @@ TODO-394: Correct ten entries whose date or place contradicts the known shows
 Priority: Medium
 Status: Open
 Added: 2027-01-01
-Description: Found 2027-01-01 by comparing concert entries with Olof's show list, setlists and file names. Awaiting tj's OK. Date: LB-14787 4/7/01 -> 4/27/01; LB-13228 4/5/17 -> 5/4/17; LB-12944 8/31/00 -> 8/31/10. Place: LB-4537 Jackson -> Baton Rouge; LB-7951 Seattle -> Portland, Oregon; LB-9794 Offenbach -> West Berlin; LB-13109 Wantagh -> New York, Beacon Theatre; LB-15904 Brooklyn -> New York; LB-6903 London -> Liverpool; LB-8627 Salt Lake City -> Park City. Change entries and log in corrections, as done for LB-16776. Then consider a Quality rule for it.
+Description: Found 2027-01-01 by comparing concert entries with Olof's show list, setlists and file names. Awaiting tj's OK. Date: LB-14787 4/7/01 -> 4/27/01; LB-13228 4/5/17 -> 5/4/17; LB-12944 8/31/00 -> 8/31/10. Place: LB-4537 Jackson -> Baton Rouge; LB-7951 Seattle -> Portland, Oregon; LB-9794 Offenbach -> West Berlin; LB-13109 Wantagh -> New York, Beacon Theatre; LB-15904 Brooklyn -> New York; LB-6903 London -> Liverpool; LB-8627 Salt Lake City -> Park City. Change entries and log in corrections, as done for LB-16776. Also LB-12816: its place (Austin -> Thibodaux, Louisiana) and setlist were corrected 2026-12-28 (TODO-380) in corrections only, so the lists still show Austin. Then consider a Quality rule for it.
 
 TODO-392: Weak TapeMatch pairs: same tape or not, by ear
 Priority: Medium

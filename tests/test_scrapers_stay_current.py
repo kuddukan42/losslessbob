@@ -97,6 +97,31 @@ def test_error_page_never_replaces_a_good_copy(app_db, monkeypatch, answer):
     assert result["failed"] == 1
 
 
+def test_new_link_is_fetched_before_the_remaining_known_pages(app_db, monkeypatch):
+    """A full check takes days; a page it discovers must not wait for the end of it."""
+    from backend import site_crawler
+    known = [f"{site_crawler.BASE_URL}/detail/LB-{n:05d}.html" for n in (1, 2, 3)]
+    new = f"{site_crawler.BASE_URL}/detail/LB-00099.html"
+    app_db.conn.executemany(
+        "INSERT INTO site_inventory(url, status) VALUES (?, 'downloaded')", [(u,) for u in known])
+    app_db.conn.commit()
+    asked = []
+
+    def fetch(session, url, last_modified, delay_ms):
+        asked.append(url)
+        if url == known[0]:
+            body = PAGE.format(n=1, body='<a href="LB-00099.html">LB-99</a>')
+            return 200, body.encode(), "new"
+        return (404 if url == new else 304), None, last_modified
+
+    monkeypatch.setattr(site_crawler, "_fetch_page", fetch)
+    site_crawler.crawl(scope="full", delay_ms=0, db_path=app_db.path)
+    assert asked.index(new) == asked.index(known[0]) + 1
+    row = app_db.conn.execute(
+        "SELECT status, last_checked_at FROM site_inventory WHERE url = ?", (new,)).fetchone()
+    assert row[0] == "not_found" and row[1]
+
+
 def test_crawl_stops_when_the_site_is_down(app_db, monkeypatch):
     from backend import site_crawler
     app_db.conn.executemany(

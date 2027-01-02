@@ -2,6 +2,14 @@
 # Fixed Bugs Archive
 # Active/open bugs are in BUGS.md. Entries here are Fixed or Wontfix.
 
+BUG-428: LB page check: new links wait for days, 404 pages never count as checked
+Status: Fixed
+File(s): backend/site_crawler.py
+Reported: 2027-01-02
+Fixed: 2027-01-02
+Root cause: _crawl appended discovered links to the end of the queue and left last_checked_at out of the 404 branch
+Fix: Discovered links go to the front of the queue; 404 sets last_checked_at (tests/test_scrapers_stay_current.py)
+
 BUG-427: Scraper takes file list and comment link into the description on pages with a stray tag
 Status: Fixed
 File(s): backend/scraper.py

@@ -552,7 +552,8 @@ def _crawl(
             visited.add(url)
             counts["not_found"] += 1
             upsert_inventory(url, db_path, status="not_found",
-                             http_status=404, session_id=session_id)
+                             http_status=404, last_checked_at="CURRENT_TIMESTAMP",
+                             session_id=session_id)
             # A 404'd attachment URL is permanently dead (stale seed from an
             # older page version, or a source-mangled href — BUG-255): mark the
             # entry_files row downloaded=2 (dead) so it stops being re-seeded
@@ -636,14 +637,17 @@ def _crawl(
         # Discover new links from HTML pages
         if _ext(url) in (".html", ""):
             html = decode_html(body)
+            new_links: list[str] = []
             for link in _extract_links(html, url):
                 if link not in visited and link not in queued:
-                    queue.append(link)
+                    new_links.append(link)
                     queued.add(link)
                     if link not in lm_map:
                         upsert_inventory(link, db_path, status="pending",
                                          discovered_by=url, session_id=session_id)
                         lm_map[link] = None
+            # Ahead of the known pages: a full check takes days, new ones must not wait.
+            queue.extendleft(reversed(new_links))
 
         _set(queue_size=len(queue))
 
